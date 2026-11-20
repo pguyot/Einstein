@@ -4,6 +4,7 @@
 ![CI macOS (FLTK)](https://github.com/pguyot/Einstein/workflows/CI%20macOS%20%28FLTK%29/badge.svg)
 ![CI Ubuntu](https://github.com/pguyot/Einstein/workflows/CI%20Ubuntu/badge.svg)
 ![CI Windows (FLTK)](https://github.com/pguyot/Einstein/workflows/CI%20Windows%20%28FLTK%29/badge.svg)
+![CI Android (SDL)](https://github.com/pguyot/Einstein/workflows/CI%20Android%20%28SDL%29/badge.svg)
 
 Einstein is supported in different tiers, using CMake as the main build tool,
 and Xcode as additional tool available for macOS and iOS/iPadOS builds:
@@ -12,13 +13,12 @@ and Xcode as additional tool available for macOS and iOS/iPadOS builds:
 
 - macOS with FLTK and Cocoa UI
 - Linux with FLTK UI
-- Windows with FLTK UI, built with MinGW (cross compiled and native),
-  MSVC only for release builds
+- Windows with FLTK UI, built with MinGW (cross compiled and native) and MSVC
 
 **Tier 2**: CI builds available
 
 - Linux with SDL3 UI
-- Android with SDL3 UI
+- Android with SDL3 UI (built in CI on pull requests)
 
 **Tier 3**: Experimental
 
