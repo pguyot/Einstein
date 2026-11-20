@@ -54,7 +54,7 @@
 #include <cstring>
 #include <stdexcept>
 
-#if TARGET_OS_WIN32
+#ifdef _WIN32
 #include <windows.h>
 #else
 #include <dirent.h>
@@ -178,7 +178,7 @@ ListPages(const std::string& inDir)
 		if (EndsWith(inName, ".page") || EndsWith(inName, ".page.work"))
 			names.push_back(inName);
 	};
-#if TARGET_OS_WIN32
+#ifdef _WIN32
 	WIN32_FIND_DATAA fd;
 	HANDLE h = FindFirstFileA((inDir + "\\*.page*").c_str(), &fd);
 	if (h != INVALID_HANDLE_VALUE)
@@ -264,7 +264,7 @@ ReadSetting(const std::string& inPath)
 static bool
 RenameReplacing(const std::string& inFrom, const std::string& inTo)
 {
-#if TARGET_OS_WIN32
+#ifdef _WIN32
 	return MoveFileExA(inFrom.c_str(), inTo.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
 #else
 	return rename(inFrom.c_str(), inTo.c_str()) == 0;

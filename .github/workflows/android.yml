@@ -2,6 +2,12 @@ name: CI Android (SDL)
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [ master ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   SDL_VERSION: 3.2.16
@@ -25,11 +31,15 @@ jobs:
             -p "SDL3-devel-${SDL_VERSION}-android.zip" -D /tmp
           unzip -o -j "/tmp/SDL3-devel-${SDL_VERSION}-android.zip" '*.aar' -d android-project/app/libs
 
+      - name: Install Android SDK CMake
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "cmake;3.31.6"
+
       - name: Build debug APK (arm64)
         working-directory: android-project
         run: ./gradlew --no-daemon assembleDebug -PeinsteinAbis=arm64-v8a
 
       - name: Upload APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: Einstein-android-arm64
