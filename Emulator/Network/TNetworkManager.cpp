@@ -25,9 +25,7 @@
 #include "Emulator/TMemory.h"
 #include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/PCMCIA/TPCMCIAController.h"
-#include <K/Threads/TCondVar.h>
-#include <K/Threads/TMutex.h>
-#include <K/Threads/TThread.h>
+#include <cerrno>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,12 +62,9 @@ TNetworkManager::TNetworkManager(void)
 		mWakeupPipe[1] = -1;
 	}
 #endif
-	mSelectCondVar = new TCondVar();
-	mSelectMutex = new TMutex();
-	mSelectMutex->Lock();
-	mThread = new TThread(this);
-	mSelectCondVar->Wait(mSelectMutex);
-	mSelectMutex->Unlock();
+	std::unique_lock<std::mutex> lock(mSelectMutex);
+	mThread = std::thread(&TNetworkManager::Run, this);
+	mSelectCondVar.wait(lock, [this] { return mSelectThreadStarted; });
 }
 
 // -------------------------------------------------------------------------- //
@@ -78,16 +73,14 @@ TNetworkManager::TNetworkManager(void)
 void
 TNetworkManager::StopWorkerThread()
 {
-	if (!mThread)
+	if (!mThread.joinable())
 	{
 		return;
 	}
-	if (mSelectMutex && mSelectCondVar)
 	{
-		mSelectMutex->Lock();
+		std::lock_guard<std::mutex> lock(mSelectMutex);
 		mStopThread = true;
-		mSelectCondVar->Signal();
-		mSelectMutex->Unlock();
+		mSelectCondVar.notify_one();
 	}
 #ifndef _WIN32
 	if (mWakeupPipe[1] >= 0)
@@ -97,9 +90,7 @@ TNetworkManager::StopWorkerThread()
 		(void) ignored;
 	}
 #endif
-	mThread->Join();
-	delete mThread;
-	mThread = nullptr;
+	mThread.join();
 }
 
 // -------------------------------------------------------------------------- //
@@ -120,8 +111,6 @@ TNetworkManager::~TNetworkManager()
 		mWakeupPipe[1] = -1;
 	}
 #endif
-	delete mSelectMutex;
-	delete mSelectCondVar;
 }
 
 void
@@ -349,11 +338,11 @@ TNetworkManager::GetIPv4Checksum(KUInt8* d, std::size_t n, bool set)
 void
 TNetworkManager::AsyncWaitForReadyToRead(int nfds, const fd_set* inFDSet)
 {
-	mSelectMutex->Lock();
+	std::lock_guard<std::mutex> lock(mSelectMutex);
 	mSelectNFDS = nfds;
 	mSelectSet = *inFDSet;
-	mSelectCondVar->Signal();
-	mSelectMutex->Unlock();
+	mSelectPending = true;
+	mSelectCondVar.notify_one();
 }
 
 // -------------------------------------------------------------------------- //
@@ -362,11 +351,12 @@ TNetworkManager::AsyncWaitForReadyToRead(int nfds, const fd_set* inFDSet)
 void
 TNetworkManager::Run()
 {
-	mSelectMutex->Lock();
-	mSelectCondVar->Signal(); // Synchronization with constructor.
+	std::unique_lock<std::mutex> lock(mSelectMutex);
+	mSelectThreadStarted = true;
+	mSelectCondVar.notify_one(); // Synchronization with constructor.
 	while (!mStopThread)
 	{
-		mSelectCondVar->Wait(mSelectMutex);
+		mSelectCondVar.wait(lock, [this] { return mStopThread || mSelectPending; });
 		if (mStopThread)
 		{
 			break;
@@ -374,6 +364,7 @@ TNetworkManager::Run()
 
 		int nfds = mSelectNFDS;
 		fd_set readSet = mSelectSet;
+		mSelectPending = false;
 #ifndef _WIN32
 		if (mWakeupPipe[0] >= 0)
 		{
@@ -384,7 +375,7 @@ TNetworkManager::Run()
 			}
 		}
 #endif
-		mSelectMutex->Unlock();
+		lock.unlock();
 
 #ifdef _WIN32
 		int nbReady = 0;
@@ -399,9 +390,9 @@ TNetworkManager::Run()
 			{
 				readSet = pollSet;
 			}
-			mSelectMutex->Lock();
+			lock.lock();
 			bool stop = mStopThread;
-			mSelectMutex->Unlock();
+			lock.unlock();
 			if (stop)
 			{
 				break;
@@ -419,7 +410,7 @@ TNetworkManager::Run()
 			}
 		} while (nbReady < 0 && errno == EINTR);
 #endif
-		mSelectMutex->Lock();
+		lock.lock();
 		if (mStopThread)
 		{
 			break;
@@ -429,10 +420,9 @@ TNetworkManager::Run()
 			IsReadyToRead(&readSet);
 		} else if (nbReady < 0)
 		{
-			break;
+			return;
 		}
 	}
-	mSelectMutex->Unlock();
 }
 
 // -------------------------------------------------------------------------- //

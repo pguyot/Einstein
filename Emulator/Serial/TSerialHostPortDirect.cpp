@@ -19,9 +19,12 @@
 // 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 // ==============================
 
+#include <cerrno>
+
 extern "C" {
 #include <fcntl.h>
 #include <stdio.h>
+#include <sys/select.h>
 #include <termios.h>
 #include <unistd.h>
 }
@@ -70,7 +73,6 @@ TSerialHostPortDirect::TSerialHostPortDirect(
 		tcflush(mFile, TCIFLUSH);
 		tcsetattr(mFile, TCSANOW, &options);
 		K_LOG_INFO(Einstein::Log::Serial, "TSerialHostPortDirect: port opened: %p", (void*) this);
-		mReadMutex = new TMutex();
 		mReadBuffer = new TCircleBuffer(8 * 1024);
 		mIOThread = std::thread(&TSerialHostPortDirect::Run, this);
 	} else
@@ -92,7 +94,6 @@ TSerialHostPortDirect::~TSerialHostPortDirect()
 		close(mFile);
 		mFile = -1;
 	}
-	delete mReadMutex;
 	delete mReadBuffer;
 }
 
@@ -108,13 +109,12 @@ KUInt8
 TSerialHostPortDirect::GetByte()
 {
 	KUInt8 data;
-	mReadMutex->Lock();
+	std::lock_guard<std::mutex> lock(mReadMutex);
 	mReadBuffer->Consume(&data, sizeof(data));
 	if (mReadBuffer->IsEmpty())
 	{
 		mSerialStatus &= ~kSerialRxCharAvailable;
 	}
-	mReadMutex->Unlock();
 	return data;
 }
 
@@ -207,18 +207,26 @@ TSerialHostPortDirect::Run()
 		FD_ZERO(&fdSet);
 		FD_SET(fd, &fdSet);
 		struct timeval tv { 0, 50000 };
-		if (select(fd + 1, &fdSet, 0, 0, &tv) > 0 && FD_ISSET(fd, &fdSet))
+		int ready = select(fd + 1, &fdSet, nullptr, nullptr, &tv);
+		if (ready == -1)
+		{
+			if (errno == EINTR)
+			{
+				continue;
+			}
+			break;
+		}
+		if (ready > 0 && FD_ISSET(fd, &fdSet))
 		{
 			KUInt8 data;
-			mReadMutex->Lock();
 			{
+				std::lock_guard<std::mutex> lock(mReadMutex);
 				K_LOG_TRACE(Einstein::Log::Serial, "TSerialHostPortDirect: data available");
+				while (!mQuitRequested && read(fd, &data, sizeof(data)) == sizeof(data))
+				{
+					mReadBuffer->Produce(&data, sizeof(data));
+				}
 			}
-			while (!mQuitRequested && read(fd, &data, sizeof(data)) == sizeof(data))
-			{
-				mReadBuffer->Produce(&data, sizeof(data));
-			}
-			mReadMutex->Unlock();
 			mSerialStatus |= kSerialRxCharAvailable;
 			mEmulator->GetInterruptManager()->RaiseInterrupt(mInterruptID);
 		}
