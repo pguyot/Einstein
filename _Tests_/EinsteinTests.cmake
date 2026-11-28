@@ -110,7 +110,7 @@ target_include_directories (
 )
 target_compile_definitions ( EinsteinTests PUBLIC "$<$<CONFIG:DEBUG>:_DEBUG>" USE_CMAKE EINSTEIN_HAVE_GENERATED_CONFIG=1 )
 
-target_link_libraries ( EinsteinTests gtest_main cDCL::K )
+target_link_libraries ( EinsteinTests gtest_main cDCL::DCL )
 
 # List the tests when ctest runs, not after linking, so the build does not
 # depend on running the test program (it hangs on the macOS CI runner).

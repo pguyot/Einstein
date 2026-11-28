@@ -200,6 +200,8 @@ TEmulator::TEmulator(
 // -------------------------------------------------------------------------- //
 TEmulator::~TEmulator(void)
 {
+	if (mNetworkManager)
+		mNetworkManager->Shutdown();
 	if (mInterruptManager)
 		delete mInterruptManager;
 	if (mDMAManager)

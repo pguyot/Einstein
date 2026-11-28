@@ -157,11 +157,13 @@
 //
 
 #include "TUsermodeNetwork.h"
-#include <cstddef>
+#include "Emulator/TMemory.h"
 #include "Emulator/Log/TLog.h"
 #include "Emulator/PCMCIA/TNE2000Card.h"
 #include "Emulator/PCMCIA/TPCMCIAController.h"
-#include "Emulator/TMemory.h"
+#include <DCL/Communication_Layers/Common/TDCLWakeableWait.h>
+#include <atomic>
+#include <cstddef>
 
 #include <condition_variable>
 #include <list>
@@ -175,11 +177,11 @@
 #include <vector>
 
 #ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
 #include <fcntl.h>
 #include <io.h>
 #include <malloc.h>
+#include <winsock2.h>
+#include <ws2tcpip.h>
 typedef int socklen_t;
 #else
 #include <arpa/inet.h>
@@ -868,13 +870,13 @@ private:
 	std::ptrdiff_t mSize = 0;
 	KUInt8 mCopy = 0;
 	KUInt32 mIndex = 0;
-	static KUInt32 mIndexCount;
+	static std::atomic<KUInt32> mIndexCount;
 };
 
 /**
  * Give newly created packages a unique index.
  */
-KUInt32 Packet::mIndexCount = 1000;
+std::atomic<KUInt32> Packet::mIndexCount { 1000 };
 
 /**
  * This is a generic handler for network packets.
@@ -931,6 +933,123 @@ public:
 	 * Remove a packet handler, freeing all resources.
 	 */
 	virtual ~PacketHandler() = default;
+
+	// Called with the network lock held; cancellation rebuilds socket interests.
+	void
+	SignalWorker()
+	{
+		mChanged = true;
+		mWaitStop.request_stop();
+		mWorkChanged.notify_all();
+	}
+
+	void
+	StartWorker()
+	{
+		try
+		{
+			mWait = std::make_unique<TDCLWakeableWait>();
+			mWorkerRunning = true;
+			mWorker = std::jthread([this](std::stop_token stop) { WorkerLoop(stop); });
+		} catch (const std::system_error& error)
+		{
+			mWorkerRunning = false;
+			mNet->Trace("  socket worker unavailable (%s), using driver timer", error.what());
+		}
+	}
+
+	void
+	RequestStop()
+	{
+		mRetired = true;
+		mWorker.request_stop();
+		SignalWorker();
+	}
+
+	void
+	JoinWorker()
+	{
+		if (mWorker.joinable())
+			mWorker.join();
+	}
+
+	// Cancel and let the wait relinquish the descriptor BEFORE closing it.
+	// The worker releases this barrier before reacquiring the network lock.
+	std::unique_lock<std::mutex>
+	EndSocketWait()
+	{
+		SignalWorker();
+		return std::unique_lock<std::mutex>(mWaitMutex);
+	}
+
+	virtual bool
+	GetReadiness(dcl_wait_handle_t&, TDCLWakeableWait::EDirection&)
+	{
+		return false;
+	}
+
+	virtual void
+	SocketReady()
+	{
+		timer();
+	}
+
+	virtual std::chrono::milliseconds
+	WaitTimeout() const
+	{
+		return std::chrono::milliseconds(-1);
+	}
+
+	void
+	WorkerLoop(std::stop_token stop)
+	{
+		std::unique_lock<std::recursive_mutex> lock(mNet->mMutex);
+		while (!stop.stop_requested() && !mRetired)
+		{
+			dcl_wait_handle_t handle;
+			TDCLWakeableWait::EDirection direction;
+			mChanged = false;
+			if (!GetReadiness(handle, direction))
+			{
+				mWorkChanged.wait(lock, [this, &stop] {
+					return mChanged || mRetired || stop.stop_requested();
+				});
+				continue;
+			}
+			mWaitStop = std::stop_source();
+			auto waitToken = mWaitStop.get_token();
+			auto timeout = WaitTimeout();
+			std::unique_lock<std::mutex> waitLock(mWaitMutex);
+			lock.unlock();
+			// Read readiness is immediate; bounded waits also service blocked
+			// writes and connect timeouts with the existing single-direction API.
+			auto result = mWait->WaitReady(handle, direction,
+				timeout, waitToken);
+			waitLock.unlock();
+			lock.lock();
+			if (mRetired || stop.stop_requested())
+				break;
+			if (result == TDCLWakeableWait::EResult::kReady
+				|| result == TDCLWakeableWait::EResult::kTimeout
+				|| result == TDCLWakeableWait::EResult::kCancelled)
+				SocketReady();
+			else if (result == TDCLWakeableWait::EResult::kError)
+			{
+				mNet->Trace("  socket worker wait failed, using driver timer");
+				break; // timer remains a fallback; do not spin on a bad handle
+			}
+		}
+		mWorkerRunning = false;
+	}
+
+	bool mWorkerRunning = false;
+	bool mRetired = false;
+	bool mChanged = false;
+	std::condition_variable_any mWorkChanged;
+	std::mutex mWaitMutex;
+	std::unique_ptr<TDCLWakeableWait> mWait;
+	std::stop_source mWaitStop;
+	std::jthread mWorker;
 
 	/**
 	 * Send a Newton packet to the outside world.
@@ -1068,6 +1187,7 @@ public:
 	void
 	close_socket()
 	{
+		auto waitLock = EndSocketWait();
 #ifdef _WIN32
 		if (mSocket != INVALID_SOCKET)
 		{
@@ -1305,6 +1425,7 @@ public:
 		// Since we are in non-blocking mode, ::connect usually returns with an
 		// error that says it is in progress.
 		err = ::connect(mSocket, (struct sockaddr*) &sa, sizeof(sa));
+		StartWorker();
 		if (err == 0)
 			return accept();
 #ifdef _WIN32
@@ -1327,23 +1448,16 @@ public:
 	void
 	checkConnecting()
 	{
-		fd_set wset, eset;
-		FD_ZERO(&wset);
-		FD_SET(mSocket, &wset);
-		FD_ZERO(&eset);
-		FD_SET(mSocket, &eset);
-		struct timeval timeout = {};
-		// Writable when connected or failed, on Windows a failure is an exception.
-		int n = ::select((int) mSocket + 1, NULL, &wset, &eset, &timeout);
-		if (n == 0)
+		auto readiness = TDCLWakeableWait::PollNow(mSocket, TDCLWakeableWait::EDirection::kWrite);
+		if (readiness == TDCLWakeableWait::EResult::kTimeout)
 		{
 			if (std::chrono::steady_clock::now() - mConnectStart > std::chrono::seconds(kConnectTimeout))
 				refuse("no answer");
 			return;
 		}
-		if (n < 0)
+		if (readiness == TDCLWakeableWait::EResult::kError)
 		{
-			refuse("select failed");
+			refuse("socket wait failed");
 			return;
 		}
 		int sockErr = 0;
@@ -1569,6 +1683,13 @@ public:
 	void
 	timer() override
 	{
+		if (!mWorkerRunning)
+			SocketReady();
+	}
+
+	void
+	SocketReady() override
+	{
 		switch (state)
 		{
 			case kStateNewwtonDiscWaitForACK:
@@ -1664,7 +1785,7 @@ public:
 					break;
 				}
 		}
-		auto avail = ::recv(mSocket, (char*) buf, inSize, 0);
+		auto avail = mPeerClosed ? 0 : ::recv(mSocket, (char*) buf, inSize, 0);
 		if (avail == -1)
 		{
 			if (!wouldBlock())
@@ -1672,6 +1793,7 @@ public:
 			return false;
 		} else if (avail == 0)
 		{
+			mPeerClosed = true;
 			// Peer has closed connection. The socket keeps reporting that,
 			// so the FIN waits until the Newton has all data.
 			if (inFlight > 0)
@@ -1760,6 +1882,38 @@ public:
 		return ph->send(packet);
 	}
 
+	bool
+	GetReadiness(dcl_wait_handle_t& handle, TDCLWakeableWait::EDirection& direction) override
+	{
+		if (mSocket == INVALID_SOCKET)
+			return false;
+		handle = mSocket;
+		direction = TDCLWakeableWait::EDirection::kWrite;
+		if (state == kStateConnecting)
+			return true;
+		if (state != kStateConnected && state != kStateConnectedWaitACK)
+			return false;
+		KUInt32 inFlight = mEinsteinPacketsSeq - mNewtonAck;
+		KUInt32 room = mNewtonWindow > inFlight ? mNewtonWindow - inFlight : 0;
+		if (state == kStateConnected && !mPeerClosed && room && !(room < kMinSegment && inFlight))
+		{
+			direction = TDCLWakeableWait::EDirection::kRead;
+			return true;
+		}
+		return !mSendBuffer.empty();
+	}
+
+	std::chrono::milliseconds
+	WaitTimeout() const override
+	{
+		if (state == kStateConnecting)
+			return std::chrono::milliseconds(100);
+		if (!mSendBuffer.empty())
+			return std::chrono::milliseconds(TNetworkManager::kFastTickMS);
+		return std::chrono::milliseconds(-1);
+	}
+
+	bool mPeerClosed = false;
 	KUInt64 myMAC = 0;
 	KUInt64 theirMAC = 0;
 	KUInt32 myIP = 0;
@@ -1841,6 +1995,7 @@ public:
 	void
 	close_socket()
 	{
+		auto waitLock = EndSocketWait();
 #ifdef _WIN32
 		if (mSocket != INVALID_SOCKET)
 		{
@@ -1935,6 +2090,7 @@ public:
 			theirSockAddr.sin_family = AF_INET;
 			theirSockAddr.sin_addr.s_addr = htonl(theirIP);
 			theirSockAddr.sin_port = htons(theirPort);
+			StartWorker();
 		}
 		mExpire = kUDPExpirationTime;
 		LOG_HEADER_DO(mNet->Log(&packet, "| W<E N", __LINE__);)
@@ -1959,6 +2115,25 @@ public:
 	void
 	timer() override
 	{
+		if (!mWorkerRunning)
+			SocketReady(); // fallback if worker creation/wait failed
+		if (mExpire && --mExpire == 0)
+			mNet->RemovePacketHandler(this);
+	}
+
+	bool
+	GetReadiness(dcl_wait_handle_t& handle, TDCLWakeableWait::EDirection& direction) override
+	{
+		if (mSocket == INVALID_SOCKET || mNet->PacketAvailable())
+			return false;
+		handle = mSocket;
+		direction = TDCLWakeableWait::EDirection::kRead;
+		return true;
+	}
+
+	void
+	SocketReady() override
+	{
 		// Don't do anything until Newton picked up all packages.
 		if (mNet->PacketAvailable()) // DataAvailable())
 			return;
@@ -1970,20 +2145,8 @@ public:
 		for (; maxTry > 0; maxTry--)
 		{
 			auto avail = recvfrom(mSocket, (char*) buf, sizeof(buf), 0, (struct sockaddr*) &theirSockAddr, &addrLen);
-			if (avail < 1)
-			{
-				if (--mExpire == 0)
-				{
-					LOG_PROTOCOL("[ Timer expired. Removing UDP handler for port %u to %u.%u.%u.%u.",
-						theirPort,
-						(unsigned int) ((theirIP >> 24) & 0xff),
-						(unsigned int) ((theirIP >> 16) & 0xff),
-						(unsigned int) ((theirIP >> 8) & 0xff),
-						(unsigned int) (theirIP & 0xff));
-					mNet->RemovePacketHandler(this);
-				}
+			if (avail < 0)
 				return;
-			}
 			LOG_PROTOCOL("  ,---- Einstein > Newton -- UDP ----------");
 			LOG_PROTOCOL("  | W>E N Received %d bytes (UDP).", (int) avail);
 			Packet* reply = NewPacket(avail);
@@ -2033,7 +2196,7 @@ public:
 	KUInt16 theirID = 2000;
 	int mSocket = INVALID_SOCKET;
 	KUInt32 mExpire = 0;
-	struct sockaddr_in theirSockAddr = { };
+	struct sockaddr_in theirSockAddr = {};
 };
 
 /**
@@ -2644,6 +2807,13 @@ public:
 	}
 };
 
+namespace {
+struct HandlerReaper {
+	TUsermodeNetwork& network;
+	~HandlerReaper() { network.ReapPacketHandlers(); }
+};
+}
+
 // MARK: - TUsermodeNetwork -
 
 /**
@@ -2664,18 +2834,51 @@ TUsermodeNetwork::TUsermodeNetwork(TLog* inLog) :
  */
 TUsermodeNetwork::~TUsermodeNetwork()
 {
+	Shutdown();
 	// release the package pipe
 	while (mFirstPacket)
 		DropPacket();
-	// release all package handlers
-	while (mFirstPacketHandler)
-		RemovePacketHandler(mFirstPacketHandler);
+
 	// a lookup that still runs ends on its own
 	delete mDNSResolver;
 	// release all other resources
 #ifdef _WIN32
 	WSACleanup();
 #endif
+}
+
+void
+TUsermodeNetwork::NotifyWorkers()
+{
+	for (auto* handler = mFirstPacketHandler; handler; handler = handler->mNext)
+		handler->SignalWorker();
+}
+
+void
+TUsermodeNetwork::ReapPacketHandlers()
+{
+	std::vector<std::unique_ptr<PacketHandler>> retired;
+	{
+		std::lock_guard<std::recursive_mutex> lock(mMutex);
+		retired.swap(mRetiredHandlers);
+	}
+	for (auto& handler : retired)
+		handler->JoinWorker();
+}
+
+void
+TUsermodeNetwork::Shutdown()
+{
+	{
+		std::lock_guard<std::recursive_mutex> lock(mMutex);
+		mShuttingDown = true;
+		while (mFirstPacketHandler)
+			RemovePacketHandler(mFirstPacketHandler);
+	}
+	ReapPacketHandlers(); // never join while holding the protocol lock
+	TNetworkManager::Shutdown();
+	mMemory = nullptr;
+	mInterruptManager = nullptr;
 }
 
 /**
@@ -2687,6 +2890,10 @@ TUsermodeNetwork::~TUsermodeNetwork()
 int
 TUsermodeNetwork::SendPacket(KUInt8* data, KUInt32 size)
 {
+	HandlerReaper reaper { *this };
+	std::lock_guard<std::recursive_mutex> lock(mMutex);
+	if (mShuttingDown)
+		return -1;
 	int result = 0;
 	Packet packet(data, size, 0); // convert data into a packet
 	mLastActivity = std::chrono::steady_clock::now();
@@ -2745,6 +2952,7 @@ TUsermodeNetwork::SendPacket(KUInt8* data, KUInt32 size)
 	LOG_CONTENT_DO(LogBuffer(packet.Data(), packet.Size());)
 
 done:
+	NotifyWorkers();
 	int ret = -1;
 	if (result == -1)
 	{
@@ -2771,6 +2979,10 @@ done:
 int
 TUsermodeNetwork::TimerExpired()
 {
+	HandlerReaper reaper { *this };
+	std::lock_guard<std::recursive_mutex> lock(mMutex);
+	if (mShuttingDown)
+		return -1;
 	PacketHandler* ph = mFirstPacketHandler;
 	while (ph)
 	{
@@ -2791,6 +3003,7 @@ TUsermodeNetwork::TimerExpired()
 DNSResolver*
 TUsermodeNetwork::GetDNSResolver()
 {
+	std::lock_guard<std::recursive_mutex> lock(mMutex);
 	if (!mDNSResolver)
 		mDNSResolver = new DNSResolver();
 	return mDNSResolver;
@@ -2817,6 +3030,7 @@ TUsermodeNetwork::GetDeviceAddress(KUInt8* data, KUInt32 size)
 KUInt32
 TUsermodeNetwork::DataAvailable()
 {
+	std::lock_guard<std::recursive_mutex> lock(mMutex);
 	if (mLastPacket)
 		return (KUInt32) mLastPacket->Size();
 	else
@@ -2829,6 +3043,7 @@ TUsermodeNetwork::DataAvailable()
 int
 TUsermodeNetwork::ReceiveData(KUInt8* data, KUInt32 size)
 {
+	std::lock_guard<std::recursive_mutex> lock(mMutex);
 	LOG_CHATTY("    [ W E>N Newton requests packet, size %d", size);
 	Packet* pkt = mLastPacket;
 	if (pkt)
@@ -2848,7 +3063,7 @@ TUsermodeNetwork::ReceiveData(KUInt8* data, KUInt32 size)
 		}
 	} else
 	{
-		LOG_ERROR("    [ W E>N Newton requested %d bytes, but no packet is available.", size, pkt->Index(), pkt->Size());
+		LOG_ERROR("    [ W E>N Newton requested %d bytes, but no packet is available.", size);
 		return -1;
 	}
 }
@@ -2859,6 +3074,7 @@ TUsermodeNetwork::ReceiveData(KUInt8* data, KUInt32 size)
 void
 TUsermodeNetwork::AddPacketHandler(PacketHandler* inPacketHandler)
 {
+	std::lock_guard<std::recursive_mutex> lock(mMutex);
 	PacketHandler* n = mFirstPacketHandler;
 	if (n)
 		n->mPrev = inPacketHandler;
@@ -2875,6 +3091,7 @@ TUsermodeNetwork::AddPacketHandler(PacketHandler* inPacketHandler)
 void
 TUsermodeNetwork::RemovePacketHandler(PacketHandler* ph)
 {
+	std::lock_guard<std::recursive_mutex> lock(mMutex);
 	PacketHandler* pp = ph->mPrev;
 	PacketHandler* pn = ph->mNext;
 	if (pp)
@@ -2885,7 +3102,8 @@ TUsermodeNetwork::RemovePacketHandler(PacketHandler* ph)
 		pn->mPrev = pp;
 	else
 		mLastPacketHandler = pp;
-	delete ph;
+	ph->RequestStop();
+	mRetiredHandlers.emplace_back(ph);
 }
 
 /**
@@ -2897,23 +3115,10 @@ TUsermodeNetwork::RemovePacketHandler(PacketHandler* ph)
 void
 TUsermodeNetwork::Enqueue(Packet* inPacket)
 {
+	std::lock_guard<std::recursive_mutex> lock(mMutex);
 	Trace("  reply queued, %d bytes", (int) inPacket->Size());
 	TraceTCP("E>N", inPacket);
 	mLastActivity = std::chrono::steady_clock::now();
-	// Tell NewtonOS through the card interrupt that a packet waits: the
-	// driver receives it in its InterruptHandler without waiting for its
-	// next tick. Several interrupts before the handler runs make one call.
-	if (mMemory)
-	{
-		for (int i = 0; i < kNbSockets; i++)
-		{
-			TPCMCIAController* ctrl = mMemory->GetPCMCIAController(i);
-			if (ctrl && dynamic_cast<TNE2000Card*>(ctrl->CurrentCard()))
-			{
-				ctrl->RaiseInterrupt(TPCMCIAController::kSocketCardIREQIntVector);
-			}
-		}
-	}
 	Packet* n = mFirstPacket;
 	if (n)
 		n->mPrev = inPacket;
@@ -2922,6 +3127,20 @@ TUsermodeNetwork::Enqueue(Packet* inPacket)
 	inPacket->mNext = n;
 	inPacket->mPrev = NULL;
 	mFirstPacket = inPacket;
+	// Tell NewtonOS through the card interrupt that a packet waits: the
+	// driver receives it in its InterruptHandler without waiting for its
+	// next tick. Several interrupts before the handler runs make one call.
+	if (mMemory)
+	{
+		for (int i = 0; i < kNbSockets; i++)
+		{
+			TPCMCIAController* ctrl = mMemory->GetPCMCIAController(i);
+			if (ctrl)
+			{
+				ctrl->RaiseNetworkInterrupt();
+			}
+		}
+	}
 }
 
 /**
@@ -2936,6 +3155,7 @@ TUsermodeNetwork::Enqueue(Packet* inPacket)
 void
 TUsermodeNetwork::EnqueueAck(Packet* inPacket)
 {
+	std::lock_guard<std::recursive_mutex> lock(mMutex);
 	for (Packet* p = mFirstPacket; p; p = p->mNext)
 	{
 		if (p->Size() == inPacket->Size()
@@ -2964,6 +3184,7 @@ TUsermodeNetwork::EnqueueAck(Packet* inPacket)
 void
 TUsermodeNetwork::DropPacket()
 {
+	std::lock_guard<std::recursive_mutex> lock(mMutex);
 	Packet* pkt = mLastPacket;
 	if (pkt)
 	{
@@ -2974,6 +3195,7 @@ TUsermodeNetwork::DropPacket()
 			mFirstPacket = NULL;
 		mLastPacket = prevPkt;
 		delete pkt;
+		NotifyWorkers();
 	}
 }
 

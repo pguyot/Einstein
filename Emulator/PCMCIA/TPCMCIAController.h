@@ -25,6 +25,7 @@
 #define _TPCMCIACONTROLLER_H
 
 #include <K/Defines/KDefinitions.h>
+#include <mutex>
 
 class TLog;
 class TEmulator;
@@ -218,6 +219,9 @@ public:
 	///
 	void RaiseInterrupt(int inVector = kSocketCardIREQIntVector);
 
+	/// Thread-safe notification without touching the card from a host worker.
+	void RaiseNetworkInterrupt();
+
 	///
 	/// Accessor to the log interface.
 	///
@@ -406,6 +410,10 @@ private:
 
 	/// Card, if any.
 	TPCMCIACard* mCard { nullptr };
+
+	// Protects interrupt registers and cached network-card presence.
+	std::mutex mInterruptMutex;
+	bool mNetworkCardPresent = false;
 
 	/// Value of xC000000 (r   - int, pending interrupts, ANDed with mIntCtrlReg by the dispatcher)
 	KUInt32 mReg_0000 { 0 };

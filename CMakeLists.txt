@@ -722,7 +722,7 @@ elseif ( ANDROID )
 	)
 	target_link_libraries ( einstein PRIVATE
 		SDL3::SDL3
-		cDCL::K
+		cDCL::DCL
 	)
 
 endif ()
@@ -768,7 +768,7 @@ target_compile_definitions ( einstein PUBLIC EINSTEIN_HAVE_GENERATED_CONFIG=1 )
 
 else ()
 
-target_link_libraries ( Einstein cDCL::K )
+target_link_libraries ( Einstein cDCL::DCL )
 target_include_directories (
 	Einstein BEFORE PUBLIC
 	$<TARGET_PROPERTY:cDCL::K,INTERFACE_INCLUDE_DIRECTORIES>
