@@ -5,18 +5,13 @@
 # Copyright 2003-2026 by Paul Guyot (pguyot@kallisys.net) and others.
 # ==============================
 
-cmake_minimum_required(VERSION 3.15.0 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.28)
 
 # Minimum macOS version. This must be set before project(), so it applies to
 # all targets including FLTK and NEWT64. Override with -D CMAKE_OSX_DEPLOYMENT_TARGET=...
 set( CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Minimum macOS version to deploy to" )
 
 project( "Einstein" VERSION "2026.10.28" )
-
-# Avoid warning about DOWNLOAD_EXTRACT_TIMESTAMP in CMake 3.24:
-if (CMAKE_VERSION VERSION_GREATER_EQUAL "3.24.0")
-	cmake_policy(SET CMP0135 NEW)
-endif()
 
 # ---- Configuration options
 
