@@ -5,9 +5,23 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [ master ]
+  workflow_call:
+    inputs:
+      universal:
+        type: boolean
+        default: false
+      artifact-name:
+        type: string
+        default: 'Einstein.app'
+      archive-name:
+        type: string
+        default: 'Einstein.app.tgz'
+      version:
+        type: string
+        default: ''
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: macos-${{ inputs.universal || false }}-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
@@ -32,12 +46,27 @@ jobs:
 
     - name: Archive
       if: github.event_name != 'pull_request'
+      env:
+        UNIVERSAL: ${{ inputs.universal || false }}
+        ARCHIVE_NAME: ${{ inputs.archive-name || 'Einstein.app.tgz' }}
+        VERSION: ${{ inputs.version || '' }}
       run: |
-        xcodebuild -project _Build_/Xcode/Einstein.xcodeproj -scheme Einstein -archivePath Einstein.xcarchive archive CODE_SIGNING_ALLOWED=NO
+        EXTRA_FLAGS=""
+        if [ "$UNIVERSAL" = "true" ]; then
+          EXTRA_FLAGS="-configuration Release ONLY_ACTIVE_ARCH=NO"
+        fi
+        if [ -n "$VERSION" ]; then
+          EXTRA_FLAGS="$EXTRA_FLAGS MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=$VERSION"
+        fi
+        xcodebuild -project _Build_/Xcode/Einstein.xcodeproj -scheme Einstein -archivePath Einstein.xcarchive archive $EXTRA_FLAGS CODE_SIGNING_ALLOWED=NO
         mkdir -p artifacts
-        tar czf artifacts/Einstein.app.tgz -C Einstein.xcarchive/Products/Applications/ Einstein.app
+        if [[ "$ARCHIVE_NAME" == *.zip ]]; then
+          (cd Einstein.xcarchive/Products/Applications && cmake -E tar cf "$GITHUB_WORKSPACE/artifacts/$ARCHIVE_NAME" --format=zip Einstein.app)
+        else
+          tar czf "artifacts/$ARCHIVE_NAME" -C Einstein.xcarchive/Products/Applications/ Einstein.app
+        fi
     - uses: actions/upload-artifact@v7
       if: github.event_name != 'pull_request'
       with:
-        name: Einstein.app
-        path: artifacts/Einstein.app.tgz
+        name: ${{ inputs.artifact-name || 'Einstein.app' }}
+        path: artifacts/${{ inputs.archive-name || 'Einstein.app.tgz' }}

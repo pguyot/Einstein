@@ -10,12 +10,16 @@ android {
         applicationId 'org.messagepad.einstein'
         minSdk 21
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode project.hasProperty('versionCode') ? project.property('versionCode').toInteger() : 1
+        versionName project.hasProperty('versionName') ? project.property('versionName') : '1.0'
 
         externalNativeBuild {
             cmake {
-                arguments '-DANDROID_STL=c++_shared', '-DEINSTEIN_SDL3_FRONTEND=on'
+                def cmakeArgs = ['-DANDROID_STL=c++_shared', '-DEINSTEIN_SDL3_FRONTEND=on']
+                if (project.hasProperty('versionName')) {
+                    cmakeArgs << "-DEINSTEIN_VERSION=${project.property('versionName')}"
+                }
+                arguments(*cmakeArgs)
                 // Override with -PeinsteinAbis=arm64-v8a to build fewer ABIs
                 abiFilters(*((project.findProperty('einsteinAbis') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64').split(',')))
             }

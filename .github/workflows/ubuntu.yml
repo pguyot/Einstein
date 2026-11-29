@@ -4,9 +4,23 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [ master ]
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        default: 'ubuntu-latest'
+      artifact-name:
+        type: string
+        default: 'Einstein-Ubuntu-FLTK'
+      archive-name:
+        type: string
+        default: 'Einstein-Ubuntu-FLTK.tgz'
+      version:
+        type: string
+        default: ''
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ubuntu-${{ inputs.runner || 'ubuntu-latest' }}-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -15,7 +29,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     steps:
     - name: Get dependencies
       run: |
@@ -31,8 +45,14 @@ jobs:
     - name: Get sources
       uses: actions/checkout@v7
     - name: Configure Einstein
+      env:
+        VERSION: ${{ inputs.version || '' }}
       run: |
-        cmake -S . -B _Build_/Makefiles -D EINSTEIN_BUILD_FLUID=OFF -D CMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
+        CMAKE_ARGS=(-S . -B _Build_/Makefiles -D EINSTEIN_BUILD_FLUID=OFF -D "CMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}")
+        if [ -n "$VERSION" ]; then
+          CMAKE_ARGS+=(-D "EINSTEIN_VERSION=$VERSION")
+        fi
+        cmake "${CMAKE_ARGS[@]}"
     - name: Check format
       run: |
         cmake --build _Build_/Makefiles --target clang-format-check
@@ -41,12 +61,18 @@ jobs:
         cmake --build _Build_/Makefiles --target Einstein
     - name: Archive
       if: github.event_name != 'pull_request'
+      env:
+        ARCHIVE_NAME: ${{ inputs.archive-name || 'Einstein-Ubuntu-FLTK.tgz' }}
       run: |
         mkdir -p artifacts
-        tar czf artifacts/Einstein-Ubuntu-FLTK.tgz -C _Build_/Makefiles Einstein
+        if [[ "$ARCHIVE_NAME" == *.zip ]]; then
+          (cd _Build_/Makefiles && cmake -E tar cf "$GITHUB_WORKSPACE/artifacts/$ARCHIVE_NAME" --format=zip Einstein)
+        else
+          tar czf "artifacts/$ARCHIVE_NAME" -C _Build_/Makefiles Einstein
+        fi
     - name: Upload Artifact
       if: github.event_name != 'pull_request'
       uses: actions/upload-artifact@v7
       with:
-        name: Einstein-Ubuntu-FLTK
-        path: artifacts/Einstein-Ubuntu-FLTK.tgz
+        name: ${{ inputs.artifact-name || 'Einstein-Ubuntu-FLTK' }}
+        path: artifacts/${{ inputs.archive-name || 'Einstein-Ubuntu-FLTK.tgz' }}
