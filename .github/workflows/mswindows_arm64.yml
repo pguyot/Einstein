@@ -2,11 +2,17 @@ name: CI Windows ARM64 (FLTK)
 
 on:
   workflow_dispatch:
-#on:
-#  push:
-#    branches: [ master ]
-#  pull_request:
-#    branches: [ master ]
+  workflow_call:
+    inputs:
+      artifact-name:
+        type: string
+        default: 'Einstein-Windows-ARM64-FLTK'
+      archive-name:
+        type: string
+        default: ''
+      version:
+        type: string
+        default: ''
 
 env:
   # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)
@@ -19,14 +25,30 @@ jobs:
     - name: Get sources
       uses: actions/checkout@v7
     - name: Configure
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version || '' }}
       run: |
-        cmake -S . -B _Build_/Makefiles -D EINSTEIN_BUILD_FLUID=OFF -A ARM64 -D CMAKE_BUILD_TYPE=Release
+        CMAKE_ARGS=(-S . -B _Build_/Makefiles -D EINSTEIN_BUILD_FLUID=OFF -A ARM64 -D CMAKE_BUILD_TYPE=Release)
+        if [ -n "$VERSION" ]; then
+          CMAKE_ARGS+=(-D "EINSTEIN_VERSION=$VERSION")
+        fi
+        cmake "${CMAKE_ARGS[@]}"
     - name: Compile Einstein
       run: |
         cmake --build _Build_/Makefiles --config Release --target Einstein
+    - name: Archive
+      if: github.event_name != 'pull_request' && inputs.archive-name != ''
+      shell: bash
+      env:
+        ARCHIVE_NAME: ${{ inputs.archive-name }}
+      run: |
+        mkdir -p artifacts
+        cp _Build_/Makefiles/Release/Einstein.exe .
+        cmake -E tar cf "artifacts/$ARCHIVE_NAME" --format=zip Einstein.exe
     - name: Upload Artifact
       if: github.event_name != 'pull_request'
       uses: actions/upload-artifact@v7
       with:
-        name: Einstein-Windows-ARM64-FLTK
-        path: _Build_/Makefiles/Release/Einstein.exe
+        name: ${{ inputs.artifact-name || 'Einstein-Windows-ARM64-FLTK' }}
+        path: ${{ inputs.archive-name != '' && format('artifacts/{0}', inputs.archive-name) || '_Build_/Makefiles/Release/Einstein.exe' }}

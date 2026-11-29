@@ -1,0 +1,193 @@
+name: Preview Pre-Release
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'
+
+concurrency:
+  group: preview-prerelease
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.check.outputs.should_run }}
+      version: ${{ steps.check.outputs.version }}
+      release_tag: ${{ steps.check.outputs.release_tag }}
+      short_sha: ${{ steps.check.outputs.short_sha }}
+    steps:
+      - name: Check whether preview needs update
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(date -u +%Y.%m.%d)"
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "release_tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CURRENT_TAG_SHA="$(gh api repos/${{ github.repository }}/git/ref/tags/preview --jq '.object.sha' 2>/dev/null || true)"
+          if [ "$CURRENT_TAG_SHA" = "$GITHUB_SHA" ]; then
+            echo "Preview tag already at $GITHUB_SHA; skipping."
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  tests:
+    needs: prepare
+    if: needs.prepare.outputs.should_run == 'true'
+    uses: ./.github/workflows/tests.yml
+
+  macos-cocoa:
+    needs: [prepare, tests]
+    if: needs.prepare.outputs.should_run == 'true'
+    uses: ./.github/workflows/macos.yml
+    with:
+      universal: true
+      version: ${{ needs.prepare.outputs.version }}
+      artifact-name: preview-macos-cocoa
+      archive-name: Einstein_macOS_universal_cocoa_${{ needs.prepare.outputs.release_tag }}.zip
+
+  macos-fltk:
+    needs: [prepare, tests]
+    if: needs.prepare.outputs.should_run == 'true'
+    uses: ./.github/workflows/macos_fltk.yml
+    with:
+      universal: true
+      version: ${{ needs.prepare.outputs.version }}
+      artifact-name: preview-macos-fltk
+      archive-name: Einstein_macOS_universal_fltk_${{ needs.prepare.outputs.release_tag }}.zip
+
+  ubuntu-x64:
+    needs: [prepare, tests]
+    if: needs.prepare.outputs.should_run == 'true'
+    uses: ./.github/workflows/ubuntu.yml
+    with:
+      runner: ubuntu-latest
+      version: ${{ needs.prepare.outputs.version }}
+      artifact-name: preview-ubuntu-x64
+      archive-name: Einstein_ubuntu_x64_fltk_${{ needs.prepare.outputs.release_tag }}.zip
+
+  ubuntu-arm64:
+    needs: [prepare, tests]
+    if: needs.prepare.outputs.should_run == 'true'
+    uses: ./.github/workflows/ubuntu.yml
+    with:
+      runner: ubuntu-24.04-arm
+      version: ${{ needs.prepare.outputs.version }}
+      artifact-name: preview-ubuntu-arm64
+      archive-name: Einstein_ubuntu_arm64_fltk_${{ needs.prepare.outputs.release_tag }}.zip
+
+  windows-x64:
+    needs: [prepare, tests]
+    if: needs.prepare.outputs.should_run == 'true'
+    uses: ./.github/workflows/mswindows.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      artifact-name: preview-windows-x64
+      archive-name: Einstein_windows_x64_fltk_${{ needs.prepare.outputs.release_tag }}.zip
+
+  windows-arm64:
+    needs: [prepare, tests]
+    if: needs.prepare.outputs.should_run == 'true'
+    uses: ./.github/workflows/mswindows_arm64.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      artifact-name: preview-windows-arm64
+      archive-name: Einstein_windows_arm64_fltk_${{ needs.prepare.outputs.release_tag }}.zip
+
+  android-arm64:
+    needs: [prepare, tests]
+    if: needs.prepare.outputs.should_run == 'true'
+    uses: ./.github/workflows/android.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      artifact-name: preview-android-arm64
+      archive-name: Einstein_android_arm64_sdl_${{ needs.prepare.outputs.release_tag }}.apk
+
+  publish:
+    needs:
+      - prepare
+      - macos-cocoa
+      - macos-fltk
+      - ubuntu-x64
+      - ubuntu-arm64
+      - windows-x64
+      - windows-arm64
+      - android-arm64
+    if: needs.prepare.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v5
+        with:
+          pattern: preview-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        working-directory: release-assets
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish preview pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SHORT_SHA: ${{ needs.prepare.outputs.short_sha }}
+        run: |
+          get_tag_sha() {
+            local out
+            if out="$(gh api "repos/${{ github.repository }}/git/ref/tags/preview" --jq '.object.sha' 2>&1)"; then
+              printf '%s\n' "$out"
+            elif [[ "$out" == *"404"* || "$out" == *"Not Found"* ]]; then
+              return 0
+            else
+              echo "Error querying preview tag: $out" >&2
+              return 1
+            fi
+          }
+
+          # 1. Delete existing preview release if present (only ignore confirmed absence)
+          if REL_OUT="$(gh release view preview -R ${{ github.repository }} 2>&1)"; then
+            gh release delete preview --yes -R ${{ github.repository }}
+          elif [[ "$REL_OUT" != *"release not found"* && "$REL_OUT" != *"404"* ]]; then
+            echo "Error querying preview release: $REL_OUT" >&2
+            exit 1
+          fi
+
+          # 2. Delete existing preview tag independently if it does not point to GITHUB_SHA
+          TAG_SHA="$(get_tag_sha)"
+          if [ -n "$TAG_SHA" ] && [ "$TAG_SHA" != "${{ github.sha }}" ]; then
+            gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/preview"
+          fi
+
+          # 3. Verify preview tag is absent or points to GITHUB_SHA before publishing
+          REMAINING_SHA="$(get_tag_sha)"
+          if [ -n "$REMAINING_SHA" ] && [ "$REMAINING_SHA" != "${{ github.sha }}" ]; then
+            echo "Error: preview tag still points to $REMAINING_SHA instead of ${{ github.sha }}" >&2
+            exit 1
+          fi
+
+          gh release create preview release-assets/* \
+            -R ${{ github.repository }} \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "Einstein Preview ($VERSION)" \
+            --notes "Automated preview build from master commit $SHORT_SHA (version $VERSION)." \
+            --generate-notes

@@ -4,9 +4,20 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [ master ]
+  workflow_call:
+    inputs:
+      artifact-name:
+        type: string
+        default: 'Einstein-android-arm64'
+      archive-name:
+        type: string
+        default: ''
+      version:
+        type: string
+        default: ''
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: android-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -36,11 +47,26 @@ jobs:
 
       - name: Build debug APK (arm64)
         working-directory: android-project
-        run: ./gradlew --no-daemon assembleDebug -PeinsteinAbis=arm64-v8a
+        env:
+          VERSION: ${{ inputs.version || '' }}
+        run: |
+          GRADLE_ARGS=(--no-daemon assembleDebug -PeinsteinAbis=arm64-v8a)
+          if [ -n "$VERSION" ]; then
+            GRADLE_ARGS+=("-PversionName=$VERSION" "-PversionCode=${VERSION//./}")
+          fi
+          ./gradlew "${GRADLE_ARGS[@]}"
+
+      - name: Prepare APK
+        if: github.event_name != 'pull_request' && inputs.archive-name != ''
+        env:
+          ARCHIVE_NAME: ${{ inputs.archive-name }}
+        run: |
+          mkdir -p artifacts
+          cp android-project/app/build/outputs/apk/debug/app-debug.apk "artifacts/$ARCHIVE_NAME"
 
       - name: Upload APK
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
-          name: Einstein-android-arm64
-          path: android-project/app/build/outputs/apk/debug/*.apk
+          name: ${{ inputs.artifact-name || 'Einstein-android-arm64' }}
+          path: ${{ inputs.archive-name != '' && format('artifacts/{0}', inputs.archive-name) || 'android-project/app/build/outputs/apk/debug/*.apk' }}
