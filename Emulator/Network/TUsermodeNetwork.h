@@ -28,6 +28,9 @@
 #include "TNetworkManager.h"
 
 #include <chrono>
+#include <memory>
+#include <mutex>
+#include <vector>
 
 class TLog;
 class TInterruptManager;
@@ -56,6 +59,9 @@ public:
 	/// Destructor.
 	///
 	~TUsermodeNetwork() override;
+
+	void Shutdown() override;
+	void ReapPacketHandlers();
 
 	///
 	/// Newton sends a block of data.
@@ -99,8 +105,8 @@ public:
 
 	///
 	/// Newton device timer expired.
-	/// Out of lazyness and for testing only, we use this timer to poll the open
-	/// sockets of all active protocols.
+	/// Performs expiry/DNS maintenance and socket polling only when a host
+	/// worker is unavailable. Healthy TCP/UDP workers service socket readiness.
 	///
 	/// \return kFastTickMS for a second after the last packet in either
 	///         direction, kSlowTickMS otherwise
@@ -113,7 +119,7 @@ public:
 	void AddPacketHandler(PacketHandler*);
 
 	///
-	/// Remove the packet handler from the list and delete it.
+	/// Unlink and cancel the handler; reap it after releasing the network lock.
 	void RemovePacketHandler(PacketHandler*);
 
 	///
@@ -138,6 +144,7 @@ public:
 	bool
 	PacketAvailable()
 	{
+		std::lock_guard<std::recursive_mutex> lock(mMutex);
 		return (mLastPacket != nullptr);
 	}
 
@@ -153,6 +160,12 @@ public:
 	class DNSResolver* GetDNSResolver();
 
 private:
+	friend class PacketHandler;
+	void NotifyWorkers();
+	std::recursive_mutex mMutex; // protocol state, handlers and packet queue
+	std::vector<std::unique_ptr<PacketHandler>> mRetiredHandlers;
+	bool mShuttingDown = false;
+
 	// Linked list of packet handlers.
 	PacketHandler* mFirstPacketHandler { nullptr };
 	PacketHandler* mLastPacketHandler { nullptr };

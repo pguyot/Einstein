@@ -32,6 +32,7 @@
 #include "Emulator/TEmulator.h"
 #include "Emulator/TInterruptManager.h"
 #include "Emulator/Log/TLog.h"
+#include "Emulator/PCMCIA/TNE2000Card.h"
 #include "Emulator/PCMCIA/TPCMCIACard.h"
 #include <K/Streams/TMemoryStream.h>
 #include <K/Streams/TStream.h>
@@ -106,12 +107,15 @@ TPCMCIAController::Read(KUInt32 inOffset)
 		}
 	} else if (inOffset == kHdWr_Reg0000)
 	{
+		std::lock_guard<std::mutex> lock(mInterruptMutex);
 		theResult = mReg_0000;
 	} else if (inOffset == kHdWr_IntCtrlReg)
 	{
+		std::lock_guard<std::mutex> lock(mInterruptMutex);
 		theResult = mIntCtrlReg;
 	} else if (inOffset == kHdWr_Reg0C00)
 	{
+		std::lock_guard<std::mutex> lock(mInterruptMutex);
 		theResult = mReg_0C00;
 	} else if (inOffset == kHdWr_Reg1000)
 	{
@@ -205,16 +209,19 @@ TPCMCIAController::Write(KUInt32 inOffset, KUInt32 inValue)
 		}
 	} else if (inOffset == kHdWr_IntCtrlReg)
 	{
+		std::lock_guard<std::mutex> lock(mInterruptMutex);
 		// Enabling an interrupt that is already pending raises it.
 		mIntCtrlReg = inValue;
 		UpdateInterruptLines();
 	} else if (inOffset == kHdWr_Reg0800)
 	{
+		std::lock_guard<std::mutex> lock(mInterruptMutex);
 		// Writing 1 clears the pending interrupt.
 		mReg_0800 = inValue;
 		mReg_0000 &= ~inValue;
 	} else if (inOffset == kHdWr_Reg0C00)
 	{
+		std::lock_guard<std::mutex> lock(mInterruptMutex);
 		mReg_0C00 = inValue;
 		UpdateInterruptLines();
 	} else if (inOffset == kHdWr_Reg1000)
@@ -380,6 +387,10 @@ TPCMCIAController::InsertCard(TPCMCIACard* inCard)
 
 	// Init the card.
 	mCard->Init(this);
+	{
+		std::lock_guard<std::mutex> lock(mInterruptMutex);
+		mNetworkCardPresent = dynamic_cast<TNE2000Card*>(mCard) != nullptr;
+	}
 
 	// -CD1 and -CD2 go low. If the card server waits for a card, it has set
 	// a falling edge interrupt on them. At boot, it polls instead.
@@ -397,10 +408,13 @@ TPCMCIAController::TransferState(TStream* inStream)
 {
 	// A reset clears pending and enabled interrupts. The other registers are
 	// kept, because they also show whether a card is inserted.
-	inStream->TransferInt32BE(mReg_0000, 0);
-	inStream->TransferInt32BE(mIntCtrlReg, 0);
-	inStream->TransferInt32BE(mReg_0800);
-	inStream->TransferInt32BE(mReg_0C00);
+	{
+		std::lock_guard<std::mutex> lock(mInterruptMutex);
+		inStream->TransferInt32BE(mReg_0000, 0);
+		inStream->TransferInt32BE(mIntCtrlReg, 0);
+		inStream->TransferInt32BE(mReg_0800);
+		inStream->TransferInt32BE(mReg_0C00);
+	}
 	inStream->TransferInt32BE(mReg_1000);
 	inStream->TransferInt32BE(mReg_1400);
 	inStream->TransferInt32BE(mReg_1800);
@@ -482,6 +496,10 @@ TPCMCIAController::RemoveCard(void)
 
 	KUInt32 theOldPins = UpdatePins();
 
+	{
+		std::lock_guard<std::mutex> lock(mInterruptMutex);
+		mNetworkCardPresent = false;
+	}
 	mCard->Remove();
 
 	mCard = nullptr;
@@ -507,6 +525,7 @@ TPCMCIAController::RemoveCard(void)
 void
 TPCMCIAController::RaiseInterrupt(int inVector)
 {
+	std::lock_guard<std::mutex> lock(mInterruptMutex);
 	if (mLog)
 	{
 		mLog->FLogLine("TPCMCIAController: mReg_0000 = %.4X", (unsigned int) mReg_0000);
@@ -517,6 +536,17 @@ TPCMCIAController::RaiseInterrupt(int inVector)
 	mReg_0000 |= inVector;
 
 	UpdateInterruptLines();
+}
+
+void
+TPCMCIAController::RaiseNetworkInterrupt()
+{
+	std::lock_guard<std::mutex> lock(mInterruptMutex);
+	if (mNetworkCardPresent)
+	{
+		mReg_0000 |= kSocketCardIREQIntVector;
+		UpdateInterruptLines();
+	}
 }
 
 // -------------------------------------------------------------------------- //

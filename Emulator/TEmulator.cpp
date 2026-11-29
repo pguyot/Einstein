@@ -200,6 +200,8 @@ TEmulator::TEmulator(
 // -------------------------------------------------------------------------- //
 TEmulator::~TEmulator(void)
 {
+	if (mNetworkManager)
+		mNetworkManager->Shutdown();
 	if (mInterruptManager)
 		delete mInterruptManager;
 	if (mDMAManager)
@@ -558,7 +560,7 @@ ReadStateFile(const char* inPath, std::vector<KUInt8>& outData)
 		return "the file could not be opened";
 	// Look at the start before allocating memory for the whole file, so a
 	// file that is not a state file is refused cheaply.
-	KUInt8 theMagic[8] = { };
+	KUInt8 theMagic[8] = {};
 	if (::fread(theMagic, 1, sizeof(theMagic), theFile) != sizeof(theMagic)
 		|| ::memcmp(theMagic, "EINISNAP", sizeof(theMagic)) != 0)
 	{
