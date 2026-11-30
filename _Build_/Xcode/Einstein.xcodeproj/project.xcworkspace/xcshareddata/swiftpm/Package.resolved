@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ekoeppen/cDCL.git",
       "state" : {
-        "revision" : "6fe3f238fb67c316a37d666ff9c8eafb188e181e",
-        "version" : "3.2.5"
+        "revision" : "cf3df083b30d58623fd9c1c5bd3379574267eac9",
+        "version" : "3.3.1"
       }
     }
   ],

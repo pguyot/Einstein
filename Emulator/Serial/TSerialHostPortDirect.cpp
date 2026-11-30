@@ -27,6 +27,7 @@ extern "C" {
 }
 
 #include "TSerialHostPortDirect.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include <Emulator/TEmulator.h>
 #include <Emulator/TInterruptManager.h>
 
@@ -34,11 +35,10 @@ extern "C" {
 /// it as the port path, otherwise use the hardcoded path /dev/cu.usbserial.
 /// The port is initialized in raw mode, no flow control, and 115200bps.
 TSerialHostPortDirect::TSerialHostPortDirect(
-	TLog* inLog,
 	KUInt32 inLocation,
 	const std::string& inPath,
 	TEmulator* inEmulator) :
-		TSerialHostPort(inLog, inLocation, inEmulator)
+		TSerialHostPort(inLocation, inEmulator)
 {
 	if (inPath.length() > 0)
 	{
@@ -69,7 +69,7 @@ TSerialHostPortDirect::TSerialHostPortDirect(
 		cfsetspeed(&options, 115200);
 		tcflush(mFile, TCIFLUSH);
 		tcsetattr(mFile, TCSANOW, &options);
-		mLog->FLogLine("TSerialHostPortDirect: port opened: %p", this);
+		K_LOG_INFO(Einstein::Log::Serial, "TSerialHostPortDirect: port opened: %p", (void*) this);
 		mReadMutex = new TMutex();
 		mReadBuffer = new TCircleBuffer(8 * 1024);
 		mIOThread = new TThread(this);
@@ -196,16 +196,15 @@ TSerialHostPortDirect::Run()
 	fd_set fdSet;
 	while (true)
 	{
-		mLog->LogLine("TSerialHostPortDirect: Waiting for data...");
+		K_LOG_TRACE(Einstein::Log::Serial, "TSerialHostPortDirect: Waiting for data...");
 		FD_ZERO(&fdSet);
 		FD_SET(mFile, &fdSet);
 		if (select(FD_SETSIZE, &fdSet, 0, 0, 0) != -1 && FD_ISSET(mFile, &fdSet))
 		{
 			KUInt8 data;
 			mReadMutex->Lock();
-			if (mLog)
 			{
-				mLog->LogLine("TSerialHostPortDirect: data available");
+				K_LOG_TRACE(Einstein::Log::Serial, "TSerialHostPortDirect: data available");
 			}
 			while (read(mFile, &data, sizeof(data)) == sizeof(data))
 			{

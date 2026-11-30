@@ -29,7 +29,7 @@
 
 // Einstein
 #include "Emulator/TMemory.h"
-#include "Emulator/Log/TLog.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // -------------------------------------------------------------------------- //
 // Constantes
@@ -38,8 +38,8 @@
 // -------------------------------------------------------------------------- //
 //  * TBufferedSoundManager( TLog* )
 // -------------------------------------------------------------------------- //
-TBufferedSoundManager::TBufferedSoundManager(TLog* inLog /* = nullptr */) :
-		TSoundManager(inLog)
+TBufferedSoundManager::TBufferedSoundManager(void/* = nullptr */) :
+		TSoundManager()
 {
 	if constexpr (std::endian::native == std::endian::little)
 	{
@@ -70,12 +70,7 @@ TBufferedSoundManager::ScheduleOutputBuffer(KUInt32 inBufferAddr, KUInt32 inSize
 		assert(inSize <= kNewtonBufferSize);
 		if (GetMemory()->FastReadBuffer(inBufferAddr, inSize, mBuffer))
 		{
-			if (GetLog())
-			{
-				GetLog()->FLogLine(
-					"Couldn't read data from %.8X\n",
-					(unsigned int) inBufferAddr);
-			}
+			K_LOG_WARN(Einstein::Log::Sound, "Couldn't read data from %.8X", (unsigned int) inBufferAddr);
 		} else
 		{
 			ScheduleOutput(mBuffer, inSize);
@@ -86,12 +81,7 @@ TBufferedSoundManager::ScheduleOutputBuffer(KUInt32 inBufferAddr, KUInt32 inSize
 		KUInt8* thePointer;
 		if (GetMemory()->GetDirectPointerToRAM(inBufferAddr, &thePointer))
 		{
-			if (GetLog())
-			{
-				GetLog()->FLogLine(
-					"Couldn't get direct pointer for %.8X\n",
-					(unsigned int) inBufferAddr);
-			}
+			K_LOG_WARN(Einstein::Log::Sound, "Couldn't get direct pointer for %.8X", (unsigned int) inBufferAddr);
 		} else
 		{
 			ScheduleOutput(thePointer, inSize);

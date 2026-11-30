@@ -30,6 +30,7 @@
 #include "Emulator/TMemory.h"
 #include "Log/TLog.h"
 #include "Serial/TSerialPortDriver.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // TDMAManager is invoked by TMemory when physical addresses corresponding
 // to DMA registers are accessed.
@@ -45,11 +46,9 @@
 //  * TDMAManager( TLog*, TMemory*, TInterruptManager* )
 // -------------------------------------------------------------------------- //
 TDMAManager::TDMAManager(
-	TLog* inLog,
 	TEmulator* inEmulator,
 	TMemory* inMemory,
 	TInterruptManager* inInterruptManager) :
-		mLog(inLog),
 		mMemory(inMemory),
 		mInterruptManager(inInterruptManager),
 		mEmulator(inEmulator)
@@ -71,12 +70,9 @@ TDMAManager::~TDMAManager(void)
 KUInt32
 TDMAManager::ReadChannelAssignmentRegister(void)
 {
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"Read DMA Assignment register : %.8X",
-			(unsigned int) mAssignmentReg);
-	}
+	K_LOG_TRACE(Einstein::Log::Voyager,
+		"Read DMA Assignment register : %.8X",
+		(unsigned int) mAssignmentReg);
 	return mAssignmentReg;
 }
 
@@ -86,12 +82,9 @@ TDMAManager::ReadChannelAssignmentRegister(void)
 void
 TDMAManager::WriteChannelAssignmentRegister(KUInt32 inValue)
 {
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"Write DMA Assignment register : %.8X",
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::Voyager,
+		"Write DMA Assignment register : %.8X",
+		(unsigned int) inValue);
 	mAssignmentReg = inValue;
 }
 
@@ -101,12 +94,9 @@ TDMAManager::WriteChannelAssignmentRegister(KUInt32 inValue)
 void
 TDMAManager::WriteEnableRegister(KUInt32 inValue)
 {
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"Write DMA Enable register : %.8X",
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::Voyager,
+		"Write DMA Enable register : %.8X",
+		(unsigned int) inValue);
 
 	// We should start or resume the DMA transfer.
 	//	mInterruptManager->RaiseInterrupt( inValue << 7 );
@@ -121,12 +111,9 @@ TDMAManager::ReadStatusRegister(void)
 {
 	KUInt32 theResult = 0;
 
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"Read DMA Status register : %.8X",
-			(unsigned int) theResult);
-	}
+	K_LOG_TRACE(Einstein::Log::Voyager,
+		"Read DMA Status register : %.8X",
+		(unsigned int) theResult);
 	return theResult;
 }
 
@@ -136,12 +123,9 @@ TDMAManager::ReadStatusRegister(void)
 void
 TDMAManager::WriteDisableRegister(KUInt32 inValue)
 {
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"Write DMA Disable register : %.8X",
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::Voyager,
+		"Write DMA Disable register : %.8X",
+		(unsigned int) inValue);
 
 	// We should abort the DMA transfer.
 	//	mInterruptManager->RaiseInterrupt( inValue << 7 );
@@ -156,12 +140,9 @@ TDMAManager::ReadWordStatusRegister(void)
 {
 	KUInt32 theResult = 0;
 
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"Read DMA Word Status register : %.8X",
-			(unsigned int) theResult);
-	}
+	K_LOG_TRACE(Einstein::Log::Voyager,
+		"Read DMA Word Status register : %.8X",
+		(unsigned int) theResult);
 	return theResult;
 }
 
@@ -180,13 +161,10 @@ TDMAManager::ReadChannel1Register(KUInt32 inChannel, KUInt32 inRegister)
 			return extr->ReadDMARegister(1, inChannel, inRegister);
 	}
 
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"Read DMA register 1.%i for channel %i : %.8X",
-			(int) inRegister, (int) inChannel,
-			(unsigned int) theResult);
-	}
+	K_LOG_TRACE(Einstein::Log::Voyager,
+		"Read DMA register 1.%i for channel %i : %.8X",
+		(int) inRegister, (int) inChannel,
+		(unsigned int) theResult);
 
 	//	TDebugger::BreakInDebugger();
 
@@ -210,13 +188,10 @@ TDMAManager::WriteChannel1Register(
 	}
 
 	// 2.3 -> first parameter of ConfigureInterrupt
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"Write DMA register 1.%i for channel %i : %.8X",
-			(int) inRegister, (int) inChannel,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::Voyager,
+		"Write DMA register 1.%i for channel %i : %.8X",
+		(int) inRegister, (int) inChannel,
+		(unsigned int) inValue);
 
 	//	TDebugger::BreakInDebugger();
 }
@@ -236,13 +211,10 @@ TDMAManager::ReadChannel2Register(KUInt32 inChannel, KUInt32 inRegister)
 			return extr->ReadDMARegister(2, inChannel, inRegister);
 	}
 
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"Read DMA register 2.%i for channel %i : %.8X",
-			(int) inRegister, (int) inChannel,
-			(unsigned int) theResult);
-	}
+	K_LOG_TRACE(Einstein::Log::Voyager,
+		"Read DMA register 2.%i for channel %i : %.8X",
+		(int) inRegister, (int) inChannel,
+		(unsigned int) theResult);
 
 	//	TDebugger::BreakInDebugger();
 
@@ -265,13 +237,10 @@ TDMAManager::WriteChannel2Register(
 			return extr->WriteDMARegister(2, inChannel, inRegister, inValue);
 	}
 
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"Write DMA register 2.%i for channel %i : %.8X",
-			(int) inRegister, (int) inChannel,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::Voyager,
+		"Write DMA register 2.%i for channel %i : %.8X",
+		(int) inRegister, (int) inChannel,
+		(unsigned int) inValue);
 
 	//	TDebugger::BreakInDebugger();
 }

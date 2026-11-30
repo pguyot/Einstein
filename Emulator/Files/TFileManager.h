@@ -47,7 +47,6 @@ public:
 	/// \param inMemory				memory interface
 	///
 	TFileManager(
-		TLog* inLog = nullptr,
 		TMemory* inMemory = nullptr);
 
 	///
@@ -170,9 +169,8 @@ public:
 	/// \param inManager	reference to the memory interface
 	///
 	void
-	SetLog(TLog* inLog)
+	SetLog(void)
 	{
-		mLog = inLog;
 	}
 
 	///
@@ -194,7 +192,7 @@ protected:
 	TLog*
 	GetLog(void) const
 	{
-		return mLog;
+		return nullptr;
 	}
 
 private:
@@ -237,13 +235,12 @@ public:
 	// \name Variables
 
 	/// Reference to the log.
-	TLog* mLog { nullptr };
 
 	/// Interface to the memory.
 	TMemory* mMemory { nullptr };
 
 	/// Base path
-	std::string mPath { };
+	std::string mPath {};
 
 	/// Number of file descriptors.
 	KUInt32 mFDCount { 0 };

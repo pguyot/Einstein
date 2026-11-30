@@ -32,17 +32,17 @@ extern "C" {
 #include <sstream>
 
 #include "TSerialHostPortPTY.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include <Emulator/TEmulator.h>
 #include <Emulator/TInterruptManager.h>
 
 /// Create the PTY file, using the port location as part of the file name.
 TSerialHostPortPTY::TSerialHostPortPTY(
-	TLog* inLog,
 	KUInt32 inLocation,
 	const std::string& inPath,
 	TEmulator* inEmulator,
 	bool inStartWorker) :
-		TSerialHostPort(inLog, inLocation, inEmulator)
+		TSerialHostPort(inLocation, inEmulator)
 {
 	if (inPath.length() > 0)
 	{
@@ -104,12 +104,12 @@ TSerialHostPortPTY::CreatePTY()
 	mMain = posix_openpt(O_RDWR | O_NOCTTY | O_NONBLOCK);
 	if (mMain == -1)
 	{
-		if (mLog) mLog->FLogLine("TSerialHostPortPTY: posix_openpt failed for %s", mPath.c_str());
+		K_LOG_ERROR(Einstein::Log::Serial, "TSerialHostPortPTY: posix_openpt failed for %s", mPath.c_str());
 		return;
 	}
 	if (grantpt(mMain) == -1 || unlockpt(mMain) == -1)
 	{
-		if (mLog) mLog->FLogLine("TSerialHostPortPTY: grantpt/unlockpt failed for %s", mPath.c_str());
+		K_LOG_ERROR(Einstein::Log::Serial, "TSerialHostPortPTY: grantpt/unlockpt failed for %s", mPath.c_str());
 		close(mMain);
 		mMain = -1;
 		return;
@@ -119,8 +119,9 @@ TSerialHostPortPTY::CreatePTY()
 		mRemote = open(remoteName, O_RDWR | O_NOCTTY);
 	if (mRemote == -1 || symlink(remoteName, mPath.c_str()) == -1)
 	{
-		if (mLog) mLog->FLogLine("TSerialHostPortPTY: slave open/link failed for %s", mPath.c_str());
-		if (mRemote != -1) close(mRemote);
+		K_LOG_ERROR(Einstein::Log::Serial, "TSerialHostPortPTY: slave open/link failed for %s", mPath.c_str());
+		if (mRemote != -1)
+			close(mRemote);
 		close(mMain);
 		mMain = mRemote = -1;
 		return;
@@ -139,18 +140,13 @@ TSerialHostPortPTY::CreatePTY()
 
 	ConfigureMaster();
 
-	if (mLog)
-	{
-		mLog->FLogLine("TSerialHostPortPTY: PTY opened %s -> %s",
-			mPath.c_str(), remoteName);
-	}
+	K_LOG_INFO(Einstein::Log::Serial, "TSerialHostPortPTY: PTY opened %s -> %s", mPath.c_str(), remoteName);
 }
 
 void
 TSerialHostPortPTY::TeardownAndRecreatePTY()
 {
-	if (mLog)
-		mLog->FLogLine("TSerialHostPortPTY: resetting %s", mPath.c_str());
+	K_LOG_DEBUG(Einstein::Log::Serial, "TSerialHostPortPTY: resetting %s", mPath.c_str());
 	{
 		std::lock_guard<std::mutex> lock(mPortMutex);
 		unlink(mPath.c_str());
@@ -291,7 +287,8 @@ TSerialHostPortPTY::Run()
 		if (mMain == -1)
 		{
 			usleep(500000);
-			if (mStopRequested) break;
+			if (mStopRequested)
+				break;
 			std::lock_guard<std::mutex> lock(mPortMutex);
 			CreatePTY();
 			continue;
@@ -310,7 +307,9 @@ TSerialHostPortPTY::Run()
 
 		FD_ZERO(&fdSet);
 		FD_SET(mMain, &fdSet);
-		struct timeval timeout { 0, 100000 }; // allow destructor to join
+		struct timeval timeout {
+			0, 100000
+		}; // allow destructor to join
 		if (select(mMain + 1, &fdSet, 0, 0, &timeout) > 0 && FD_ISSET(mMain, &fdSet))
 		{
 			KUInt8 data[129];

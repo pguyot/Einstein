@@ -80,7 +80,6 @@ public:
 	/// \param inEmulator	interface with the emulator.
 	///
 	TNativePrimitives(
-		TLog* inLog,
 		TMemory* inMemory);
 
 	///
@@ -237,12 +236,6 @@ private:
 
 	/// Reference to the CPU.
 	TARMProcessor* mProcessor { nullptr };
-
-	/// Interface for logging.
-	TLog* mLog { nullptr };
-
-	/// Bitmask for enabled logs
-	KUInt32 mLogMask { 0b000000000000 };
 
 	/// Interface to the memory.
 	TMemory* mMemory { nullptr };

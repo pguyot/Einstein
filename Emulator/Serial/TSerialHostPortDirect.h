@@ -37,7 +37,6 @@ class TSerialHostPortDirect
 {
 public:
 	TSerialHostPortDirect(
-		TLog* inLog,
 		KUInt32 inLocation,
 		const std::string& inPath,
 		TEmulator* inEmulator);

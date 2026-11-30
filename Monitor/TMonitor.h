@@ -223,13 +223,10 @@ public:
 	// no support for signaling yet
 #else
 	///
-	/// Get monitor socket (notified of state changes).
+	/// Get monitor socket (notified of state changes), creating the
+	/// non-blocking socket pair on demand and binding it to the log buffer.
 	///
-	int
-	GetMonitorSocket(void) const
-	{
-		return mSocketPair[0];
-	}
+	int GetMonitorSocket(void);
 #endif
 
 	///
@@ -524,6 +521,10 @@ protected:
 #if TARGET_UI_FLTK
 	// no signaling between monitor and log yet
 #else
+#if !TARGET_UI_FLTK && !defined(_WIN32) && !TARGET_UI_SDL
+	void NotifyMonitorSocket(void);
+#endif
+
 	int mSocketPair[2] { -1, -1 }; ///< Socket pair for monitor state changes.
 #endif
 	bool mLastScreenHalted { true }; ///< If last screen was halted.

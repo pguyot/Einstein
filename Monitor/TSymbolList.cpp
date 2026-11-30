@@ -22,6 +22,7 @@
 // ==============================
 
 #include "TSymbolList.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/KPrintf.h"
 
 #include "UDisasm.h"
@@ -73,7 +74,7 @@ TSymbolList::TSymbolList(const char* inPath) :
 
 	if (mFile == NULL)
 	{
-		(void) ::fprintf(stderr, "Cannot open symbol files '%s'\n", inPath);
+		K_LOG_INFO(Einstein::Log::Monitor, "Cannot open symbol file '%s'", inPath);
 	} else
 	{
 		LoadSymbols();
@@ -162,7 +163,7 @@ TSymbolList::LoadSymbols(void)
 			if (this->GetSymbolByAddress(mSymbolOffsets[mSymbolCount].fAddress, prevSym))
 			{
 #if 0
-				KPrintf("Warning: redefining symbol at %08X (was: %s, now: %s)\n", mSymbolOffsets[mSymbolCount].fAddress, prevSym, sym);
+				K_LOG_WARN(Einstein::Log::Monitor, "redefining symbol at %08X (was: %s, now: %s)", (unsigned int) mSymbolOffsets[mSymbolCount].fAddress, prevSym, sym);
 #endif
 			}
 

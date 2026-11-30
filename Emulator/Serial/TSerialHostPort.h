@@ -108,11 +108,10 @@ class TSerialHostPort
 {
 public:
 	TSerialHostPort(
-		TLog* inLog,
 		KUInt32 inLocation,
 		TEmulator* inEmulator) :
-			mLog(inLog),
-			mEmulator(inEmulator), mLocation(inLocation), mInterruptID(0), mSerialStatus(kSerialChipGone), mSerialOutputs(0)
+			mEmulator(inEmulator),
+			mLocation(inLocation), mInterruptID(0), mSerialStatus(kSerialChipGone), mSerialOutputs(0)
 	{
 	}
 
@@ -224,7 +223,6 @@ public:
 	}
 
 protected:
-	TLog* mLog;
 	TEmulator* mEmulator;
 	KUInt32 mLocation;
 	KUInt32 mInterruptID;

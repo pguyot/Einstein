@@ -38,11 +38,9 @@ class TIOSPrinterManager : public TPrinterManager
 {
 public:
 	///
-	/// Constructor from a log.
+	/// Constructor
 	///
-	/// \param inLog        log interface (can be null)
-	///
-	TIOSPrinterManager(TLog* inLog = nullptr);
+	TIOSPrinterManager(void);
 
 	///
 	/// Destructor.

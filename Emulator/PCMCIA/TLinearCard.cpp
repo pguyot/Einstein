@@ -27,6 +27,7 @@
 
 // Einstein
 #include "Emulator/TEmulator.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/TLog.h"
 #include "Emulator/PCMCIA/TPCMCIAController.h"
 #include <K/Misc/CRC32.h>
@@ -313,10 +314,7 @@ TLinearCard::TransferContents(TStream* inStream)
 KUInt32
 TLinearCard::GetVPCPins(void)
 {
-	if (GetLog())
-	{
-		GetLog()->LogLine("TLinearCard::GetVPCPins");
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::GetVPCPins");
 
 	return TPCMCIAController::k1C00_CardIsPresent
 		| TPCMCIAController::k1C00_Pin16_37 // RDY/-BSY, IREQ, INTRQ
@@ -332,10 +330,7 @@ TLinearCard::GetVPCPins(void)
 void
 TLinearCard::SetVPCPins(KUInt32 inPins)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::SetVPCPins( %.4X )", (unsigned int) inPins);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::SetVPCPins( %.4X )", (unsigned int) inPins);
 }
 
 // -------------------------------------------------------------------------- //
@@ -344,10 +339,7 @@ TLinearCard::SetVPCPins(KUInt32 inPins)
 KUInt32
 TLinearCard::ReadAttr(KUInt32 inOffset)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::ReadAttr( %.8X )", (unsigned int) inOffset);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::ReadAttr( %.8X )", (unsigned int) inOffset);
 
 	return 0;
 }
@@ -369,15 +361,11 @@ TLinearCard::ReadAttrB(KUInt32 inOffset)
 		theResult = 0;
 	}
 
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::ReadAttrB( %.8X => %d = '%c' (%d))",
-			(unsigned int) inOffset,
-			inOffset >> 3,
-			(theResult > 31 && theResult < 128) ? theResult : '.',
-			theResult);
-		//      GetEmulator()->BreakInMonitor();
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::ReadAttrB( %.8X => %d = '%c' (%d))",
+		(unsigned int) inOffset,
+		inOffset >> 3,
+		(theResult > 31 && theResult < 128) ? theResult : '.',
+		theResult);
 	return theResult;
 }
 
@@ -387,10 +375,7 @@ TLinearCard::ReadAttrB(KUInt32 inOffset)
 KUInt32
 TLinearCard::ReadIO(KUInt32 inOffset)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::ReadIO( %.8X )", (unsigned int) inOffset);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::ReadIO( %.8X )", (unsigned int) inOffset);
 
 	return 0;
 }
@@ -401,10 +386,7 @@ TLinearCard::ReadIO(KUInt32 inOffset)
 KUInt8
 TLinearCard::ReadIOB(KUInt32 inOffset)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::ReadIOB( %.8X )", (unsigned int) inOffset);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::ReadIOB( %.8X )", (unsigned int) inOffset);
 
 	return 0;
 }
@@ -433,10 +415,7 @@ TLinearCard::ReadMem(KUInt32 inOffset)
 			break;
 	}
 
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::ReadMem( %.8X ) = %.8X", (unsigned int) inOffset, v);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::ReadMem( %.8X ) = %.8X", (unsigned int) inOffset, v);
 
 	return v;
 }
@@ -465,10 +444,7 @@ TLinearCard::ReadMemB(KUInt32 inOffset)
 			break;
 	}
 
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::ReadMemB( %.8X ) = %.2X", (unsigned int) inOffset, v);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::ReadMemB( %.8X ) = %.2X", (unsigned int) inOffset, v);
 
 	return v;
 }
@@ -479,12 +455,9 @@ TLinearCard::ReadMemB(KUInt32 inOffset)
 void
 TLinearCard::WriteAttr(KUInt32 inOffset, KUInt32 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::WriteAttr( %.8X, %.8X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::WriteAttr( %.8X, %.8X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // -------------------------------------------------------------------------- //
@@ -493,12 +466,9 @@ TLinearCard::WriteAttr(KUInt32 inOffset, KUInt32 inValue)
 void
 TLinearCard::WriteAttrB(KUInt32 inOffset, KUInt8 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::WriteAttrB( %.8X, %.2X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::WriteAttrB( %.8X, %.2X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // -------------------------------------------------------------------------- //
@@ -507,12 +477,9 @@ TLinearCard::WriteAttrB(KUInt32 inOffset, KUInt8 inValue)
 void
 TLinearCard::WriteIO(KUInt32 inOffset, KUInt32 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::WriteIO( %.8X, %.8X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::WriteIO( %.8X, %.8X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // -------------------------------------------------------------------------- //
@@ -521,12 +488,9 @@ TLinearCard::WriteIO(KUInt32 inOffset, KUInt32 inValue)
 void
 TLinearCard::WriteIOB(KUInt32 inOffset, KUInt8 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::WriteIOB( %.8X, %.2X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::WriteIOB( %.8X, %.2X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // -------------------------------------------------------------------------- //
@@ -545,12 +509,9 @@ TLinearCard::WriteMem(KUInt32 inOffset, KUInt32 inValue)
 	//           GetPCMCIAController()->GetEmulator()->GetProcessor()->GetRegister(14));
 	//    KPrintf("TFlashWrite: a:%08x v:%08x, current:%08x, flags:%08x %s\n", inOffset, inValue, v, p, states[mState]);
 
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::WriteMem( %.8X, %.8X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::WriteMem( %.8X, %.8X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 	if (mState == kWriteArray)
 	{
 		if (GetPCMCIAController()->GetReg2000() & 0x0800)
@@ -607,8 +568,7 @@ TLinearCard::WriteMem(KUInt32 inOffset, KUInt32 inValue)
 			mState = kEraseSetup;
 		} else
 		{
-			if (GetLog())
-				GetLog()->FLogLine("TLinearCard::WriteMem: UNKNOWN COMMAND\n");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::WriteMem: UNKNOWN COMMAND\n");
 		}
 	}
 }
@@ -629,12 +589,9 @@ TLinearCard::WriteMemB(KUInt32 inOffset, KUInt8 inValue)
 	//           GetPCMCIAController()->GetEmulator()->GetProcessor()->GetRegister(14));
 	//    KPrintf("TFlashWriteB: a:%08x v:%02x, current:%02x, flags:%08x %s\n", inOffset, inValue, v, p, states[mState]);
 
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TLinearCard::WriteMemB( %.8X, %.2X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::WriteMemB( %.8X, %.2X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 	if (mState == kWriteArray)
 	{
 		if (GetPCMCIAController()->GetReg2000() & 0x0800)
@@ -695,8 +652,7 @@ TLinearCard::WriteMemB(KUInt32 inOffset, KUInt8 inValue)
 			mState = kEraseSetup;
 		} else
 		{
-			if (GetLog())
-				GetLog()->FLogLine("TLinearCard::WriteMemB: UNKNOWN COMMAND\n");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "TLinearCard::WriteMemB: UNKNOWN COMMAND\n");
 		}
 	}
 }

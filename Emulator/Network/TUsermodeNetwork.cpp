@@ -86,82 +86,41 @@
 
  */
 
-#define LOG_BIT_ERROR 0x01
-#define LOG_BIT_WARN 0x02
-#define LOG_BIT_PROTOCOL 0x04
-#define LOG_BIT_HEADER 0x08
-#define LOG_BIT_PACKAGE 0x10
-#define LOG_BIT_CONTENT 0x20
-#define LOG_BIT_CHATTY 0x40
+#include "Emulator/Log/EinsteinLog.h"
 
-#ifdef _DEBUG
-#define LOG_LEVEL (LOG_BIT_ERROR | LOG_BIT_WARN | LOG_BIT_PROTOCOL | LOG_BIT_HEADER | LOG_BIT_PACKAGE | LOG_BIT_CONTENT)
-#else
-#define LOG_LEVEL 0
-#endif
-
-#define LOG_LINE(STR, ...) \
-	if (mLog)              \
-	mLog->FLogLine("Net: %4d: " STR, __LINE__, __VA_ARGS__)
-
-#if (LOG_LEVEL & LOG_BIT_ERROR)
-#define LOG_ERROR(...) LOG_LINE("ERROR: " __VA_ARGS__, 0)
-#else
-#define LOG_ERROR(...)
-#endif
-
-#if (LOG_LEVEL & LOG_BIT_WARN)
-#define LOG_WARN(...) LOG_LINE("WARNING: " __VA_ARGS__, 0)
-#else
-#define LOG_WARN(...)
-#endif
-
-#if (LOG_LEVEL & LOG_BIT_PROTOCOL)
-#define LOG_PROTOCOL(...) LOG_LINE(__VA_ARGS__, 0)
-#else
-#define LOG_PROTOCOL(...)
-#endif
-
-#if (LOG_LEVEL & LOG_BIT_HEADER)
-#define LOG_HEADER(...) LOG_LINE(__VA_ARGS__, 0)
-#define LOG_HEADER_DO(a) a
-#else
-#define LOG_HEADER(...)
-#define LOG_HEADER_DO(a)
-#endif
-
-#if (LOG_LEVEL & LOG_BIT_PACKAGE)
-#define LOG_PACKAGE(...) LOG_LINE(__VA_ARGS__, 0)
-#define LOG_PACKAGE_DO(a) a
-#else
-#define LOG_PACKAGE(...)
-#define LOG_PACKAGE_DO(a)
-#endif
-
-#if (LOG_LEVEL & LOG_BIT_CONTENT)
-#define LOG_CONTENT(...) LOG_LINE(__VA_ARGS__, 0)
-#define LOG_CONTENT_DO(a) a
-#else
-#define LOG_CONTENT(...)
-#define LOG_CONTENT_DO(a)
-#endif
-
-#if (LOG_LEVEL & LOG_BIT_CHATTY)
-#define LOG_CHATTY(...) LOG_LINE(__VA_ARGS__, 0)
-#else
-#define LOG_CHATTY(...)
-#endif
+#define LOG_ERROR(...) K_LOG_ERROR(Einstein::Log::Network, __VA_ARGS__)
+#define LOG_WARN(...) K_LOG_WARN(Einstein::Log::Network, __VA_ARGS__)
+#define LOG_PROTOCOL(...) K_LOG_INFO(Einstein::Log::Network, __VA_ARGS__)
+#define LOG_HEADER(...) K_LOG_DEBUG(Einstein::Log::Network, __VA_ARGS__)
+#define LOG_HEADER_DO(a)                                               \
+	if (K::Log::IsEnabled(Einstein::Log::Network, K::LogLevel::Debug)) \
+	{                                                                  \
+		a;                                                             \
+	}
+#define LOG_PACKAGE(...) K_LOG_DEBUG(Einstein::Log::Network, __VA_ARGS__)
+#define LOG_PACKAGE_DO(a)                                              \
+	if (K::Log::IsEnabled(Einstein::Log::Network, K::LogLevel::Debug)) \
+	{                                                                  \
+		a;                                                             \
+	}
+#define LOG_CONTENT(...) K_LOG_TRACE(Einstein::Log::Network, __VA_ARGS__)
+#define LOG_CONTENT_DO(a)                                              \
+	if (K::Log::IsEnabled(Einstein::Log::Network, K::LogLevel::Trace)) \
+	{                                                                  \
+		a;                                                             \
+	}
+#define LOG_CHATTY(...) K_LOG_TRACE(Einstein::Log::Network, __VA_ARGS__)
 
 //
 // Handle all kinds of network packages
 //
 
 #include "TUsermodeNetwork.h"
-#include <cstddef>
+#include "Emulator/TMemory.h"
 #include "Emulator/Log/TLog.h"
 #include "Emulator/PCMCIA/TNE2000Card.h"
 #include "Emulator/PCMCIA/TPCMCIAController.h"
-#include "Emulator/TMemory.h"
+#include <cstddef>
 
 #include <condition_variable>
 #include <list>
@@ -175,11 +134,11 @@
 #include <vector>
 
 #ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
 #include <fcntl.h>
 #include <io.h>
 #include <malloc.h>
+#include <winsock2.h>
+#include <ws2tcpip.h>
 typedef int socklen_t;
 #else
 #include <arpa/inet.h>
@@ -882,14 +841,14 @@ KUInt32 Packet::mIndexCount = 1000;
  * To handle new types of packets, a new class should be derived.
  */
 /**
- * With EINSTEIN_NET_TRACE set, print a TCP packet: direction, ports, flags,
+ * With tracing of the Network category enabled, print a TCP packet: direction, ports, flags,
  * sequence and ACK numbers, window, payload size and its first bytes.
  * \param inDir "N>E" from the Newton, "E>N" to the Newton
  */
 static void
 TraceTCP(const char* inDir, Packet* p)
 {
-	if (!TNetworkManager::sTrace || p->GetType() != Packet::kNetTypeIP
+	if (!K::Log::IsEnabled(Einstein::Log::Network, K::LogLevel::Trace) || p->GetType() != Packet::kNetTypeIP
 		|| p->GetIPProtocol() != Packet::kIPProtocolTCP)
 		return;
 	KUInt16 f = p->GetTCPFlags();
@@ -1699,7 +1658,7 @@ public:
 		reply->SetTCPFlags(Packet::kTCPFlagACK /*|Packet::kTCPFlagPSH*/);
 		reply->SetTCPAck(mNewtonPacketsSeq);
 		UpdateChecksums(reply);
-		LOG_PROTOCOL("  | W E N Forwarding %d bytes total, %d bytes payload.",
+		LOG_PROTOCOL("  | W E N Forwarding %td bytes total, %td bytes payload.",
 			34 + reply->GetTCPHeaderLength() + reply->GetTCPPayloadSize(),
 			reply->GetTCPPayloadSize());
 		LOG_HEADER_DO(mNet->Log(reply, "  | W E>N", __LINE__, 0, mSeqBase);)
@@ -2033,7 +1992,7 @@ public:
 	KUInt16 theirID = 2000;
 	int mSocket = INVALID_SOCKET;
 	KUInt32 mExpire = 0;
-	struct sockaddr_in theirSockAddr = { };
+	struct sockaddr_in theirSockAddr = {};
 };
 
 /**
@@ -2649,8 +2608,8 @@ public:
 /**
  * Create a network driver that connects Newton to the world.
  */
-TUsermodeNetwork::TUsermodeNetwork(TLog* inLog) :
-		TNetworkManager(inLog)
+TUsermodeNetwork::TUsermodeNetwork(void) :
+		TNetworkManager()
 {
 #ifdef _WIN32
 	WSADATA wsaData;
@@ -2843,12 +2802,12 @@ TUsermodeNetwork::ReceiveData(KUInt8* data, KUInt32 size)
 		{
 			// TODO: if Newton asks for less bytes than we have in the package
 			// we must split the packet in two new ones. But does that ever happen?
-			LOG_ERROR("    [ W E>N Newton requested %d bytes, but pending packet %d has %dbytes.", size, pkt->Index(), pkt->Size());
+			LOG_ERROR("    [ W E>N Newton requested %d bytes, but pending packet %d has %td bytes.", size, pkt->Index(), pkt->Size());
 			return -1;
 		}
 	} else
 	{
-		LOG_ERROR("    [ W E>N Newton requested %d bytes, but no packet is available.", size, pkt->Index(), pkt->Size());
+		LOG_ERROR("    [ W E>N Newton requested %d bytes, but no packet is available.", size);
 		return -1;
 	}
 }
@@ -2983,8 +2942,6 @@ TUsermodeNetwork::DropPacket()
 void
 TUsermodeNetwork::Log(Packet* p, const char* label, int line, int adjSeq, int adjAck)
 {
-	if (!mLog)
-		return;
 	char buf[2048];
 	buf[0] = 0;
 	if (label)
@@ -3066,7 +3023,8 @@ TUsermodeNetwork::Log(Packet* p, const char* label, int line, int adjSeq, int ad
 		std::size_t o = strlen(buf);
 		snprintf(buf + o, 2047 - o, "????:p:%d:%u bytes", p->Index(), (unsigned int) p->Size());
 	}
-	mLog->FLogLine("Net: %4d: %s", line, buf);
+	(void) line;
+	K_LOG_DEBUG(Einstein::Log::Network, "%s", buf);
 }
 
 // ================================================================== //

@@ -76,7 +76,6 @@ public:
 	/// \param inRAMSize			size of the RAM installed (in bytes)
 	///
 	TEmulator(
-		TLog* inLog,
 		TROMImage* inROMImage,
 		const char* inFlashPath,
 		TSoundManager* inSoundManager,
@@ -95,7 +94,6 @@ public:
 	/// \param inRAMSize			size of the RAM installed (in bytes)
 	///
 	TEmulator(
-		TLog* inLog,
 		KUInt8* inROMImageBuffer,
 		const char* inFlashPath,
 		KUInt32 inRAMSize = 0x00400000);
@@ -405,7 +403,7 @@ public:
 	TLog*
 	GetLog(void)
 	{
-		return mLog;
+		return nullptr;
 	}
 
 	///
@@ -616,7 +614,6 @@ private:
 	KUInt32 mNewtonID[2] { 0, 0 };
 
 	/// Interface for logging.
-	TLog* mLog { nullptr };
 
 	/// Monitor (or \c nil).
 	TMonitor* mMonitor { nullptr };

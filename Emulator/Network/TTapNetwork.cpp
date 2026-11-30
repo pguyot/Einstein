@@ -22,6 +22,7 @@
 // ==============================
 
 #include "TTapNetwork.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/TLog.h"
 
 #ifdef _WIN32
@@ -38,16 +39,15 @@
 #include "Emulator/PCMCIA/TPCMCIAController.h"
 #include <cassert>
 
-TTapNetwork::TTapNetwork(TLog* inLog) :
-		TNetworkManager(inLog)
+TTapNetwork::TTapNetwork(void) :
+		TNetworkManager()
 {
 	mBufferSize = 0;
 	mTapFileDescriptor = open("/dev/tap0", O_RDWR);
 	if (mTapFileDescriptor < 0)
 	{
-		if (inLog)
 		{
-			inLog->FLogLine("Could not open tap device ! (%i)", errno);
+			K_LOG_ERROR(Einstein::Log::Network, "Could not open tap device! (%i)", errno);
 		}
 	} else
 	{
@@ -71,9 +71,9 @@ int
 TTapNetwork::SendPacket(KUInt8* data, KUInt32 size)
 {
 	ssize_t nbWritten = write(mTapFileDescriptor, data, size);
-	if (nbWritten != size && mLog)
+	if (nbWritten != size)
 	{
-		mLog->FLogLine("Sending packet failed. (%i)", errno);
+		K_LOG_ERROR(Einstein::Log::Network, "Sending packet failed. (%i)", errno);
 	}
 
 	// Raise an interrupt if it sends a packet
@@ -122,9 +122,8 @@ TTapNetwork::ReceiveData(KUInt8* data, KUInt32 size)
 		result = 0;
 	} else
 	{
-		if (mLog)
 		{
-			mLog->FLogLine("Tried to read %ui bytes, while %ui are available", size, mBufferSize);
+			K_LOG_WARN(Einstein::Log::Network, "Tried to read %u bytes, while %u are available", (unsigned) size, (unsigned) mBufferSize);
 		}
 		result = -1;
 	}

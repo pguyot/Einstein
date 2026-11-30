@@ -63,7 +63,6 @@ public:
 	///
 	TFLScreenManager(
 		TFLApp* inApp,
-		TLog* inLog = nullptr,
 		KUInt32 inPortraitWidth = kDefaultPortraitWidth,
 		KUInt32 inPortraitHeight = kDefaultPortraitHeight,
 		bool inFullScreen = false,

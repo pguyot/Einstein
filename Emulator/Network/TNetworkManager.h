@@ -55,7 +55,7 @@ class TCondVar;
 class TNetworkManager
 {
 public:
-	TNetworkManager(TLog* inLog);
+	TNetworkManager(void);
 
 	///
 	/// Destructor.
@@ -146,17 +146,13 @@ public:
 	TLog*
 	GetLog()
 	{
-		return mLog;
+		return nullptr;
 	}
 
 	///
-	/// Set when Einstein runs with EINSTEIN_NET_TRACE set.
-	///
-	static const bool sTrace;
-
-	///
-	/// With EINSTEIN_NET_TRACE set, print one line about the NE2000 driver
-	/// or a packet to stderr, with the time in seconds.
+	/// When Einstein::Log::Network is enabled at Trace level (e.g.
+	/// EINSTEIN_LOG=Network=trace or --log-level=Network=trace), log one line
+	/// about the NE2000 driver or a packet.
 	///
 	static void Trace(const char* inFormat, ...);
 
@@ -215,7 +211,6 @@ protected:
 	virtual int SetReadFDSet(fd_set* ioFDSet);
 
 	/// Reference to the log.
-	TLog* mLog { nullptr };
 
 	/// Reference to the interrupt mgr.
 	TInterruptManager* mInterruptManager { nullptr };
@@ -243,8 +238,8 @@ private:
 class TNullNetworkManager : public TNetworkManager
 {
 public:
-	TNullNetworkManager(TLog* inLog) :
-			TNetworkManager(inLog) { }
+	TNullNetworkManager(void) :
+			TNetworkManager() { }
 	virtual ~TNullNetworkManager() { }
 	virtual int
 	SendPacket(KUInt8* data, KUInt32 size)

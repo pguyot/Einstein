@@ -25,7 +25,6 @@
 
 #include <K/Streams/TStream.h>
 
-
 // Einstein.
 #include "Emulator/TInterruptManager.h"
 
@@ -36,8 +35,7 @@
 // -------------------------------------------------------------------------- //
 //  * TSoundManager( TLog* )
 // -------------------------------------------------------------------------- //
-TSoundManager::TSoundManager(TLog* inLog /* = nullptr */) :
-		mLog(inLog)
+TSoundManager::TSoundManager(void)
 {
 }
 

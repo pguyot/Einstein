@@ -111,12 +111,10 @@ Swap_Pixels_FromBigEndian(const KUInt32 inWord)
 //  * TScreenManager( TLog* )
 // -------------------------------------------------------------------------- //
 TScreenManager::TScreenManager(
-	TLog* inLog /* = nullptr */,
 	KUInt32 inPortraitWidth /* = kDefaultPortraitWidth */,
 	KUInt32 inPortraitHeight /* = kDefaultPortraitHeight */,
 	bool inFullScreen /* = false */,
 	bool inScreenIsLandscape /* = true */) :
-		mLog(inLog),
 		mPortraitWidth(inPortraitWidth),
 		mPortraitHeight(inPortraitHeight),
 		mFullScreen(inFullScreen),

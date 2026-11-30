@@ -50,6 +50,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #else
+#include <fcntl.h>
 #include <strings.h>
 #include <sys/socket.h>
 #include <sys/uio.h>
@@ -128,16 +129,6 @@ TMonitor::TMonitor(
 	if (pathEnd)
 		*pathEnd = 0;
 
-#if !TARGET_UI_FLTK && !defined(_WIN32) && !TARGET_UI_SDL
-	if (::socketpair(AF_UNIX, SOCK_STREAM, PF_UNSPEC, mSocketPair) != 0)
-	{
-		(void) ::fprintf(stderr, "Error with socketpair: %i\n", errno);
-		::abort();
-	}
-
-	mLog->BindWithRefreshSocket(mSocketPair[1]);
-#endif
-
 	CreateCondVarAndMutex();
 
 #if !TARGET_UI_FLTK
@@ -155,6 +146,16 @@ TMonitor::TMonitor(
 // -------------------------------------------------------------------------- //
 TMonitor::~TMonitor()
 {
+#if !TARGET_UI_FLTK && !defined(_WIN32) && !TARGET_UI_SDL
+	if (mSocketPair[0] >= 0)
+	{
+		mLog->BindWithRefreshSocket(-1);
+		(void) ::close(mSocketPair[0]);
+		(void) ::close(mSocketPair[1]);
+		mSocketPair[0] = -1;
+		mSocketPair[1] = -1;
+	}
+#endif
 	DeleteCondVarAndMutex();
 	if (mFilename)
 		free(mFilename);
@@ -165,6 +166,47 @@ TMonitor::~TMonitor()
 	(void) ::printf("\033[2J");
 #endif
 }
+
+#if !TARGET_UI_FLTK && !defined(_WIN32) && !TARGET_UI_SDL
+// -------------------------------------------------------------------------- //
+// GetMonitorSocket( void )
+// -------------------------------------------------------------------------- //
+int
+TMonitor::GetMonitorSocket(void)
+{
+	if (mSocketPair[0] < 0)
+	{
+		if (::socketpair(AF_UNIX, SOCK_STREAM, PF_UNSPEC, mSocketPair) != 0)
+		{
+			(void) ::fprintf(stderr, "Error with socketpair: %i\n", errno);
+			::abort();
+		}
+		for (int i = 0; i < 2; i++)
+		{
+			int flags = ::fcntl(mSocketPair[i], F_GETFL, 0);
+			if (flags >= 0)
+			{
+				(void) ::fcntl(mSocketPair[i], F_SETFL, flags | O_NONBLOCK);
+			}
+		}
+		mLog->BindWithRefreshSocket(mSocketPair[1]);
+	}
+	return mSocketPair[0];
+}
+
+// -------------------------------------------------------------------------- //
+// NotifyMonitorSocket( void )
+// -------------------------------------------------------------------------- //
+void
+TMonitor::NotifyMonitorSocket(void)
+{
+	if (mSocketPair[1] >= 0)
+	{
+		char someByte = 0;
+		(void) ::write(mSocketPair[1], &someByte, 1);
+	}
+}
+#endif
 
 // -------------------------------------------------------------------------- //
 // Run( void )
@@ -246,10 +288,8 @@ TMonitor::RunEmulator()
 #if TARGET_UI_FLTK
 	// Show the running view. The UI thread does not draw while we hold the mutex.
 	DrawScreen();
-#elif !TARGET_UI_SDL
-	char someByte = 0;
-	// Write a byte to the socket pair (not created for the SDL front end).
-	(void) ::write(mSocketPair[1], &someByte, 1);
+#elif !defined(_WIN32) && !TARGET_UI_SDL
+	NotifyMonitorSocket();
 #endif
 
 	// Get the PC.
@@ -331,8 +371,7 @@ TMonitor::RunEmulator()
 	// (breakpoint, stop command). Do it now; the emulator stays halted.
 	(void) ProcessStateRequest();
 #if !TARGET_UI_FLTK && !defined(_WIN32) && !TARGET_UI_SDL
-	// Write a byte to the socket pair.
-	(void) ::write(mSocketPair[1], &someByte, 1);
+	NotifyMonitorSocket();
 #endif
 }
 
@@ -369,9 +408,7 @@ TMonitor::StepEmulator()
 	}
 
 #if !TARGET_UI_FLTK && !defined(_WIN32) && !TARGET_UI_SDL
-	// Write a byte to the socket pair.
-	char someByte = 0;
-	(void) ::write(mSocketPair[1], &someByte, 1);
+	NotifyMonitorSocket();
 #endif
 }
 
@@ -389,8 +426,7 @@ TMonitor::SaveEmulatorState(const char* inFilename, bool inFastStart)
 		inFastStart ? TEmulator::kFastStartState : TEmulator::kDebugState);
 
 #if !TARGET_UI_FLTK && !defined(_WIN32) && !TARGET_UI_SDL
-	char someByte = 0;
-	(void) ::write(mSocketPair[1], &someByte, 1);
+	NotifyMonitorSocket();
 #endif
 	return theResult;
 }
@@ -418,8 +454,7 @@ TMonitor::LoadEmulatorState(const char* inFilename, bool inOverwriteCards)
 	rect.fRight = static_cast<KUInt16>(screen->GetScreenWidth() - 1);
 	screen->UpdateScreenRect(&rect);
 #if !TARGET_UI_FLTK && !defined(_WIN32) && !TARGET_UI_SDL
-	char someByte = 0;
-	(void) ::write(mSocketPair[1], &someByte, 1);
+	NotifyMonitorSocket();
 #endif
 	return theResult;
 }
@@ -439,8 +474,7 @@ TMonitor::SnapEmulatorState(const char* inFilename)
 	// TODO: signal caller
 	mEmulator->SaveState(inFilename);
 #if !TARGET_UI_FLTK && !defined(_WIN32) && !TARGET_UI_SDL
-	char someByte = 0;
-	(void) ::write(mSocketPair[1], &someByte, 1);
+	NotifyMonitorSocket();
 #endif
 }
 
@@ -463,8 +497,7 @@ TMonitor::RevertEmulatorState(const char* inFilename)
 	rect.fRight = static_cast<KUInt16>(screen->GetScreenWidth() - 1);
 	screen->UpdateScreenRect(&rect);
 #if !TARGET_UI_FLTK && !defined(_WIN32) && !TARGET_UI_SDL
-	char someByte = 0;
-	(void) ::write(mSocketPair[1], &someByte, 1);
+	NotifyMonitorSocket();
 #endif
 }
 

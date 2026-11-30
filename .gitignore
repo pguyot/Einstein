@@ -42,3 +42,4 @@ _Data_/Schematics.pdf
 
 # Personal signing config
 LocalSigning.xcconfig
+.cache

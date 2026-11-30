@@ -22,8 +22,8 @@
 // ==============================
 
 #include "TInterruptManager.h"
-#include "Emulator/Log/KPrintf.h"
 #include "Emulator/TARMProcessor.h"
+#include "Emulator/Log/KPrintf.h"
 
 // POSIX & ANSI C
 #include <errno.h>
@@ -50,8 +50,7 @@
 // -------------------------------------------------------------------------- //
 //  * TInterruptManager( TLog*, TARMProcessor* )
 // -------------------------------------------------------------------------- //
-TInterruptManager::TInterruptManager(TLog* inLog, TARMProcessor* inProcessor) :
-		mLog(inLog),
+TInterruptManager::TInterruptManager(TARMProcessor* inProcessor) :
 		mProcessor(inProcessor)
 {
 	// Start the thread.
@@ -62,10 +61,8 @@ TInterruptManager::TInterruptManager(TLog* inLog, TARMProcessor* inProcessor) :
 //  * TInterruptManager( TLog*, TARMProcessor*, KUInt32 )
 // -------------------------------------------------------------------------- //
 TInterruptManager::TInterruptManager(
-	TLog* inLog,
 	TARMProcessor* inProcessor,
 	KUInt32 inTimer) :
-		mLog(inLog),
 		mProcessor(inProcessor),
 		mTimer(inTimer)
 {
@@ -195,10 +192,7 @@ TInterruptManager::SuspendTimer(void)
 void
 TInterruptManager::WaitUntilInterrupt(bool inMaskIRQ, bool inMaskFIQ)
 {
-	if (mLog)
-	{
-		//		mLog->LogLine( "Wait until interrupt" );
-	}
+	// K_LOG_TRACE(Einstein::Log::Voyager, "Wait until interrupt");
 
 	mMutex->Lock();
 
@@ -330,14 +324,6 @@ TInterruptManager::SetTimerMatchRegister(KUInt32 inMatchReg, KUInt32 inValue)
 	mMutex->Lock();
 
 	// Here the timer is waiting (since we have the mutex).
-
-	//	if (mLog)
-	//	{
-	//		mLog->FLogLine(
-	//			"Set match register %i to 0x%.8X",
-	//			(int) inMatchReg,
-	//			(unsigned int) inValue );
-	//	}
 
 	// Set the match register.
 	mMatchRegisters[inMatchReg] = inValue;
@@ -542,15 +528,6 @@ TInterruptManager::Run(void)
 
 		// We resume where the timer was.
 		KUInt32 theDelta = ticks - mTimer;
-		//		if (mLog)
-		//		{
-		//			mLog->FLogLine(
-		//				"Delta = %.8X, Shift = %.8X, ticks = %.8X, timer = %.8X",
-		//				(unsigned int) theDelta,
-		//				(unsigned int) (theDelta - mTimerDelta),
-		//				(unsigned int) ticks,
-		//				(unsigned int) mTimer );
-		//		}
 		mTimerDelta = theDelta; // mTimer = ticks - delta
 								// newton = host - delta
 								// host = newton + delta
@@ -685,15 +662,6 @@ TInterruptManager::Run(void)
 		// Save the timer value.
 		mTimer = newTicks - mTimerDelta;
 
-		//		if (mLog)
-		//		{
-		//			mLog->FLogLine(
-		//				"Delta = %.8X, newTicks = %.8X, timer = %.8X",
-		//				(unsigned int) theDelta,
-		//				(unsigned int) newTicks,
-		//				(unsigned int) mTimer );
-		//		}
-
 		// Wake the suspending thread.
 		mEmulatorCondVar->Signal();
 
@@ -737,13 +705,6 @@ TInterruptManager::GetTimer(void) const
 {
 	// Get the time now and subtract with the correction.
 	KUInt32 theResult = GetTimeInTicks() - mTimerDelta;
-	//	if (mLog)
-	//	{
-	//		mLog->FLogLine(
-	//			"GetTimer: %.8X (delta = %.8X)",
-	//			(unsigned int) theResult,
-	//			(unsigned int) mTimerDelta );
-	//	}
 
 	return theResult;
 }
@@ -1129,7 +1090,6 @@ TInterruptManager::GetHostLocalTime(void)
 	time_t t = time(NULL);
 	return (KUInt32) (t + HostUTCOffset(t, nullptr) + kEpochInNewtonBase);
 }
-
 
 // -------------------------------------------------------------------------- //
 //  * GetHostUTCTime( void )

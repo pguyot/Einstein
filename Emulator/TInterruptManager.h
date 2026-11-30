@@ -154,7 +154,7 @@ public:
 	/// \param inLog				interface for logging.
 	/// \param inProcessor	reference to the processor.
 	///
-	TInterruptManager(TLog* inLog, TARMProcessor* inProcessor);
+	TInterruptManager(TARMProcessor* inProcessor);
 
 	///
 	/// Constructor from the processor and a given timer.
@@ -165,7 +165,6 @@ public:
 	/// \param inTimer		initial value of the timer.
 	///
 	TInterruptManager(
-		TLog* inLog,
 		TARMProcessor* inProcessor,
 		KUInt32 inTimer);
 
@@ -534,7 +533,6 @@ private:
 	/// \name Variables
 
 	/// Interface for logging.
-	TLog* mLog { nullptr };
 
 	/// Reference to the processor.
 	TARMProcessor* mProcessor { nullptr };

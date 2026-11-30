@@ -120,7 +120,6 @@ public:
 	/// \param inScreenIsLandscape	whether the physical screen is in landscape.
 	///
 	TScreenManager(
-		TLog* inLog = nullptr,
 		KUInt32 inPortraitWidth = kDefaultPortraitWidth,
 		KUInt32 inPortraitHeight = kDefaultPortraitHeight,
 		bool inFullScreen = false,
@@ -588,7 +587,7 @@ protected:
 	TLog*
 	GetLog(void) const
 	{
-		return mLog;
+		return nullptr;
 	}
 
 	///
@@ -730,7 +729,6 @@ private:
 	// \name Variables
 
 	/// Reference to the log.
-	TLog* mLog { nullptr };
 
 	/// Reference to the interrupt mgr.
 	TInterruptManager* mInterruptManager { nullptr };

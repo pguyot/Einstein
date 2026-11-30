@@ -149,7 +149,6 @@ public:
 	/// Constructor from the log, the emulator and a socket number.
 	///
 	TPCMCIAController(
-		TLog* inLog,
 		TEmulator* inEmulator,
 		int inSocketIx);
 
@@ -226,7 +225,7 @@ public:
 	inline TLog*
 	GetLog(void)
 	{
-		return mLog;
+		return nullptr;
 	}
 
 	///
@@ -393,7 +392,6 @@ private:
 	// \name Variables
 
 	/// Interface to the log.
-	TLog* mLog { nullptr };
 
 	/// Interrupt manager
 	TInterruptManager* mIntManager { nullptr };

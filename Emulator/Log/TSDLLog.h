@@ -48,8 +48,9 @@ public:
 	TSDLLog(void);
 
 	///
-	/// Keep the recent lines of every SDL log message (Einstein's and SDL's
-	/// own), so the app can show them on screen. Call once after start.
+	/// Keep the recent lines of every SDL log message and K::Log message
+	/// (Einstein's and SDL's own), so the app can show them on screen. Call
+	/// once after start.
 	///
 	static void InstallCapture(void);
 

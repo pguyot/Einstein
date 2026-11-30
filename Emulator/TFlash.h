@@ -51,7 +51,7 @@ public:
 	///
 	/// Constructor from the rom, the log and a path.
 	///
-	TFlash(TLog* inLog, const char* inPath, TROMImage* inROMImage);
+	TFlash(const char* inPath, TROMImage* inROMImage);
 
 	///
 	/// Destructor.
@@ -155,7 +155,6 @@ private:
 	/// \name Variables
 
 	/// Interface to the log.
-	TLog* mLog { nullptr };
 
 	/// Flash file.
 	TMappedFile mFlashFile;

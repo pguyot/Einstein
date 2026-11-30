@@ -48,7 +48,7 @@
 #include <K/Threads/TMutex.h>
 
 // Einstein.
-#include "Emulator/Log/TLog.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // -------------------------------------------------------------------------- //
 // Constantes
@@ -72,30 +72,27 @@
 // of a tap.
 #define kStopDelayInSeconds 1
 
-// Set EINSTEIN_SOUND_TRACE to see the calls of NewtonOS's sound driver and
+// Enable Einstein::Log::Sound at Trace level (e.g. EINSTEIN_LOG=Sound=trace
+// or --log-level=Sound=trace) to see the calls of NewtonOS's sound driver and
 // the output unit with their times.
-static bool sTrace = (getenv("EINSTEIN_SOUND_TRACE") != nullptr);
-
 static void
 Trace(const char* inWhat, long inValue = -1, long inValue2 = -1)
 {
-	if (!sTrace)
+	if (!K::Log::IsEnabled(Einstein::Log::Sound, K::LogLevel::Trace))
 		return;
-	struct timespec now;
-	clock_gettime(CLOCK_MONOTONIC, &now);
-	fprintf(stderr, "sound %6ld.%03ld %s", (long) (now.tv_sec % 100000), now.tv_nsec / 1000000, inWhat);
-	if (inValue >= 0)
-		fprintf(stderr, " %ld", inValue);
-	if (inValue2 >= 0)
-		fprintf(stderr, " %ld", inValue2);
-	fprintf(stderr, "\n");
+	if (inValue >= 0 && inValue2 >= 0)
+		K::Log::LogF(Einstein::Log::Sound, K::LogLevel::Trace, __FILE__, __LINE__, "%s %ld %ld", inWhat, inValue, inValue2);
+	else if (inValue >= 0)
+		K::Log::LogF(Einstein::Log::Sound, K::LogLevel::Trace, __FILE__, __LINE__, "%s %ld", inWhat, inValue);
+	else
+		K::Log::LogF(Einstein::Log::Sound, K::LogLevel::Trace, __FILE__, __LINE__, "%s", inWhat);
 }
 
 // -------------------------------------------------------------------------- //
 //  * TCoreAudioSoundManager( void )
 // -------------------------------------------------------------------------- //
-TCoreAudioSoundManager::TCoreAudioSoundManager(TLog* inLog /* = nullptr */) :
-		TBufferedSoundManager(inLog),
+TCoreAudioSoundManager::TCoreAudioSoundManager(void/* = nullptr */) :
+		TBufferedSoundManager(),
 		mOutputBuffer(new TCircleBuffer(
 			kNewtonBufferSizeInFrames * 4 * sizeof(KUInt16))),
 		mDataMutex(new TMutex()),
@@ -164,11 +161,7 @@ TCoreAudioSoundManager::CreateDefaultAU(void)
 
 		if (comp == NULL)
 		{
-			if (GetLog())
-			{
-				GetLog()->LogLine(
-					"CreateDefaultAU: FindNextComponent returned null");
-			}
+			K_LOG_ERROR(Einstein::Log::Sound, "CreateDefaultAU: FindNextComponent returned null");
 			break;
 		}
 
@@ -176,12 +169,7 @@ TCoreAudioSoundManager::CreateDefaultAU(void)
 
 		if (err != noErr)
 		{
-			if (GetLog())
-			{
-				GetLog()->FLogLine(
-					"CreateDefaultAU: OpenAComponent returned an error (%i)",
-					err);
-			}
+			K_LOG_ERROR(Einstein::Log::Sound, "CreateDefaultAU: OpenAComponent returned an error (%i)", (int) err);
 			break;
 		}
 
@@ -198,12 +186,7 @@ TCoreAudioSoundManager::CreateDefaultAU(void)
 			sizeof(input));
 		if (err != noErr)
 		{
-			if (GetLog())
-			{
-				GetLog()->FLogLine(
-					"CreateDefaultAU: AudioUnitSetProperty(CB) returned an error (%i)",
-					err);
-			}
+			K_LOG_ERROR(Einstein::Log::Sound, "CreateDefaultAU: AudioUnitSetProperty(CB) returned an error (%i)", (int) err);
 			break;
 		}
 
@@ -230,12 +213,7 @@ TCoreAudioSoundManager::CreateDefaultAU(void)
 			sizeof(AudioStreamBasicDescription));
 		if (err != noErr)
 		{
-			if (GetLog())
-			{
-				GetLog()->FLogLine(
-					"CreateDefaultAU: AudioUnitSetProperty(SF) returned an error (%i)",
-					err);
-			}
+			K_LOG_ERROR(Einstein::Log::Sound, "CreateDefaultAU: AudioUnitSetProperty(SF) returned an error (%i)", (int) err);
 			break;
 		}
 
@@ -243,12 +221,7 @@ TCoreAudioSoundManager::CreateDefaultAU(void)
 		err = AudioUnitInitialize(mOutputUnit);
 		if (err != noErr)
 		{
-			if (GetLog())
-			{
-				GetLog()->FLogLine(
-					"CreateDefaultAU: AudioUnitInitialize returned an error (%i)",
-					err);
-			}
+			K_LOG_ERROR(Einstein::Log::Sound, "CreateDefaultAU: AudioUnitInitialize returned an error (%i)", (int) err);
 			break;
 		}
 	} while (false);
@@ -361,12 +334,7 @@ TCoreAudioSoundManager::StartOutput(void)
 	OSStatus err = AudioOutputUnitStart(mOutputUnit);
 	if (err != noErr)
 	{
-		if (GetLog())
-		{
-			GetLog()->FLogLine(
-				"CreateDefaultAU: AudioOutputUnitStart returned an error (%i)",
-				err);
-		}
+		K_LOG_ERROR(Einstein::Log::Sound, "CreateDefaultAU: AudioOutputUnitStart returned an error (%i)", (int) err);
 	}
 	mRunMutex->Unlock();
 }

@@ -10,7 +10,7 @@
 TEST(MemoryTests, ReadROMTest)
 {
 	KUInt8* romBuffer = (KUInt8*) malloc(TMemoryConsts::kLowROMEnd);
-	TMemory theMem(nullptr, romBuffer, kTempFlashPath);
+	TMemory theMem(romBuffer, kTempFlashPath);
 	int index;
 	for (index = 0; index < 8; index++)
 	{
@@ -75,7 +75,7 @@ TEST(MemoryTests, ReadROMTest)
 TEST(MemoryTests, ReadWriteRAMTest)
 {
 	KUInt8* romBuffer = (KUInt8*) malloc(TMemoryConsts::kLowROMEnd);
-	TMemory theMem(nullptr, (KUInt8*) romBuffer, kTempFlashPath);
+	TMemory theMem((KUInt8*) romBuffer, kTempFlashPath);
 	int index;
 	bool fault;
 	KUInt32 theWord;

@@ -22,8 +22,8 @@
 // ==============================
 
 #include <K/Defines/KDefinitions.h>
-#include "Emulator/Log/KPrintf.h"
 #include "Emulator/JIT/JIT.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 #ifdef JITTARGET_GENERIC
 
@@ -77,7 +77,7 @@ test()
 	makecontext(&uc, (void(*)())assign, 2, 123L, &value);
 	swapcontext(&back, &uc);
 
-	KPrintf("done %d\n", value);
+	K_LOG_DEBUG(Einstein::Log::CPU, "done %d", value);
 
 	return (0);
 }

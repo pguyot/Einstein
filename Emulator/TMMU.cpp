@@ -28,6 +28,7 @@
 
 // Einstein
 #include "Emulator/TMemory.h"
+#include "Log/EinsteinLog.h"
 #include "Log/TLog.h"
 
 // -------------------------------------------------------------------------- //
@@ -284,13 +285,11 @@ TMMU::TranslateR(KUInt32 inVAddress, KUInt32& outPAddress)
 					case 0x0:
 						// Fault.
 #if MMUDebug
-						if (mMemoryIntf->mLog)
-						{
-							mMemoryIntf->mLog->FLogLine(
-								"FSR=7, Coarse entry = %.8X for %.8X",
-								tableEntry,
-								inVAddress);
-						}
+						K_LOG_TRACE(
+							Einstein::Log::Memory,
+							"FSR=7, Coarse entry = %.8X for %.8X",
+							(unsigned int) tableEntry,
+							(unsigned int) inVAddress);
 #endif
 						mFaultAddress = inVAddress;
 						mFaultStatus = TMemoryConsts::kFSR_TranslationPage
@@ -386,13 +385,11 @@ TMMU::TranslateR(KUInt32 inVAddress, KUInt32& outPAddress)
 					case 0x0:
 						// Fault.
 #if MMUDebug
-						if (mMemoryIntf->mLog)
-						{
-							mMemoryIntf->mLog->FLogLine(
-								"FSR=7, Fine entry = %.8X for %.8X",
-								tableEntry,
-								inVAddress);
-						}
+						K_LOG_TRACE(
+							Einstein::Log::Memory,
+							"FSR=7, Fine entry = %.8X for %.8X",
+							(unsigned int) tableEntry,
+							(unsigned int) inVAddress);
 #endif
 						mFaultAddress = inVAddress;
 						mFaultStatus = TMemoryConsts::kFSR_TranslationPage
@@ -630,13 +627,11 @@ TMMU::TranslateW(KUInt32 inVAddress, KUInt32& outPAddress)
 					case 0x0:
 						// Fault.
 #if MMUDebug
-						if (mMemoryIntf->mLog)
-						{
-							mMemoryIntf->mLog->FLogLine(
-								"FSR=7, Coarse entry = %.8X for %.8X",
-								tableEntry,
-								inVAddress);
-						}
+						K_LOG_TRACE(
+							Einstein::Log::Memory,
+							"FSR=7, Coarse entry = %.8X for %.8X",
+							(unsigned int) tableEntry,
+							(unsigned int) inVAddress);
 #endif
 						mFaultAddress = inVAddress;
 						mFaultStatus = TMemoryConsts::kFSR_TranslationPage
@@ -732,13 +727,11 @@ TMMU::TranslateW(KUInt32 inVAddress, KUInt32& outPAddress)
 					case 0x0:
 						// Fault.
 #if MMUDebug
-						if (mMemoryIntf->mLog)
-						{
-							mMemoryIntf->mLog->FLogLine(
-								"FSR=7, Fine entry = %.8X for %.8X",
-								tableEntry,
-								inVAddress);
-						}
+						K_LOG_TRACE(
+							Einstein::Log::Memory,
+							"FSR=7, Fine entry = %.8X for %.8X",
+							(unsigned int) tableEntry,
+							(unsigned int) inVAddress);
 #endif
 						mFaultAddress = inVAddress;
 						mFaultStatus = TMemoryConsts::kFSR_TranslationPage
@@ -865,13 +858,11 @@ TMMU::TranslateInstruction(
 	} else if (theAddress < TMemoryConsts::kRAMStart)
 	{
 #if MMUDebug
-		if (mMemoryIntf->mLog)
-		{
-			mMemoryIntf->mLog->FLogLine(
-				"Trying to execute something not in RAM or ROM at V0x%.8X (P0x%.8X)",
-				(unsigned int) inVAddress,
-				(unsigned int) theAddress);
-		}
+		K_LOG_WARN(
+			Einstein::Log::Memory,
+			"Trying to execute something not in RAM or ROM at V0x%.8X (P0x%.8X)",
+			(unsigned int) inVAddress,
+			(unsigned int) theAddress);
 #endif
 		SetHardwareFault(inVAddress);
 		return true;
@@ -881,13 +872,11 @@ TMMU::TranslateInstruction(
 	} else
 	{
 #if MMUDebug
-		if (mMemoryIntf->mLog)
-		{
-			mMemoryIntf->mLog->FLogLine(
-				"Trying to execute something not in RAM or ROM at V0x%.8X (P0x%.8X)",
-				(unsigned int) inVAddress,
-				(unsigned int) theAddress);
-		}
+		K_LOG_WARN(
+			Einstein::Log::Memory,
+			"Trying to execute something not in RAM or ROM at V0x%.8X (P0x%.8X)",
+			(unsigned int) inVAddress,
+			(unsigned int) theAddress);
 #endif
 		SetHardwareFault(inVAddress);
 		return true;

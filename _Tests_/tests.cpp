@@ -25,6 +25,10 @@
 #include "UProcessorTests.h"
 #include "tests.h"
 
+// Logging
+#include <K/Log/KLog.h>
+#include <K/Log/KLogSinks.h>
+
 // ------------------------------------------------------------------------- //
 //  * main
 // ------------------------------------------------------------------------- //
@@ -45,6 +49,7 @@ main(int argc, char* argv[])
 		::exit(1);
 	}
 
+	K::Log::AddSink(std::make_shared<K::ConsoleSink>());
 	test(argv[1], argument);
 
 	return 0;
@@ -56,37 +61,36 @@ main(int argc, char* argv[])
 void
 test(const char* inTestName, const char* inArgument)
 {
-	TStdOutLog theLog;
 	if (::strcmp(inTestName, "execute-instruction") == 0)
 	{
 		// inArgument: instruction to execute.
-		UProcessorTests::ExecuteInstruction(inArgument, &theLog);
+		UProcessorTests::ExecuteInstruction(inArgument);
 	} else if (::strcmp(inTestName, "execute-instruction-state1") == 0)
 	{
 		// inArgument: instruction to execute.
-		UProcessorTests::ExecuteInstructionState1(inArgument, &theLog);
+		UProcessorTests::ExecuteInstructionState1(inArgument);
 	} else if (::strcmp(inTestName, "execute-instruction-state2") == 0)
 	{
 		// inArgument: instruction to execute.
-		UProcessorTests::ExecuteInstructionState2(inArgument, &theLog);
+		UProcessorTests::ExecuteInstructionState2(inArgument);
 	} else if (::strcmp(inTestName, "execute-two-instructions") == 0)
 	{
 		// inArgument: instructions to execute.
-		UProcessorTests::ExecuteTwoInstructions(inArgument, &theLog);
+		UProcessorTests::ExecuteTwoInstructions(inArgument);
 	} else if (::strcmp(inTestName, "step") == 0)
 	{
 		// inArgument: number of steps to perform.
-		UProcessorTests::Step(inArgument, &theLog);
+		UProcessorTests::Step(inArgument);
 	} else if (::strcmp(inTestName, "run-code") == 0)
 	{
 		// inArgument: code to execute.
-		UProcessorTests::RunCode(inArgument, &theLog);
+		UProcessorTests::RunCode(inArgument);
 	} else if (::strcmp(inTestName, "flash") == 0)
 	{
-		UMemoryTests::FlashTest(&theLog);
+		UMemoryTests::FlashTest();
 	} else if (::strcmp(inTestName, "host-info") == 0)
 	{
-		UHostInfoTests::HostInfoTest(&theLog);
+		UHostInfoTests::HostInfoTest();
 	} else
 	{
 		(void) ::printf("%s is an unknown test.\n", inTestName);

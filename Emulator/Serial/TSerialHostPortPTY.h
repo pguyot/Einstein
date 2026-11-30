@@ -39,7 +39,6 @@ class TSerialHostPortPTY
 {
 public:
 	TSerialHostPortPTY(
-		TLog* inLog,
 		KUInt32 inLocation,
 		const std::string& inPath,
 		TEmulator* inEmulator,

@@ -1253,12 +1253,14 @@ are pushed; A4, A5, A6 too; B2 committed. Open: N3
 (NE2K.pkg in the REx) dropped (Matt: not important), the "Broken pipe"
 case of A3 (timing). Docking over NIE Ethernet works now, see below.
 
-*Trace:* `EINSTEIN_NET_TRACE` set prints to stderr, with the time in seconds
-(`TNetworkManager::Trace()`): every NE2000 native except `DataAvailable`
-without a packet, every 10th timer tick, the packet sizes; in
+*Trace:* Originally controlled by `EINSTEIN_NET_TRACE` (now unified into
+`K::Log` via `EINSTEIN_LOG=Network=trace` or `--log-level=Network=trace`,
+logged through `TNetworkManager::Trace()`): every NE2000 native except
+`DataAvailable` without a packet, every 10th timer tick, the packet sizes; in
 `TUsermodeNetwork` the type of each Newton packet, DHCP request types,
-queued replies and replaced ACKs. It stays (Matt, 2026-10-28), like
-`EINSTEIN_SOUND_TRACE`.
+queued replies and replaced ACKs. It stays (Matt, 2026-10-28), like sound
+tracing (originally `EINSTEIN_SOUND_TRACE`, now `EINSTEIN_LOG=Sound=trace` /
+`--log-level=Sound=trace`).
 
 **To clarify**
 - ~~**Q11.1** Build NE2K.pkg with the MPW Makefile through mosrun, or move it

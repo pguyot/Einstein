@@ -34,18 +34,18 @@ public:
 	/// Perform accesses that check both endianness and alignment with read
 	/// accesses.
 	///
-	static void ReadROMTest(TLog* inLog);
+	static void ReadROMTest(void);
 
 	///
 	/// Perform accesses that check both endianness and alignment with read
 	/// and write accesses.
 	///
-	static void ReadWriteRAMTest(TLog* inLog);
+	static void ReadWriteRAMTest(void);
 
 	///
 	/// Perform flash accesses.
 	///
-	static void FlashTest(TLog* inLog);
+	static void FlashTest(void);
 };
 
 #endif

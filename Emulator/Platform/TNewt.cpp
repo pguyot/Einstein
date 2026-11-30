@@ -22,7 +22,7 @@
 // ==============================
 
 #include "TNewt.h"
-#include "Emulator/Log/KPrintf.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // ANSI C & POSIX
 #include <stdarg.h>
@@ -168,8 +168,8 @@ TNewt::CallNewton(VAddr functionVector, const char* args, ...)
 			break;
 		if (outArg > 3 || (c == 'd' && outArg > 2))
 		{
-			KPrintf("ERROR in TNewt::CallNewton: too many arguments "
-					"(fix this by implementing arguments on the stack).\n");
+			K_LOG_ERROR(Einstein::Log::Platform, "ERROR in TNewt::CallNewton: too many arguments "
+												 "(fix this by implementing arguments on the stack).");
 			break;
 		}
 		switch (c)
@@ -218,7 +218,7 @@ TNewt::CallNewton(VAddr functionVector, const char* args, ...)
 				break;
 			}
 			default:
-				KPrintf("ERROR in TNewt::CallNewton: unspported argument type '%c'\n", c);
+				K_LOG_ERROR(Einstein::Log::Platform, "ERROR in TNewt::CallNewton: unspported argument type '%c'", c);
 				break;
 		}
 	}
@@ -281,30 +281,30 @@ TNewt::PrintRef(NewtRef ref, int depth, int indent)
 
 	if (depth < 0)
 	{
-		KPrintf("%.*s0x%08x\n", indent, space, ref);
+		K_LOG_DEBUG(Einstein::Log::Platform, "%.*s0x%08x", indent, space, ref);
 		return;
 	}
 
 	if (RefIsInt(ref))
 	{
-		KPrintf("%.*s%d\n", indent, space, RefToInt(ref));
+		K_LOG_DEBUG(Einstein::Log::Platform, "%.*s%d", indent, space, RefToInt(ref));
 	} else if (ref == kNewtRefNIL)
 	{
-		KPrintf("%.*snil\n", indent, space);
+		K_LOG_DEBUG(Einstein::Log::Platform, "%.*snil", indent, space);
 	} else if (ref == kNewtRefTRUE)
 	{
-		KPrintf("%.*strue\n", indent, space);
+		K_LOG_DEBUG(Einstein::Log::Platform, "%.*strue", indent, space);
 	} else if (RefIsReal(ref))
 	{
-		KPrintf("%.*s%f\n", indent, space, RefToReal(ref));
+		K_LOG_DEBUG(Einstein::Log::Platform, "%.*s%f", indent, space, RefToReal(ref));
 	} else if (RefIsString(ref))
 	{
 		RefToString(ref, buffer, 128);
-		KPrintf("%.*s\"%s\"\n", indent, space, buffer);
+		K_LOG_DEBUG(Einstein::Log::Platform, "%.*s\"%s\"", indent, space, buffer);
 	} else if (RefIsSymbol(ref))
 	{
 		SymbolToCString(ref, buffer, 128);
-		KPrintf("%.*s'%s\n", indent, space, buffer);
+		K_LOG_DEBUG(Einstein::Log::Platform, "%.*s'%s", indent, space, buffer);
 		//	} else if (RefIsChar(ref)) {
 		//		KUInt32 u = SymbolToChar(ref);
 		//		KPrintf("%.*s#%s\n", unicodeToUtf8(u));
@@ -316,24 +316,24 @@ TNewt::PrintRef(NewtRef ref, int depth, int indent)
 			NewtRef s = RefArrayGetSlot(ref, -1);
 			SymbolToCString(s, buffer, 128);
 			KUInt32 n = RefArrayGetNumSlots(ref);
-			KPrintf("%.*s{ Binary: '%s, %d bytes }\n", indent, space, buffer, n * 4);
+			K_LOG_DEBUG(Einstein::Log::Platform, "%.*s{ Binary: '%s, %d bytes }", indent, space, buffer, n * 4);
 		} else if (RefIsArray(ref))
 		{
 			NewtRef sym = RefArrayGetSlot(ref, -1);
 			SymbolToCString(sym, buffer, 128);
-			KPrintf("%.*s[ '%s\n", indent, space, buffer);
+			K_LOG_DEBUG(Einstein::Log::Platform, "%.*s[ '%s", indent, space, buffer);
 			KUInt32 n = RefArrayGetNumSlots(ref);
 			for (KUInt32 i = 0; i < n; i++)
 			{
 				NewtRef s = RefArrayGetSlot(ref, i);
 				PrintRef(s, depth - 1, indent + 2);
 			}
-			KPrintf("%.*s]\n", indent, space);
+			K_LOG_DEBUG(Einstein::Log::Platform, "%.*s]", indent, space);
 		} else if (RefIsFrame(ref))
 		{
 			NewtRef sym = RefArrayGetSlot(ref, -1);
 			SymbolToCString(sym, buffer, 128);
-			KPrintf("%.*s{ '%s\n", indent, space, buffer);
+			K_LOG_DEBUG(Einstein::Log::Platform, "%.*s{ '%s", indent, space, buffer);
 			KUInt32 n = RefArrayGetNumSlots(ref);
 			NewtRef map = RefArrayGetSlot(ref, -1);
 			for (KUInt32 i = 0; i < n; i++)
@@ -341,19 +341,19 @@ TNewt::PrintRef(NewtRef ref, int depth, int indent)
 				NewtRef key = RefArrayGetSlot(map, i + 1);
 				NewtRef value = RefArrayGetSlot(ref, i);
 				SymbolToCString(key, buffer, 128);
-				KPrintf("%.*s%s:\n", indent + 2, space, buffer);
+				K_LOG_DEBUG(Einstein::Log::Platform, "%.*s%s:", indent + 2, space, buffer);
 				PrintRef(value, depth - 1, indent + 4);
 			}
-			KPrintf("%.*s}\n", indent, space);
+			K_LOG_DEBUG(Einstein::Log::Platform, "%.*s}", indent, space);
 		} else
 		{
 			KUInt32 flags = 0;
 			mMemory->Read(obj, flags);
-			KPrintf("WARNING: TNewt::PrintRef: Unknown Object type at 0x%08x: 0x%08x\n", obj, flags);
+			K_LOG_WARN(Einstein::Log::Platform, "WARNING: TNewt::PrintRef: Unknown Object type at 0x%08x: 0x%08x", obj, flags);
 		}
 	} else
 	{
-		KPrintf("WARNING: TNewt::PrintRef: Unknown Ref type: 0x%08x\n", ref);
+		K_LOG_WARN(Einstein::Log::Platform, "WARNING: TNewt::PrintRef: Unknown Ref type: 0x%08x", ref);
 	}
 	/*
 	kObjSlotted		= 0x01, \ 0 = binary, 1 = array, 2 = large binary, 3 = frame
@@ -697,7 +697,7 @@ TNewt::RefToPointer(NewtRef r)
 		// Make sure that this is a Ref, return kNewtNullptr if not
 		if ((r & 3) != 1)
 		{
-			KPrintf("ERROR: TNewt::RefToPointer: not a pointer (0x%08x)!\n", r);
+			K_LOG_ERROR(Einstein::Log::Platform, "ERROR: TNewt::RefToPointer: not a pointer (0x%08x)!", r);
 			return kNewtNullptr;
 		}
 		VAddr ptr = (r & ~3);
@@ -705,7 +705,7 @@ TNewt::RefToPointer(NewtRef r)
 		// return 'true' if there was a fault reading this address
 		if (mMemory->Read(ptr, objFlags) == true)
 		{
-			KPrintf("ERROR: TNewt::RefToPointer: invalid object address for flags: 0x%08x!\n", ptr);
+			K_LOG_ERROR(Einstein::Log::Platform, "ERROR: TNewt::RefToPointer: invalid object address for flags: 0x%08x!", ptr);
 			return kNewtNullptr;
 		}
 		// check, if the 'forward' flag is clear
@@ -714,7 +714,7 @@ TNewt::RefToPointer(NewtRef r)
 		// read the Ref that forwards to the requested object
 		if (mMemory->Read(ptr + 8, r) == true)
 		{
-			KPrintf("ERROR: TNewt::RefToPointer: invalid object address for indirection: 0x%08x!\n", ptr + 8);
+			K_LOG_ERROR(Einstein::Log::Platform, "ERROR: TNewt::RefToPointer: invalid object address for indirection: 0x%08x!", ptr + 8);
 			return kNewtNullptr;
 		}
 		// repeat until satisfied

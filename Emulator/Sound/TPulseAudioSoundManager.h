@@ -52,7 +52,7 @@ public:
 	///
 	/// Constructor from a log.
 	///
-	TPulseAudioSoundManager(TLog* inLog = nullptr);
+	TPulseAudioSoundManager(void);
 
 	///
 	/// Destructor.

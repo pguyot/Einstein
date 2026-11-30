@@ -22,7 +22,7 @@
 // ==============================
 
 #include "TAIFROMImageWithREXes.h"
-#include "Emulator/Log/KPrintf.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // ANSI C & POSIX
 #include <fcntl.h>
@@ -33,8 +33,8 @@
 #include <time.h>
 
 #ifdef _WIN32
-#include <windows.h>
 #include <io.h>
+#include <windows.h>
 #define PATH_MAX MAX_PATH
 #else
 #include <sys/param.h>
@@ -127,7 +127,7 @@ TAIFROMImageWithREXes::TAIFROMImageWithREXes(const char* inAIFPath,
 #endif
 		if (rex1fd < 0)
 		{
-			KPrintf("Can't open REX 1 file '%s'\n", inREX1Path);
+			K_LOG_ERROR(Einstein::Log::ROM, "Can't open REX 1 file '%s'", inREX1Path);
 			::close(fd);
 			::close(rex0fd);
 			mErrorCode = kErrorLoadingEinsteinREXFile;
@@ -136,7 +136,7 @@ TAIFROMImageWithREXes::TAIFROMImageWithREXes(const char* inAIFPath,
 		// get the date when the REX file was last modified
 		if (GetLatestModDate(&theModDate, rex1fd) < 0)
 		{
-			KPrintf("Can't stat REX1 file (%s)\n", inREX1Path);
+			K_LOG_ERROR(Einstein::Log::ROM, "Can't stat REX1 file (%s)", inREX1Path);
 			mErrorCode = kErrorLoadingEinsteinREXFile;
 			::close(fd);
 			::close(rex0fd);
@@ -146,7 +146,7 @@ TAIFROMImageWithREXes::TAIFROMImageWithREXes(const char* inAIFPath,
 	} else
 	{
 		// if we don't have a REX file, get the date when the app was compiled
-		struct tm appCompileTime = { };
+		struct tm appCompileTime = {};
 		appCompileTime.tm_year = COMPILE_TIME_YYYY;
 		appCompileTime.tm_mon = COMPILE_TIME_MM;
 		appCompileTime.tm_mday = COMPILE_TIME_DD;

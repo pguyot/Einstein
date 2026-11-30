@@ -51,7 +51,7 @@ public:
 	///
 	/// \param inLog        log interface (can be null)
 	///
-	TPrinterManager(TLog* inLog = nullptr);
+	TPrinterManager(void);
 
 	///
 	/// Destructor.
@@ -127,7 +127,6 @@ protected:
 	TMemory* mMemory { nullptr };
 
 	/// Reference to the log.
-	TLog* mLog { nullptr };
 };
 
 #endif

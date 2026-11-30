@@ -24,8 +24,10 @@
 #include "TNativePrimitives.h"
 #include "Emulator/EinsteinConfig.h"
 #include "Emulator/Log/KPrintf.h"
+#include "K/Log/KLog.h"
 
 // POSIX
+#include <algorithm>
 #include <signal.h>
 #include <stdlib.h>
 #include <sys/types.h>
@@ -42,6 +44,7 @@
 #include "Emulator/TEmulator.h"
 #include "Emulator/TInterruptManager.h"
 #include "Emulator/TMemory.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/TLog.h"
 #include "Emulator/Network/TNetworkManager.h"
 #include "Emulator/Printer/TPrinterManager.h"
@@ -77,32 +80,6 @@ struct NewtonPixmap {
 
 #define debugFlash 0
 
-#define ENABLE_LOG_PLATFORM (1 << 0x1)
-#define ENABLE_LOG_SOUND (1 << 0x2)
-#define ENABLE_LOG_BATTERY (1 << 0x3)
-#define ENABLE_LOG_SCREEN (1 << 0x4)
-#define ENABLE_LOG_TABLET (1 << 0x5)
-#define ENABLE_LOG_SERIAL (1 << 0x6)
-#define ENABLE_LOG_IN_TRANSLATOR (1 << 0x7)
-#define ENABLE_LOG_OUT_TRANSLATOR (1 << 0x8)
-#define ENABLE_LOG_HOSTCALL (1 << 0x9)
-#define ENABLE_LOG_NETWORKMANAGER (1 << 0xa)
-#define ENABLE_LOG_HOSTIOS_NATIVEIOS (1 << 0xb)
-#define ENABLE_LOG_PRINTER (1 << 0xc)
-
-#define LOG_PLATFORM (mLog && (mLogMask & ENABLE_LOG_PLATFORM))
-#define LOG_SOUND (mLog && (mLogMask & ENABLE_LOG_SOUND))
-#define LOG_BATTERY (mLog && (mLogMask & ENABLE_LOG_BATTERY))
-#define LOG_SCREEN (mLog && (mLogMask & ENABLE_LOG_SCREEN))
-#define LOG_TABLET (mLog && (mLogMask & ENABLE_LOG_TABLET))
-#define LOG_SERIAL (mLog && (mLogMask & ENABLE_LOG_SERIAL))
-#define LOG_IN_TRANSLATOR (mLog && (mLogMask & ENABLE_LOG_IN_TRANSLATOR))
-#define LOG_OUT_TRANSLATOR (mLog && (mLogMask & ENABLE_LOG_OUT_TRANSLATOR))
-#define LOG_HOSTCALL (mLog && (mLogMask & ENABLE_LOG_HOSTCALL))
-#define LOG_NETWORKMANAGER (mLog && (mLogMask & ENABLE_LOG_NETWORKMANAGER))
-#define LOG_HOSTIOS_NATIVEIOS (mLog && (mLogMask & ENABLE_LOG_HOSTIOS_NATIVEIOS))
-#define LOG_PRINTER (mLog && (mLogMask & ENABLE_LOG_PRINTER))
-
 // -------------------------------------------------------------------------- //
 // Constantes
 // -------------------------------------------------------------------------- //
@@ -111,9 +88,7 @@ struct NewtonPixmap {
 //  * TNativePrimitives( TLog*, TMemory* )
 // -------------------------------------------------------------------------- //
 TNativePrimitives::TNativePrimitives(
-	TLog* inLog,
 	TMemory* inMemory) :
-		mLog(inLog),
 		mMemory(inMemory)
 {
 #if HAVE_LIBFFI
@@ -122,7 +97,6 @@ TNativePrimitives::TNativePrimitives(
 #ifdef __APPLE__
 	mObjCBridgeCalls = new TObjCBridgeCalls(inMemory);
 #endif
-	// mLogMask = ENABLE_LOG_PLATFORM | ENABLE_LOG_SCREEN;
 }
 
 // -------------------------------------------------------------------------- //
@@ -247,13 +221,9 @@ TNativePrimitives::ExecuteNative(KUInt32 inInstruction)
 				break;
 
 			default:
-				if (mLog)
-				{
-					mLog->FLogLine(
-						"Unimplemented native primitive %.8X (pc=%.8X)",
-						(unsigned int) inInstruction,
-						(unsigned int) mProcessor->GetRegister(15));
-				}
+				K_LOG_WARN(Einstein::Log::Platform, "Unimplemented native primitive %.8X (pc=%.8X)",
+					(unsigned int) inInstruction,
+					(unsigned int) mProcessor->GetRegister(15));
 		}
 	}
 }
@@ -274,14 +244,10 @@ TNativePrimitives::ExecuteFlashDriverNative(KUInt32 inInstruction)
 			KUInt32 mask = mProcessor->GetRegister(2);
 			KUInt32 theIDStructAddr = mProcessor->GetRegister(3);
 #if debugFlash
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"TEinsteinFlashDriver::Identify(%.8X, %.8X, %.8X)",
-					(unsigned int) chipAddr,
-					(unsigned int) mask,
-					(unsigned int) theIDStructAddr);
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::Identify(%.8X, %.8X, %.8X)",
+				(unsigned int) chipAddr,
+				(unsigned int) mask,
+				(unsigned int) theIDStructAddr);
 #endif
 			// For 4MB, just return 1 for 0x34000000 only.
 			//			if ((chipAddr == 0x34000000)
@@ -310,60 +276,42 @@ TNativePrimitives::ExecuteFlashDriverNative(KUInt32 inInstruction)
 
 		case 0x02:
 #if debugFlash
-			if (mLog)
-			{
-				mLog->LogLine("TEinsteinFlashDriver::CleanUp");
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::CleanUp");
 #endif
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x03:
 #if debugFlash
-			if (mLog)
-			{
-				mLog->LogLine("TEinsteinFlashDriver::Init");
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::Init");
 #endif
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x04:
 #if debugFlash
-			if (mLog)
-			{
-				mLog->LogLine("TEinsteinFlashDriver::InitializeDriverData");
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::InitializeDriverData");
 #endif
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x05:
 #if debugFlash
-			if (mLog)
-			{
-				mLog->LogLine("TEinsteinFlashDriver::CleanUpDriverData");
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::CleanUpDriverData");
 #endif
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x06:
 #if debugFlash > 1
-			if (mLog)
-			{
-				mLog->LogLine("TEinsteinFlashDriver::StartReadingArray");
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::StartReadingArray");
 #endif
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x07:
 #if debugFlash > 1
-			if (mLog)
-			{
-				mLog->LogLine("TEinsteinFlashDriver::DoneReadingArray");
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::DoneReadingArray");
 #endif
 			mProcessor->SetRegister(0, 0);
 			break;
@@ -387,16 +335,12 @@ TNativePrimitives::ExecuteFlashDriverNative(KUInt32 inInstruction)
 				|| (virtualTable == 0x0001E3E0)
 				|| (virtualTable == 0x0001E180);
 #if debugFlash
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"TEinsteinFlashDriver::Write(data=%.8X, mask=%.8X, addr=%.8X, VT=%.8X, %s)",
-					(unsigned int) mProcessor->GetRegister(1),
-					(unsigned int) mProcessor->GetRegister(2),
-					(unsigned int) mProcessor->GetRegister(3),
-					(unsigned int) virtualTable,
-					is32bits ? "32bits" : "16bits");
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::Write(data=%.8X, mask=%.8X, addr=%.8X, VT=%.8X, %s)",
+				(unsigned int) mProcessor->GetRegister(1),
+				(unsigned int) mProcessor->GetRegister(2),
+				(unsigned int) mProcessor->GetRegister(3),
+				(unsigned int) virtualTable,
+				is32bits ? "32bits" : "16bits");
 #endif
 			bool theResult;
 			if (is32bits)
@@ -442,13 +386,9 @@ TNativePrimitives::ExecuteFlashDriverNative(KUInt32 inInstruction)
 				|| (virtualTable == 0x0001E180);
 
 #if debugFlash
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"TEinsteinFlashDriver::StartErase(FR, %.8X, %s)",
-					(unsigned int) mProcessor->GetRegister(2),
-					is32bits ? "32bits" : "16bits");
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::StartErase(FR, %.8X, %s)",
+				(unsigned int) mProcessor->GetRegister(2),
+				is32bits ? "32bits" : "16bits");
 #endif
 			bool theResult;
 			if (is32bits)
@@ -476,20 +416,14 @@ TNativePrimitives::ExecuteFlashDriverNative(KUInt32 inInstruction)
 
 		case 0x0A:
 #if debugFlash > 1
-			if (mLog)
-			{
-				mLog->LogLine("TEinsteinFlashDriver::ResetBlockStatus");
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::ResetBlockStatus");
 #endif
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0B:
 #if debugFlash
-			if (mLog)
-			{
-				mLog->LogLine("TEinsteinFlashDriver::IsEraseComplete");
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::IsEraseComplete");
 #endif
 			// Erase is always complete with no error :D
 			mProcessor->SetRegister(0, 1);
@@ -500,26 +434,18 @@ TNativePrimitives::ExecuteFlashDriverNative(KUInt32 inInstruction)
 
 		case 0x0C:
 #if debugFlash
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"TEinsteinFlashDriver::LockBlock(FR, %.8X)",
-					(unsigned int) mProcessor->GetRegister(2));
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::LockBlock(FR, %.8X)",
+				(unsigned int) mProcessor->GetRegister(2));
 #endif
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0D:
 #if debugFlash
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"TEinsteinFlashDriver::BeginWrite(%.8X, %.8X, %.8X)",
-					(unsigned int) mProcessor->GetRegister(1),
-					(unsigned int) mProcessor->GetRegister(2),
-					(unsigned int) mProcessor->GetRegister(3));
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::BeginWrite(%.8X, %.8X, %.8X)",
+				(unsigned int) mProcessor->GetRegister(1),
+				(unsigned int) mProcessor->GetRegister(2),
+				(unsigned int) mProcessor->GetRegister(3));
 #endif
 			if (mMemory->TranslateAndCheckFlashAddress(mProcessor->GetRegister(2), nullptr))
 			{
@@ -533,10 +459,7 @@ TNativePrimitives::ExecuteFlashDriverNative(KUInt32 inInstruction)
 
 		case 0x0E:
 #if debugFlash
-			if (mLog)
-			{
-				mLog->LogLine("TEinsteinFlashDriver::ReportWriteResult");
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::ReportWriteResult");
 #endif
 			mProcessor->SetRegister(0, 0);
 			break;
@@ -545,15 +468,11 @@ TNativePrimitives::ExecuteFlashDriverNative(KUInt32 inInstruction)
 			KUInt32 startOfBlock;
 			(void) mMemory->Read(mProcessor->GetRegister(13) + 4, startOfBlock);
 #if debugFlash
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"TEinsteinFlashDriver::DoWrite(data=%.8X, mask=%.8X, addr=%.8X, Start=%.8X)",
-					(unsigned int) mProcessor->GetRegister(1),
-					(unsigned int) mProcessor->GetRegister(2),
-					(unsigned int) mProcessor->GetRegister(3),
-					(unsigned int) startOfBlock);
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::DoWrite(data=%.8X, mask=%.8X, addr=%.8X, Start=%.8X)",
+				(unsigned int) mProcessor->GetRegister(1),
+				(unsigned int) mProcessor->GetRegister(2),
+				(unsigned int) mProcessor->GetRegister(3),
+				(unsigned int) startOfBlock);
 #endif
 			mProcessor->SetRegister(0, 0);
 		}
@@ -561,13 +480,9 @@ TNativePrimitives::ExecuteFlashDriverNative(KUInt32 inInstruction)
 
 		case 0x10: {
 #if debugFlash
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"TEinsteinFlashDriver::DoErase(start=%.8X, size=%.8X)",
-					(unsigned int) mProcessor->GetRegister(1),
-					(unsigned int) mProcessor->GetRegister(2));
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "TEinsteinFlashDriver::DoErase(start=%.8X, size=%.8X)",
+				(unsigned int) mProcessor->GetRegister(1),
+				(unsigned int) mProcessor->GetRegister(2));
 #endif
 			bool theResult = mMemory->EraseFlash(
 				(unsigned int) mProcessor->GetRegister(1),
@@ -585,13 +500,9 @@ TNativePrimitives::ExecuteFlashDriverNative(KUInt32 inInstruction)
 		break;
 
 		default:
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Unknown flash driver native primitive %.8X (pc=%.8X)",
-					(unsigned int) inInstruction,
-					(unsigned int) mProcessor->GetRegister(15));
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Unknown flash driver native primitive %.8X (pc=%.8X)",
+				(unsigned int) inInstruction,
+				(unsigned int) mProcessor->GetRegister(15));
 	}
 }
 
@@ -604,25 +515,16 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 	switch (inInstruction & 0xFF)
 	{
 		case 0x01:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::New");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TMainPlatformDriver::New");
 			break;
 
 		case 0x02:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::Delete");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TMainPlatformDriver::Delete");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x03:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::Init");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TMainPlatformDriver::Init");
 			// NewtonOS starts, also after a reboot. Events wait until the boot
 			// is complete (PowerOnDeviceCheck).
 			mPlatformManager->ResetEventQueueLocks();
@@ -630,50 +532,32 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x04:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::BacklightTrigger");
-			}
+			K_LOG_TRACE(Einstein::Log::Screen, "TMainPlatformDriver::BacklightTrigger");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x05:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::RegisterPowerSwitchInterrupt");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "TMainPlatformDriver::RegisterPowerSwitchInterrupt");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x06:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::EnableSysPowerInterrupt");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "TMainPlatformDriver::EnableSysPowerInterrupt");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x07:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::InterruptHandler");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TMainPlatformDriver::InterruptHandler");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x08:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::TimerInterruptHandler");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TMainPlatformDriver::TimerInterruptHandler");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x09:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::ResetZAPStoreCheck");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TMainPlatformDriver::ResetZAPStoreCheck");
 			if (mEmulator->ZAPMemory())
 			{
 				mProcessor->SetRegister(0, 1);
@@ -711,12 +595,8 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 
 			// Subsystems may be Serial, Screen :: 0x0014824C
 			KUInt32 theSubsystem = mProcessor->GetRegister(1);
-			if (LOG_PLATFORM)
-			{
-				mLog->FLogLine(
-					"TMainPlatformDriver::PowerOnSubsystem( %.8X )",
-					(unsigned int) theSubsystem);
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "TMainPlatformDriver::PowerOnSubsystem( %.8X )",
+				(unsigned int) theSubsystem);
 			if (theSubsystem == 0x1D)
 			{
 				mMemory->PowerOnFlash();
@@ -728,12 +608,8 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 
 		case 0x0B: {
 			KUInt32 theSubsystem = mProcessor->GetRegister(1);
-			if (LOG_PLATFORM)
-			{
-				mLog->FLogLine(
-					"TMainPlatformDriver::PowerOffSubsystem( %.8X )",
-					(unsigned int) theSubsystem);
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "TMainPlatformDriver::PowerOffSubsystem( %.8X )",
+				(unsigned int) theSubsystem);
 			if (theSubsystem == 0x1D)
 			{
 				mMemory->PowerOffFlash();
@@ -743,28 +619,19 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 		break;
 
 		case 0x0C:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::PowerOffAllSubsystems");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "TMainPlatformDriver::PowerOffAllSubsystems");
 			mMemory->PowerOffFlash();
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0D:
-			if (LOG_PLATFORM)
-			{
-				//				mLog->LogLine( "TMainPlatformDriver::PauseSystem" );
-			}
+			//				K_LOG_TRACE(Einstein::Log::Platform, "TMainPlatformDriver::PauseSystem");
 			mEmulator->PauseSystem();
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0E:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::PowerOffSystem");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "TMainPlatformDriver::PowerOffSystem");
 			mMemory->PowerOffFlash();
 			mPlatformManager->PowerOff();
 			if (mQuit)
@@ -778,22 +645,15 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x0F:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::PowerOnSystem");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "TMainPlatformDriver::PowerOnSystem");
 			mMemory->PowerOnFlash();
 			mPlatformManager->PowerOn();
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x10:
-			if (LOG_PLATFORM)
-			{
-				mLog->FLogLine(
-					"TMainPlatformDriver::TranslatePowerEvent( %.8X )",
-					(unsigned int) mProcessor->GetRegister(1));
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "TMainPlatformDriver::TranslatePowerEvent( %.8X )",
+				(unsigned int) mProcessor->GetRegister(1));
 			mProcessor->SetRegister(0, 0);
 			break;
 
@@ -804,12 +664,8 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 			// kPCMCIAXpXVAvailable =    0x0008,    // X.X V available
 			// kPCMCIAYpYVAvailable =    0x0010,    // Y.Y V available
 			// kPCMCIA0VAvailable   =    0x0020     // 0 V available (for example: 0 V Vpp)
-			if (LOG_PLATFORM)
-			{
-				mLog->FLogLine(
-					"TMainPlatformDriver::GetPCMCIAPowerSpec( %.8X )",
-					(unsigned int) mProcessor->GetRegister(1));
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "TMainPlatformDriver::GetPCMCIAPowerSpec( %.8X )",
+				(unsigned int) mProcessor->GetRegister(1));
 
 			if (mProcessor->GetRegister(1) == 0)
 			{
@@ -830,12 +686,8 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x12:
-			if (LOG_PLATFORM)
-			{
-				mLog->FLogLine(
-					"TMainPlatformDriver::PowerOnDeviceCheck( %.8X )",
-					(unsigned int) mProcessor->GetRegister(1));
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "TMainPlatformDriver::PowerOnDeviceCheck( %.8X )",
+				(unsigned int) mProcessor->GetRegister(1));
 			{
 				// The system is up and running, deliver the Einstein events that
 				// waited for the boot. This is called again after each wake-up,
@@ -864,23 +716,15 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x13:
-			if (LOG_PLATFORM)
-			{
-				mLog->FLogLine(
-					"TMainPlatformDriver::SetSubsystemPower( %.8X, %.8X )",
-					(unsigned int) mProcessor->GetRegister(1),
-					(unsigned int) mProcessor->GetRegister(2));
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "TMainPlatformDriver::SetSubsystemPower( %.8X, %.8X )",
+				(unsigned int) mProcessor->GetRegister(1),
+				(unsigned int) mProcessor->GetRegister(2));
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x14:
-			if (LOG_PLATFORM)
-			{
-				mLog->FLogLine(
-					"TMainPlatformDriver::GetSubsystemPower( %.8X )",
-					(unsigned int) mProcessor->GetRegister(1));
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "TMainPlatformDriver::GetSubsystemPower( %.8X )",
+				(unsigned int) mProcessor->GetRegister(1));
 			(void) mMemory->Write(
 				(unsigned int) mProcessor->GetRegister(2),
 				(unsigned int) 0);
@@ -898,19 +742,13 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x16:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::Hop!");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TMainPlatformDriver::Hop!");
 			mProcessor->SetRegister(15, mProcessor->GetRegister(15) + 4);
 			mEmulator->BreakInMonitor("TMainPlatformDriver::Hop!");
 			break;
 
 		case 0x17:
-			if (LOG_PLATFORM)
-			{
-				mLog->LogLine("TMainPlatformDriver::FillGestaltEmulatorInfo");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TMainPlatformDriver::FillGestaltEmulatorInfo");
 			(void) mMemory->Write(
 				(unsigned int) mProcessor->GetRegister(1),
 				(unsigned int) kUP2Version);
@@ -951,13 +789,7 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 				}
 #endif
 				// TODO should we convert the output text into another encoding?
-				if (mLog)
-				{
-					mLog->LogLine(theLine);
-				} else
-				{
-					KPrintf("Log: %s\n", theLine);
-				}
+				K_LOG_INFO(Einstein::Log::Guest, "%s", theLine);
 			}
 			break;
 
@@ -1026,18 +858,12 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x21:
-			if (LOG_PLATFORM)
-			{
-				mLog->FLogLine("TMainPlatformDriver::OpenEinsteinMenu()");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TMainPlatformDriver::OpenEinsteinMenu()");
 			mPlatformManager->OpenEinsteinMenu();
 			break;
 
 		case 0x22:
-			if (LOG_PLATFORM)
-			{
-				mLog->FLogLine("TMainPlatformDriver::NewtonScriptCall()");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TMainPlatformDriver::NewtonScriptCall()");
 			{
 				using namespace TNewt;
 				NewtRef ret = mPlatformManager->NewtonScriptCall(
@@ -1049,13 +875,9 @@ TNativePrimitives::ExecutePlatformDriverNative(KUInt32 inInstruction)
 			break;
 
 		default:
-			if (LOG_PLATFORM)
-			{
-				mLog->FLogLine(
-					"Unknown platform driver native primitive %.8X (pc=%.8X)",
-					(unsigned int) inInstruction,
-					(unsigned int) mProcessor->GetRegister(15));
-			}
+			K_LOG_WARN(Einstein::Log::Platform, "Unknown platform driver native primitive %.8X (pc=%.8X)",
+				(unsigned int) inInstruction,
+				(unsigned int) mProcessor->GetRegister(15));
 	}
 }
 
@@ -1072,7 +894,7 @@ TNativePrimitives::ExecuteSoundDriverNative(KUInt32 inInstruction)
 			//		case 0x01:
 			//			if (LOG_SOUND)
 			//			{
-			//				mLog->LogLine( "PMainSoundDriver::New" );
+			//				K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::New");
 			//			}
 			//			break;
 
@@ -1080,25 +902,19 @@ TNativePrimitives::ExecuteSoundDriverNative(KUInt32 inInstruction)
 			//		case 0x02:
 			//			if (LOG_SOUND)
 			//			{
-			//				mLog->LogLine( "PMainSoundDriver::Delete" );
+			//				K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::Delete");
 			//			}
 			//			mProcessor->SetRegister( 0, 0 );
 			//			break;
 
 		case 0x03:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::SetSoundHardwareInfo");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::SetSoundHardwareInfo");
 			mProcessor->SetRegister(0, (KUInt32) -30009);
 			break;
 
 		case 0x04:
 			//			mEmulator->BreakInMonitor();
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::GetSoundHardwareInfo");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::GetSoundHardwareInfo");
 			{
 				KUInt32 theInfoStructAddr = mProcessor->GetRegister(1);
 				(void) mMemory->Write(theInfoStructAddr + 0x00, 0x00000001); // unknown
@@ -1116,16 +932,12 @@ TNativePrimitives::ExecuteSoundDriverNative(KUInt32 inInstruction)
 			// mEmulator->BreakInMonitor();
 			KUInt32 fourthParam;
 			(void) mMemory->Read(mProcessor->GetRegister(13) + 4, fourthParam);
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::SetOutputBuffers(");
-				mLog->FLogLine(
-					"  %.8X, %.8X, %.8X, %.8X )",
-					(unsigned int) mProcessor->GetRegister(1),
-					(unsigned int) mProcessor->GetRegister(2),
-					(unsigned int) mProcessor->GetRegister(3),
-					(unsigned int) fourthParam);
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::SetOutputBuffers(");
+			K_LOG_TRACE(Einstein::Log::Sound, "  %.8X, %.8X, %.8X, %.8X )",
+				(unsigned int) mProcessor->GetRegister(1),
+				(unsigned int) mProcessor->GetRegister(2),
+				(unsigned int) mProcessor->GetRegister(3),
+				(unsigned int) fourthParam);
 			mSoundOutputBuffer1Addr = mProcessor->GetRegister(1);
 			//				mSoundOutputBuffer1Size = mProcessor->GetRegister(2);
 			mSoundOutputBuffer2Addr = mProcessor->GetRegister(3);
@@ -1135,14 +947,13 @@ TNativePrimitives::ExecuteSoundDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x06:
-			if (LOG_SOUND)
+			if (K::Log::IsEnabled(Einstein::Log::Sound, K::LogLevel::Trace))
 			{
 				KUInt32 fourthParam;
 				(void) mMemory->Read(mProcessor->GetRegister(13) + 4, fourthParam);
 
-				mLog->LogLine("PMainSoundDriver::SetInputBuffers(");
-				mLog->FLogLine(
-					"  %.8X, %.8X, %.8X, %.8X )",
+				K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::SetInputBuffers(");
+				K_LOG_TRACE(Einstein::Log::Sound, "  %.8X, %.8X, %.8X, %.8X )",
 					(unsigned int) mProcessor->GetRegister(1),
 					(unsigned int) mProcessor->GetRegister(2),
 					(unsigned int) mProcessor->GetRegister(3),
@@ -1152,13 +963,9 @@ TNativePrimitives::ExecuteSoundDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x07:
-			if (LOG_SOUND)
-			{
-				mLog->FLogLine(
-					"PMainSoundDriver::ScheduleOutputBuffer( %.8X, %.8X )",
-					(unsigned int) mProcessor->GetRegister(1),
-					(unsigned int) mProcessor->GetRegister(2));
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::ScheduleOutputBuffer( %.8X, %.8X )",
+				(unsigned int) mProcessor->GetRegister(1),
+				(unsigned int) mProcessor->GetRegister(2));
 			{
 				KUInt32 buffer;
 				if (mProcessor->GetRegister(1))
@@ -1175,158 +982,100 @@ TNativePrimitives::ExecuteSoundDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x08:
-			if (LOG_SOUND)
-			{
-				mLog->FLogLine(
-					"PMainSoundDriver::ScheduleInputBuffer( %.8X, %.8X )",
-					(unsigned int) mProcessor->GetRegister(1),
-					(unsigned int) mProcessor->GetRegister(2));
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::ScheduleInputBuffer( %.8X, %.8X )",
+				(unsigned int) mProcessor->GetRegister(1),
+				(unsigned int) mProcessor->GetRegister(2));
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x09:
-			if (LOG_SOUND)
-			{
-				mLog->FLogLine(
-					"PMainSoundDriver::PowerOutputOn( %i )",
-					(unsigned int) mProcessor->GetRegister(1));
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::PowerOutputOn( %i )",
+				(unsigned int) mProcessor->GetRegister(1));
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0A:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::PowerOutputOff");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::PowerOutputOff");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0B:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::PowerInputOn");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::PowerInputOn");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0C:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::PowerInputOff");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::PowerInputOff");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0D:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::StartOutput");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::StartOutput");
 			mSoundManager->StartOutput();
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0E:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::StartInput");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::StartInput");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0F:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::StopOutput");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::StopOutput");
 			mSoundManager->StopOutput();
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x10:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::StopInput");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::StopInput");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x11:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::OutputIsEnabled");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::OutputIsEnabled");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x12:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::InputIsEnabled");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::InputIsEnabled");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x13:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::OutputIsRunning");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::OutputIsRunning");
 			mProcessor->SetRegister(0, mSoundManager->OutputIsRunning());
 			break;
 
 		case 0x14:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::InputIsRunning");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::InputIsRunning");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x15:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::CurrentOutputPtr");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::CurrentOutputPtr");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x16:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::CurrentInputPtr");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::CurrentInputPtr");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x17:
-			if (LOG_SOUND)
-			{
-				mLog->FLogLine(
-					"PMainSoundDriver::OutputVolume( %.8X )",
-					(unsigned int) mProcessor->GetRegister(1));
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::OutputVolume( %.8X )",
+				(unsigned int) mProcessor->GetRegister(1));
 			mSoundManager->OutputVolume(mProcessor->GetRegister(1));
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x18:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::OutputVolume");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::OutputVolume");
 			mProcessor->SetRegister(0, mSoundManager->OutputVolume());
 			break;
 
 		case 0x19:
-			if (LOG_SOUND)
-			{
-				mLog->FLogLine(
-					"PMainSoundDriver::InputVolume( %.8X )",
-					(unsigned int) mProcessor->GetRegister(1));
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::InputVolume( %.8X )",
+				(unsigned int) mProcessor->GetRegister(1));
 			{
 				KUInt32 param = mProcessor->GetRegister(1);
 				if (param > 0xFF)
@@ -1339,66 +1088,43 @@ TNativePrimitives::ExecuteSoundDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x1A:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::InputVolume");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::InputVolume");
 			mProcessor->SetRegister(0, mInputVolume);
 			break;
 
 		case 0x1B:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::EnableExtSoundSource");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::EnableExtSoundSource");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x1C:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::DisableExtSoundSource");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::DisableExtSoundSource");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x1D:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::OutputIntHandler");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::OutputIntHandler");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x1E:
-			if (LOG_SOUND)
-			{
-				mLog->LogLine("PMainSoundDriver::InputIntHandler");
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::InputIntHandler");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x1F:
-			if (LOG_SOUND)
-			{
-				mLog->FLogLine(
-					"PMainSoundDriver::NativeSetInterruptMask( %.8X, %.8X )",
-					(unsigned int) mProcessor->GetRegister(1),
-					(unsigned int) mProcessor->GetRegister(2));
-			}
+			K_LOG_TRACE(Einstein::Log::Sound, "PMainSoundDriver::NativeSetInterruptMask( %.8X, %.8X )",
+				(unsigned int) mProcessor->GetRegister(1),
+				(unsigned int) mProcessor->GetRegister(2));
 			mSoundManager->SetInterruptMask(
 				mProcessor->GetRegister(1),
 				mProcessor->GetRegister(2));
 			break;
 
 		default:
-			if (LOG_SOUND)
-			{
-				mLog->FLogLine(
-					"Unknown sound driver native primitive %.8X (pc=%.8X)",
-					(unsigned int) inInstruction,
-					(unsigned int) mProcessor->GetRegister(15));
-			}
+			K_LOG_WARN(Einstein::Log::Sound, "Unknown sound driver native primitive %.8X (pc=%.8X)",
+				(unsigned int) inInstruction,
+				(unsigned int) mProcessor->GetRegister(15));
 	}
 }
 
@@ -1411,49 +1137,31 @@ TNativePrimitives::ExecuteBatteryDriverNative(KUInt32 inInstruction)
 	switch (inInstruction & 0xFF)
 	{
 		case 0x01:
-			if (LOG_BATTERY)
-			{
-				mLog->LogLine("PMainBatteryDriver::New");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "PMainBatteryDriver::New");
 			break;
 
 		case 0x02:
-			if (LOG_BATTERY)
-			{
-				mLog->LogLine("PMainBatteryDriver::Delete");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "PMainBatteryDriver::Delete");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x03:
-			if (LOG_BATTERY)
-			{
-				mLog->LogLine("PMainBatteryDriver::Init");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "PMainBatteryDriver::Init");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x04:
-			if (LOG_BATTERY)
-			{
-				mLog->LogLine("PMainBatteryDriver::WakeUp");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "PMainBatteryDriver::WakeUp");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x05:
-			if (LOG_BATTERY)
-			{
-				mLog->LogLine("PMainBatteryDriver::ShutDown");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "PMainBatteryDriver::ShutDown");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x06:
-			if (LOG_BATTERY)
-			{
-				mLog->LogLine("PMainBatteryDriver::Count");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "PMainBatteryDriver::Count");
 			mProcessor->SetRegister(0, 0);
 			break;
 
@@ -1470,10 +1178,7 @@ TNativePrimitives::ExecuteBatteryDriverNative(KUInt32 inInstruction)
 				outputCapacity = [[(NSDictionary*)battery objectForKey:@kIOPSCurrentCapacityKey] doubleValue];
 			 }
 			 */
-			if (LOG_BATTERY)
-			{
-				mLog->LogLine("PMainBatteryDriver::Status");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "PMainBatteryDriver::Status");
 			{
 				KUInt32 theInfoStructAddr = mProcessor->GetRegister(2);
 				(void) mMemory->Write(theInfoStructAddr + 0x00, 0x00000003); // mBatteryType
@@ -1494,10 +1199,7 @@ TNativePrimitives::ExecuteBatteryDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x08:
-			if (LOG_BATTERY)
-			{
-				mLog->LogLine("PMainBatteryDriver::RawStatus");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "PMainBatteryDriver::RawStatus");
 			{
 				KUInt32 theInfoStructAddr = mProcessor->GetRegister(2);
 				(void) mMemory->Write(theInfoStructAddr + 0x00, 0x00000003); // mBatteryType
@@ -1518,45 +1220,29 @@ TNativePrimitives::ExecuteBatteryDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x09:
-			if (LOG_BATTERY)
-			{
-				mLog->LogLine("PMainBatteryDriver::StartSleepCharge");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "PMainBatteryDriver::StartSleepCharge");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0A:
-			if (LOG_BATTERY)
-			{
-				mLog->LogLine("PMainBatteryDriver::SetType");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "PMainBatteryDriver::SetType");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0B:
-			if (LOG_BATTERY)
-			{
-				mLog->LogLine("PMainBatteryDriver::ReadADCVoltage");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "PMainBatteryDriver::ReadADCVoltage");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0C:
-			if (LOG_BATTERY)
-			{
-				mLog->LogLine("PMainBatteryDriver::ConvertVoltage");
-			}
+			K_LOG_TRACE(Einstein::Log::Power, "PMainBatteryDriver::ConvertVoltage");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		default:
-			if (LOG_BATTERY)
-			{
-				mLog->FLogLine(
-					"Unknown battery driver native primitive %.8X (pc=%.8X)",
-					(unsigned int) inInstruction,
-					(unsigned int) mProcessor->GetRegister(15));
-			}
+			K_LOG_WARN(Einstein::Log::Power, "Unknown battery driver native primitive %.8X (pc=%.8X)",
+				(unsigned int) inInstruction,
+				(unsigned int) mProcessor->GetRegister(15));
 	}
 }
 
@@ -1569,26 +1255,20 @@ TNativePrimitives::ExecuteScreenDriverNative(KUInt32 inInstruction)
 	switch (inInstruction & 0xFF)
 	{
 		case 0x01:
-			if (LOG_SCREEN)
-			{
-				mLog->LogLine("TMainDisplayDriver::Delete");
-			}
+			K_LOG_TRACE(Einstein::Log::Screen, "TMainDisplayDriver::Delete");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 			//		case 0x02:
 			//			if (LOG_SCREEN)
 			//			{
-			//				mLog->LogLine( "TMainDisplayDriver::ScreenSetup" );
+			//				K_LOG_TRACE(Einstein::Log::Screen, "TMainDisplayDriver::ScreenSetup");
 			//			}
 			//			mProcessor->SetRegister( 0, 0 );
 			//			break;
 
 		case 0x03:
-			if (LOG_SCREEN)
-			{
-				mLog->LogLine("TMainDisplayDriver::GetScreenInfo");
-			}
+			K_LOG_TRACE(Einstein::Log::Screen, "TMainDisplayDriver::GetScreenInfo");
 			{
 				KUInt32 theInfoStructAddr = mProcessor->GetRegister(1);
 				(void) mMemory->Write(theInfoStructAddr + 0x00, mScreenManager->GetScreenHeight());
@@ -1603,27 +1283,18 @@ TNativePrimitives::ExecuteScreenDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x04:
-			if (LOG_SCREEN)
-			{
-				mLog->LogLine("TMainDisplayDriver::PowerInit");
-			}
+			K_LOG_TRACE(Einstein::Log::Screen, "TMainDisplayDriver::PowerInit");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x05:
-			if (LOG_SCREEN)
-			{
-				mLog->LogLine("TMainDisplayDriver::PowerOn");
-			}
+			K_LOG_TRACE(Einstein::Log::Screen, "TMainDisplayDriver::PowerOn");
 			mScreenManager->PowerOnScreen();
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x06:
-			if (LOG_SCREEN)
-			{
-				mLog->LogLine("TMainDisplayDriver::PowerOff");
-			}
+			K_LOG_TRACE(Einstein::Log::Screen, "TMainDisplayDriver::PowerOff");
 			mScreenManager->PowerOffScreen();
 			mProcessor->SetRegister(0, 0);
 			break;
@@ -1663,12 +1334,8 @@ TNativePrimitives::ExecuteScreenDriverNative(KUInt32 inInstruction)
 		break;
 
 		case 0x08:
-			if (LOG_SCREEN)
-			{
-				mLog->FLogLine(
-					"TMainDisplayDriver::GetFeature( %.8X )",
-					(unsigned int) mProcessor->GetRegister(1));
-			}
+			K_LOG_TRACE(Einstein::Log::Screen, "TMainDisplayDriver::GetFeature( %.8X )",
+				(unsigned int) mProcessor->GetRegister(1));
 			{
 				KUInt32 theFeature = (unsigned int) mProcessor->GetRegister(1);
 				if (theFeature == 0x00000000)
@@ -1698,13 +1365,9 @@ TNativePrimitives::ExecuteScreenDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x09:
-			if (LOG_SCREEN)
-			{
-				mLog->FLogLine(
-					"TMainDisplayDriver::SetFeature( %.8X, %.8X )",
-					(unsigned int) mProcessor->GetRegister(1),
-					(unsigned int) mProcessor->GetRegister(2));
-			}
+			K_LOG_TRACE(Einstein::Log::Screen, "TMainDisplayDriver::SetFeature( %.8X, %.8X )",
+				(unsigned int) mProcessor->GetRegister(1),
+				(unsigned int) mProcessor->GetRegister(2));
 			{
 				KUInt32 theFeature = (unsigned int) mProcessor->GetRegister(1);
 				KUInt32 theValue = (unsigned int) mProcessor->GetRegister(2);
@@ -1723,49 +1386,32 @@ TNativePrimitives::ExecuteScreenDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x0A:
-			if (LOG_SCREEN)
-			{
-				mLog->LogLine("TMainDisplayDriver::AutoAdjustFeatures");
-			}
+			K_LOG_TRACE(Einstein::Log::Screen, "TMainDisplayDriver::AutoAdjustFeatures");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0B:
-			if (LOG_SCREEN)
-			{
-				mLog->FLogLine(
-					"TMainDisplayDriver::DoubleBlit( PM=%.8X, PM=%.8X, R=%.8X, R, long )",
-					(unsigned int) mProcessor->GetRegister(1),
-					(unsigned int) mProcessor->GetRegister(2),
-					(unsigned int) mProcessor->GetRegister(3));
-			}
+			K_LOG_TRACE(Einstein::Log::Screen, "TMainDisplayDriver::DoubleBlit( PM=%.8X, PM=%.8X, R=%.8X, R, long )",
+				(unsigned int) mProcessor->GetRegister(1),
+				(unsigned int) mProcessor->GetRegister(2),
+				(unsigned int) mProcessor->GetRegister(3));
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0C:
-			if (LOG_SCREEN)
-			{
-				mLog->LogLine("TMainDisplayDriver::EnterIdleMode");
-			}
+			K_LOG_TRACE(Einstein::Log::Screen, "TMainDisplayDriver::EnterIdleMode");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0D:
-			if (LOG_SCREEN)
-			{
-				mLog->LogLine("TMainDisplayDriver::ExitIdleMode");
-			}
+			K_LOG_TRACE(Einstein::Log::Screen, "TMainDisplayDriver::ExitIdleMode");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		default:
-			if (LOG_SCREEN)
-			{
-				mLog->FLogLine(
-					"Unknown screen driver native primitive %.8X (pc=%.8X)",
-					(unsigned int) inInstruction,
-					(unsigned int) mProcessor->GetRegister(15));
-			}
+			K_LOG_WARN(Einstein::Log::Screen, "Unknown screen driver native primitive %.8X (pc=%.8X)",
+				(unsigned int) inInstruction,
+				(unsigned int) mProcessor->GetRegister(15));
 	}
 }
 
@@ -1779,25 +1425,16 @@ TNativePrimitives::ExecuteTabletDriverNative(KUInt32 inInstruction)
 	switch (inInstruction & 0xFF)
 	{
 		case 0x01:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::New");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::New");
 			break;
 
 		case 0x02:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::Delete");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::Delete");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x03:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::Init");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::Init");
 			mTabletCalibration.fUnknown_00 = 0xFFFFDFA5;
 			mTabletCalibration.fUnknown_04 = 0x000015EC;
 			mTabletCalibration.fUnknown_08 = 0x01F5F6B0;
@@ -1807,56 +1444,37 @@ TNativePrimitives::ExecuteTabletDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x04:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::WakeUp");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::WakeUp");
 			mScreenManager->WakeUpTablet();
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x05:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::ShutDown");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::ShutDown");
 			mScreenManager->ShutDownTablet();
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x06:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::TabletIdle");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::TabletIdle");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x07:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::GetSampleRate");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::GetSampleRate");
 			mProcessor->SetRegister(0, mScreenManager->GetTabletSampleRate());
 			break;
 
 		case 0x08:
-			if (LOG_TABLET)
-			{
-				mLog->FLogLine(
-					"TMainTabletDriver::SetSampleRate( %.8X )",
-					(unsigned int) mProcessor->GetRegister(1));
-				// mEmulator->BreakInMonitor();
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::SetSampleRate( %.8X )",
+				(unsigned int) mProcessor->GetRegister(1));
+			// mEmulator->BreakInMonitor();
 			mScreenManager->SetTabletSampleRate(mProcessor->GetRegister(1));
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x09:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::GetTabletCalibration");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::GetTabletCalibration");
 			{
 				KUInt32 tabletCalibrationAddy = mProcessor->GetRegister(1);
 				(void) mMemory->Write(
@@ -1878,10 +1496,7 @@ TNativePrimitives::ExecuteTabletDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x0A:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::SetTabletCalibration");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::SetTabletCalibration");
 			{
 				KUInt32 tabletCalibrationAddy = mProcessor->GetRegister(1);
 				(void) mMemory->Read(
@@ -1903,19 +1518,13 @@ TNativePrimitives::ExecuteTabletDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x0B:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::SetDoingCalibration");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::SetDoingCalibration");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0C:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::GetTabletResolution");
-				// mEmulator->BreakInMonitor();
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::GetTabletResolution");
+			// mEmulator->BreakInMonitor();
 			(void) mMemory->Write(
 				mProcessor->GetRegister(1),
 				0x3200000);
@@ -1925,86 +1534,56 @@ TNativePrimitives::ExecuteTabletDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x0D:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::TabSetOrientation");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::TabSetOrientation");
 			mScreenManager->SetTabletOrientation(
 				(TScreenManager::EOrientation) mProcessor->GetRegister(1));
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0E:
-			if (LOG_TABLET)
-			{
-				//				mLog->LogLine( "TMainTabletDriver::GetTabletState" );
-			}
+			//				K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::GetTabletState");
 			mProcessor->SetRegister(0, (KUInt32) mScreenManager->GetTabletState());
 			break;
 
 		case 0x0F:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::GetFingerInputState");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::GetFingerInputState");
 			mProcessor->SetRegister(0, (KUInt32) -56008);
 			break;
 
 		case 0x10:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::SetFingerInputState");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::SetFingerInputState");
 			mProcessor->SetRegister(0, (KUInt32) -56008);
 			break;
 
 		case 0x11:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::RecalibrateTabletAfterRotate");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::RecalibrateTabletAfterRotate");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x12:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::TabletNeedsRecalibration");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::TabletNeedsRecalibration");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x13:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::StartBypassTablet");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::StartBypassTablet");
 			mScreenManager->StartBypassTablet();
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x14:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::StopBypassTablet");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::StopBypassTablet");
 			mScreenManager->StopBypassTablet();
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x15:
-			if (LOG_TABLET)
-			{
-				mLog->LogLine("TMainTabletDriver::ReturnTabletToConsciousness");
-			}
+			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::ReturnTabletToConsciousness");
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x16:
-			if (LOG_TABLET)
-			{
-				//				mLog->LogLine( "TMainTabletDriver::NativeGetSample" );
-			}
+			//				K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::NativeGetSample");
 			{
 				//				mEmulator->BreakInMonitor();
 				KUInt32 theSampleRecord = 0;
@@ -2022,13 +1601,9 @@ TNativePrimitives::ExecuteTabletDriverNative(KUInt32 inInstruction)
 			break;
 
 		default:
-			if (LOG_TABLET)
-			{
-				mLog->FLogLine(
-					"Unknown tablet driver native primitive %.8X (pc=%.8X)",
-					(unsigned int) inInstruction,
-					(unsigned int) mProcessor->GetRegister(15));
-			}
+			K_LOG_WARN(Einstein::Log::Tablet, "Unknown tablet driver native primitive %.8X (pc=%.8X)",
+				(unsigned int) inInstruction,
+				(unsigned int) mProcessor->GetRegister(15));
 	}
 }
 
@@ -2059,10 +1634,7 @@ TNativePrimitives::ExecuteSerialDriverNative(KUInt32 inInstruction)
 		KUInt32 flags;
 		mMemory->ReadAligned(optionAddr, label);
 		mMemory->ReadAligned(optionAddr + 8, flags);
-		if (LOG_SERIAL)
-		{
-			mLog->FLogLine("TSerialChipEinstein::Process/InitByOption %08x %08x %08x", chip, label, flags);
-		}
+		K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::Process/InitByOption %08x %08x %08x", chip, label, flags);
 
 		switch (label)
 		{
@@ -2072,10 +1644,7 @@ TNativePrimitives::ExecuteSerialDriverNative(KUInt32 inInstruction)
 				KUInt32 type;
 				mMemory->ReadAligned(optionAddr + 12, location);
 				mMemory->ReadAligned(optionAddr + 16, type);
-				if (LOG_SERIAL)
-				{
-					mLog->FLogLine("  'eloc' %08x %d", location, (KSInt32) type);
-				}
+				K_LOG_TRACE(Einstein::Log::Serial, "  'eloc' %08x %d", location, (KSInt32) type);
 				char c[61];
 				KUInt32 configDataSize = 0;
 				memset(c, 0, sizeof(c));
@@ -2107,12 +1676,12 @@ TNativePrimitives::ExecuteSerialDriverNative(KUInt32 inInstruction)
 			case 'sers':
 				KUInt32 features, location, supported, type;
 				mMemory->ReadAligned(optionAddr + 12, location);
-				if (LOG_SERIAL)
+				if (K::Log::IsEnabled(Einstein::Log::Serial, K::LogLevel::Trace))
 				{
 					mMemory->ReadAligned(optionAddr + 16, features);
 					mMemory->ReadAligned(optionAddr + 20, supported);
 					mMemory->ReadAligned(optionAddr + 24, type);
-					mLog->FLogLine("  'sers' %08x %08x %08x %08x", location, features, supported, type);
+					K_LOG_TRACE(Einstein::Log::Serial, "  'sers' %08x %08x %08x %08x", location, features, supported, type);
 				}
 
 				// Update the serial chip spec option with some reasonable defaults, using the
@@ -2136,10 +1705,7 @@ TNativePrimitives::ExecuteSerialDriverNative(KUInt32 inInstruction)
 	TSerialHostPort* port = mEmulator->SerialPorts.GetDriverFor(location);
 	if (port == NULL)
 	{
-		if (LOG_SERIAL)
-		{
-			mLog->FLogLine("TSerialChipEinstein: %08x %02x %08x", chip, inInstruction & 0xff, location);
-		}
+		K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein: %08x %02x %08x", chip, inInstruction & 0xff, location);
 		mProcessor->SetRegister(0, r);
 		return;
 	}
@@ -2147,329 +1713,199 @@ TNativePrimitives::ExecuteSerialDriverNative(KUInt32 inInstruction)
 	{
 		// TSerialChipEinstein primitives
 		case 0x33:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::InstallChipHandler %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::InstallChipHandler %08x", chip);
 			break;
 
 		case 0x34:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::RemoveChipHandler %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::RemoveChipHandler %08x", chip);
 			break;
 
 		case 0x35:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::PutByte %08x [%02x]", chip, mProcessor->GetRegister(1));
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::PutByte %08x [%02x]", chip, mProcessor->GetRegister(1));
 			port->PutByte(mProcessor->GetRegister(1));
 			break;
 
 		case 0x36:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::ResetTxBEmpty %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::ResetTxBEmpty %08x", chip);
 			port->ResetTxBEmpty();
 			break;
 
 		case 0x37:
 			r = port->GetByte();
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::GetByte %08x [%02x]", chip, r);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::GetByte %08x [%02x]", chip, r);
 			break;
 
 		case 0x38:
 			r = port->TxBufEmpty();
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::TxBufEmpty %08x %d", chip, r);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::TxBufEmpty %08x %d", chip, r);
 			break;
 
 		case 0x39:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::RxBufFull %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::RxBufFull %08x", chip);
 			r = port->RxBufFull();
 			break;
 
 		case 0x3A:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::GetRxErrorStatus %08x", chip);
-			}
+			K_LOG_WARN(Einstein::Log::Serial, "TSerialChipEinstein::GetRxErrorStatus %08x", chip);
 			// SCC read register 1 bits: host ports never see parity,
 			// framing or overrun errors.
 			r = 0;
 			break;
 
 		case 0x3B:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::GetSerialStatus %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::GetSerialStatus %08x", chip);
 			r = port->GetSerialStatus();
 			break;
 
 		case 0x3C:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::ResetSerialStatus %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::ResetSerialStatus %08x", chip);
 			port->ResetSerialStatus();
 			break;
 
 		case 0x3D:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::SetSerialOutputs %08x %08x", chip, mProcessor->GetRegister(1));
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::SetSerialOutputs %08x %08x", chip, mProcessor->GetRegister(1));
 			port->SetSerialOutputs(mProcessor->GetRegister(1));
 			break;
 
 		case 0x3E:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::ClearSerialOutputs %08x %08x", chip, mProcessor->GetRegister(1));
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::ClearSerialOutputs %08x %08x", chip, mProcessor->GetRegister(1));
 			port->ClearSerialOutputs(mProcessor->GetRegister(1));
 			break;
 
 		case 0x3F:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::GetSerialOutputs %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::GetSerialOutputs %08x", chip);
 			r = port->GetSerialOutputs();
 			break;
 
 		case 0x40:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::PowerOff %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::PowerOff %08x", chip);
 			break;
 
 		case 0x41:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::PowerOn %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::PowerOn %08x", chip);
 			port->ResetFlowControl();
 			break;
 
 		case 0x42:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::PowerIsOn %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::PowerIsOn %08x", chip);
 			r = 1;
 			break;
 
 		case 0x43:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::SetInterruptEnable %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::SetInterruptEnable %08x", chip);
 			break;
 
 		case 0x44:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::Reset %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::Reset %08x", chip);
 			port->Reset();
 			break;
 
 		case 0x45:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::SetBreak %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::SetBreak %08x", chip);
 			port->SetBreak(mProcessor->GetRegister(1));
 			break;
 
 		case 0x46:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::SetSpeed %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::SetSpeed %08x", chip);
 			port->SetSpeed(mProcessor->GetRegister(1));
 			break;
 
 		case 0x47:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::SetIOParms %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::SetIOParms %08x", chip);
 			break;
 
 		case 0x48:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::Reconfigure %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::Reconfigure %08x", chip);
 			port->Reconfigure();
 			break;
 
 		case 0x49:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::Init %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::Init %08x", chip);
 			break;
 
 		case 0x4A:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::CardRemoved %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::CardRemoved %08x", chip);
 			break;
 
 		case 0x4B:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::GetFeatures %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::GetFeatures %08x", chip);
 			r = port->GetFeatures();
 			break;
 
 		case 0x4E:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::SetSerialMode %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::SetSerialMode %08x", chip);
 			port->SetSerialMode(mProcessor->GetRegister(1));
 			break;
 
 		case 0x4F:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::SysEventNotify %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::SysEventNotify %08x", chip);
 			break;
 
 		case 0x50:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::SetTxDTransceiverEnable %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::SetTxDTransceiverEnable %08x", chip);
 			break;
 
 		case 0x51:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::GetByteAndStatus %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::GetByteAndStatus %08x", chip);
 			break;
 
 		case 0x52:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::SetIntSourceEnable %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::SetIntSourceEnable %08x", chip);
 			break;
 
 		case 0x53:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::AllSent %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::AllSent %08x", chip);
 			r = port->AllSent();
 			break;
 
 		case 0x54:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::ConfigureForOutput %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::ConfigureForOutput %08x", chip);
 			break;
 
 		case 0x55:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::InitTxDMA %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::InitTxDMA %08x", chip);
 			break;
 
 		case 0x56:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::InitRxDMA %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::InitRxDMA %08x", chip);
 			break;
 
 		case 0x57:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::TxDMAControl %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::TxDMAControl %08x", chip);
 			break;
 
 		case 0x58:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::RxDMAControl %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::RxDMAControl %08x", chip);
 			break;
 
 		case 0x59:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::SetSDLCAddress %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::SetSDLCAddress %08x", chip);
 			break;
 
 		case 0x5A:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::ReEnableReceiver %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::ReEnableReceiver %08x", chip);
 			break;
 
 		case 0x5B:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::LinkIsFree %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::LinkIsFree %08x", chip);
 			break;
 
 		case 0x5C:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::SendControlPacket %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::SendControlPacket %08x", chip);
 			break;
 
 		case 0x5D:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::WaitForPacket %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::WaitForPacket %08x", chip);
 			break;
 
 		case 0x5E:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine("TSerialChipEinstein::WaitForAllSent %08x", chip);
-			}
+			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::WaitForAllSent %08x", chip);
 			break;
 
 		default:
-			if (LOG_SERIAL)
-			{
-				mLog->FLogLine(
-					"Unknown serial driver native primitive %.8X (pc=%.8X)",
-					(unsigned int) inInstruction,
-					(unsigned int) mProcessor->GetRegister(15));
-			}
+			K_LOG_WARN(Einstein::Log::Serial, "Unknown serial driver native primitive %.8X (pc=%.8X)",
+				(unsigned int) inInstruction,
+				(unsigned int) mProcessor->GetRegister(15));
 	}
 	mProcessor->SetRegister(0, r);
 }
@@ -2483,13 +1919,9 @@ TNativePrimitives::ExecuteInTranslatorNative(KUInt32 inInstruction)
 	switch (inInstruction & 0xFF)
 	{
 		default:
-			if (LOG_IN_TRANSLATOR)
-			{
-				mLog->FLogLine(
-					"Unknown in-translator native primitive %.8X (pc=%.8X)",
-					(unsigned int) inInstruction,
-					(unsigned int) mProcessor->GetRegister(15));
-			}
+			K_LOG_WARN(Einstein::Log::Platform, "Unknown in-translator native primitive %.8X (pc=%.8X)",
+				(unsigned int) inInstruction,
+				(unsigned int) mProcessor->GetRegister(15));
 			mProcessor->SetRegister(0, 0);
 	}
 }
@@ -2503,13 +1935,9 @@ TNativePrimitives::ExecuteOutTranslatorNative(KUInt32 inInstruction)
 	switch (inInstruction & 0xFF)
 	{
 		default:
-			if (LOG_OUT_TRANSLATOR)
-			{
-				mLog->FLogLine(
-					"Unknown out-translator native primitive %.8X (pc=%.8X)",
-					(unsigned int) inInstruction,
-					(unsigned int) mProcessor->GetRegister(15));
-			}
+			K_LOG_WARN(Einstein::Log::Platform, "Unknown out-translator native primitive %.8X (pc=%.8X)",
+				(unsigned int) inInstruction,
+				(unsigned int) mProcessor->GetRegister(15));
 			mProcessor->SetRegister(0, 0);
 	}
 }
@@ -2525,42 +1953,27 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 	switch (inInstruction & 0xFF)
 	{
 		case 0x01:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::New");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::New");
 			break;
 
 		case 0x02:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::Delete");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::Delete");
 			break;
 
 		case 0x03:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::OpenLib");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::OpenLib");
 			mProcessor->SetRegister(0,
 				mNativeCalls->OpenLib(mProcessor->GetRegister(1)));
 			break;
 
 		case 0x04:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::CloseLib");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::CloseLib");
 			mNativeCalls->CloseLib(mProcessor->GetRegister(1));
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x05:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::PrepareFFIStructure");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::PrepareFFIStructure");
 			mProcessor->SetRegister(0,
 				mNativeCalls->PrepareFFIStructure(
 					mProcessor->GetRegister(1),
@@ -2569,19 +1982,13 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x06:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::DisposeFFIStructure");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::DisposeFFIStructure");
 			mNativeCalls->DisposeFFIStructure(mProcessor->GetRegister(1));
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x07:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::GetErrorMessage");
-			}
+			K_LOG_WARN(Einstein::Log::Platform, "TEinsteinNativeCalls::GetErrorMessage");
 			mNativeCalls->GetErrorMessage(
 				mProcessor->GetRegister(1),
 				mProcessor->GetRegister(2));
@@ -2589,10 +1996,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x10:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_uint8");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_uint8");
 			mNativeCalls->SetArgValue_uint8(
 				mProcessor->GetRegister(1),
 				mProcessor->GetRegister(2),
@@ -2601,10 +2005,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x11:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_sint8");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_sint8");
 			mNativeCalls->SetArgValue_sint8(
 				mProcessor->GetRegister(1),
 				mProcessor->GetRegister(2),
@@ -2613,10 +2014,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x12:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_uint16");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_uint16");
 			mNativeCalls->SetArgValue_uint16(
 				mProcessor->GetRegister(1),
 				mProcessor->GetRegister(2),
@@ -2625,10 +2023,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x13:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_sint16");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_sint16");
 			mNativeCalls->SetArgValue_sint16(
 				mProcessor->GetRegister(1),
 				mProcessor->GetRegister(2),
@@ -2637,10 +2032,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x14:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_uint32");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_uint32");
 			mNativeCalls->SetArgValue_uint32(
 				mProcessor->GetRegister(1),
 				mProcessor->GetRegister(2),
@@ -2649,10 +2041,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x15:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_sint32");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_sint32");
 			mNativeCalls->SetArgValue_sint32(
 				mProcessor->GetRegister(1),
 				mProcessor->GetRegister(2),
@@ -2661,10 +2050,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x16:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_uint64");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_uint64");
 			//			mNativeCalls->SetArgValue_uint64(
 			//							mProcessor->GetRegister(1),
 			//							mProcessor->GetRegister(2),
@@ -2673,10 +2059,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x17:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_sint64");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_sint64");
 			//			mNativeCalls->SetArgValue_sint64(
 			//							mProcessor->GetRegister(1),
 			//							mProcessor->GetRegister(2),
@@ -2685,10 +2068,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x18:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_float");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_float");
 			//			mNativeCalls->SetArgValue_float(
 			//							mProcessor->GetRegister(1),
 			//							mProcessor->GetRegister(2),
@@ -2697,10 +2077,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x19:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_double");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_double");
 			//			mNativeCalls->SetArgValue_double(
 			//							mProcessor->GetRegister(1),
 			//							mProcessor->GetRegister(2),
@@ -2709,10 +2086,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x1A:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_longdouble");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_longdouble");
 			//			mNativeCalls->SetArgValue_longdouble(
 			//							mProcessor->GetRegister(1),
 			//							mProcessor->GetRegister(2),
@@ -2721,10 +2095,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x1B:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_string");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_string");
 			{
 				KUInt32 fourthParam;
 				(void) mMemory->Read(mProcessor->GetRegister(13) + 4, fourthParam);
@@ -2738,10 +2109,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x1C:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_binary");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_binary");
 			{
 				KUInt32 fourthParam;
 				(void) mMemory->Read(mProcessor->GetRegister(13) + 4, fourthParam);
@@ -2755,10 +2123,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x1D:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetArgValue_pointer");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetArgValue_pointer");
 			mNativeCalls->SetArgValue_pointer(
 				mProcessor->GetRegister(1),
 				mProcessor->GetRegister(2),
@@ -2767,10 +2132,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x20:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::SetResultType");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::SetResultType");
 			mNativeCalls->SetResultType(
 				mProcessor->GetRegister(1),
 				(EFFI_Type) mProcessor->GetRegister(2));
@@ -2778,10 +2140,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x21:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::GetOutArgValue_string");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::GetOutArgValue_string");
 			{
 				KUInt32 fourthParam;
 				(void) mMemory->Read(mProcessor->GetRegister(13) + 4, fourthParam);
@@ -2795,10 +2154,7 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x22:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::GetOutArgValue_binary");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::GetOutArgValue_binary");
 			{
 				KUInt32 fourthParam;
 				(void) mMemory->Read(mProcessor->GetRegister(13) + 4, fourthParam);
@@ -2812,40 +2168,28 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x30:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::Call_void");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::Call_void");
 			mNativeCalls->Call_void(
 				mProcessor->GetRegister(1));
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x31:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::Call_int");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::Call_int");
 			mProcessor->SetRegister(0,
 				mNativeCalls->Call_int(
 					mProcessor->GetRegister(1)));
 			break;
 
 		case 0x32:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::Call_real");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::Call_real");
 			//			mProcessor->SetRegister(0,
 			//				mNativeCalls->Call_real(
 			//							mProcessor->GetRegister(1)));
 			break;
 
 		case 0x33:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::Call_string");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::Call_string");
 			mNativeCalls->Call_string(
 				mProcessor->GetRegister(1),
 				mProcessor->GetRegister(2),
@@ -2854,37 +2198,24 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 			break;
 
 		case 0x34:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::Call_string");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::Call_string");
 			mProcessor->SetRegister(0,
 				/* (KUInt32) */ mNativeCalls->Call_pointer(mProcessor->GetRegister(1)));
 			break;
 
 		case 0x40:
-			if (LOG_HOSTCALL)
-			{
-				mLog->LogLine("TEinsteinNativeCalls::GetErrno");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TEinsteinNativeCalls::GetErrno");
 			mProcessor->SetRegister(0, mNativeCalls->GetErrno());
 			break;
 
 		default:
-			if (LOG_HOSTCALL)
-			{
-				mLog->FLogLine(
-					"Unknown call native primitive %.8X (pc=%.8X)",
-					(unsigned int) inInstruction,
-					(unsigned int) mProcessor->GetRegister(15));
-			}
+			K_LOG_WARN(Einstein::Log::Platform, "Unknown call native primitive %.8X (pc=%.8X)",
+				(unsigned int) inInstruction,
+				(unsigned int) mProcessor->GetRegister(15));
 			mProcessor->SetRegister(0, 0);
 	}
 #else
-	if (LOG_HOSTCALL)
-	{
-		mLog->FLogLine("Native primitives not supported on this platform");
-	}
+	K_LOG_TRACE(Einstein::Log::Platform, "Native primitives not supported on this platform");
 #endif
 }
 
@@ -2894,10 +2225,10 @@ TNativePrimitives::ExecuteHostCallNative(KUInt32 inInstruction)
 void
 TNativePrimitives::ExecuteNetworkManagerNative(KUInt32 inInstruction)
 {
-	// With EINSTEIN_NET_TRACE set, trace the calls of the NE2000 driver:
+	// With tracing enabled for the Network category, trace the calls of the NE2000 driver:
 	// every 10th timer tick, the packet sizes, and all other natives except
 	// DataAvailable (0x14), which is traced below when a packet waits.
-	if (TNetworkManager::sTrace)
+	if (K::Log::IsEnabled(Einstein::Log::Network, K::LogLevel::Trace))
 	{
 		static unsigned sTicks = 0;
 		KUInt32 id = inInstruction & 0xFF;
@@ -2922,103 +2253,73 @@ TNativePrimitives::ExecuteNetworkManagerNative(KUInt32 inInstruction)
 
 		case 0x00:
 			// Just log some unknown function without causing a fuss
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::Unknown");
-			}
+			K_LOG_WARN(Einstein::Log::Network, "TNetworkManager::Unknown");
 			break;
 		case 0x01: {
 			// Write some string to the log buffer (reg0 points to the string)
 			KUInt32 addr = mProcessor->GetRegister(0);
-			if (mLog && addr)
+			if (addr && K::Log::IsEnabled(Einstein::Log::Network, K::LogLevel::Trace))
 			{
-				char buffer[1024], *dst = buffer + 22;
-				strcpy(buffer, "TNetworkManager::Log: ");
-				for (;;)
+				char buffer[1024];
+				memset(buffer, 0, sizeof(buffer));
+				for (size_t i = 0; i < sizeof(buffer) - 1; i++)
 				{
 					KUInt8 v;
 					mMemory->ReadB(addr++, v);
-					*dst++ = (char) v;
+					buffer[i] = (char) v;
 					if (v == 0)
 						break;
 				}
-				mLog->LogLine(buffer);
+				K_LOG_TRACE(Einstein::Log::Network, "%s", buffer);
 			}
-			break;
 		}
+		break;
 
 			// Protocol Class Interface
 
 		case 0x02:
 			// a new driver is beeing created
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::New");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::New");
 			break;
 		case 0x03:
 			// the driver is beeing deleted
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::Delete");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::Delete");
 			break;
 
 			// Task services
 
 		case 0x04:
 			// Initialize the card driver
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::Init");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::Init");
 			break;
 		case 0x05:
 			// Enable the card (switch power on)
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::Enable");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::Enable");
 			break;
 		case 0x06:
 			// Disable the card (power off to save battery)
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::Disable");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::Disable");
 			break;
 		case 0x07:
 			// Handle any kind of interrupt by the hardware
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::InterruptHandler");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::InterruptHandler");
 			break;
 
 			// Client Services (from event handlers of TLanternDriverAPI)
 
 		case 0x08:
 			// Newton transfers data to the world (calls SendPacket)
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::SendBuffer");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::SendBuffer");
 			break;
 		case 0x09:
 			// Newton transfers data to the world (calls SendPacket)
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::SendCBufferList");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::SendCBufferList");
 			break;
 		case 0x0a: {
 			// Newton wants to send a raw packet into the world
 			KUInt32 addr = mProcessor->GetRegister(1);
 			KUInt32 size = mProcessor->GetRegister(2), i;
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->FLogLine("TNetworkManager::SendPacket(0x%08x, %d)", (unsigned int) addr, (int) size);
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::SendPacket(0x%08x, %d)", (unsigned int) addr, (int) size);
 			// 1514 bytes: the largest Ethernet frame without its CRC
 			if (mNetworkManager && size && size <= 1514)
 			{
@@ -3038,10 +2339,7 @@ TNativePrimitives::ExecuteNetworkManagerNative(KUInt32 inInstruction)
 			KUInt32 dstBuffer = mProcessor->GetRegister(1);
 			KUInt32 dstBufferSize = mProcessor->GetRegister(2);
 			KUInt32 i, err = 0;
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->FLogLine("TNetworkManager::GetDeviceAddress(0x%08x, %d)", (unsigned int) dstBuffer, (int) dstBufferSize);
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::GetDeviceAddress(0x%08x, %d)", (unsigned int) dstBuffer, (int) dstBufferSize);
 			if (mNetworkManager && dstBufferSize)
 			{
 				KUInt8 mac[6] = { 0 };
@@ -3056,51 +2354,33 @@ TNativePrimitives::ExecuteNetworkManagerNative(KUInt32 inInstruction)
 		}
 		case 0x0c:
 			// NewtonOS wants to add a multicast address (not implemented)
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::AddMulticastAddress");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::AddMulticastAddress");
 			break;
 		case 0x0d:
 			// NewtonOS wants to remove a multicast address (not implemented)
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::DelMulticastAddress");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::DelMulticastAddress");
 			break;
 		case 0x0e:
 			// NewtonOS wants to know if the links are OK  (not implemented)
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::GetLinkIntegrity");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::GetLinkIntegrity");
 			break;
 
 			// Optional services
 
 		case 0x0f:
 			// receive every packet on the network, even those that are not meant for us (not implemented)
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::SetPromiscuous");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::SetPromiscuous");
 			break;
 		case 0x10:
 			// return some number that gives the actual speed of the connection (not implemented)
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::GetThroughput");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::GetThroughput");
 			break;
 
 			// Private Template Services
 
 		case 0x11:
 			// a regular timer that can help us poll data and monitor integrity and throughput
-			if (LOG_NETWORKMANAGER)
-			{
-				// mLog->LogLine( "TNetworkManager::TimerExpired" );
-			}
+			// K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::TimerExpired");
 			{
 				// Return the time until the next tick in milliseconds.
 				static KUInt32 sLastTick = 0;
@@ -3117,17 +2397,11 @@ TNativePrimitives::ExecuteNetworkManagerNative(KUInt32 inInstruction)
 
 		case 0x12:
 			// Initialize card (not needed?!)
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::InitCard");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::InitCard");
 			break;
 		case 0x13:
 			// Set the card info (not needed?!)
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->LogLine("TNetworkManager::SetCardInfo");
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::SetCardInfo");
 			break;
 		case 0x14: {
 			// Return number of bytes in the first packet available in R0
@@ -3139,21 +2413,15 @@ TNativePrimitives::ExecuteNetworkManagerNative(KUInt32 inInstruction)
 			if (size)
 				TNetworkManager::Trace("DataAvailable %u bytes", (unsigned) size);
 			mProcessor->SetRegister(0, size);
-			if (LOG_NETWORKMANAGER)
-			{
-				if (size > 0)
-					mLog->FLogLine("TNetworkManager::DataAvailable(Avail: %d)", (int) size);
-			}
+			if (size > 0)
+				K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::DataAvailable(Avail: %d)", (int) size);
 			break;
 		}
 		case 0x15: {
 			// Copy the next available packet into the buffer pointed to by R1
 			KUInt32 dst = mProcessor->GetRegister(1);
 			KUInt32 i, n = mProcessor->GetRegister(2);
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->FLogLine("TNetworkManager::ReceiveData (buffer=0x%08x, size=%d", (unsigned int) dst, (int) n);
-			}
+			K_LOG_TRACE(Einstein::Log::Network, "TNetworkManager::ReceiveData (buffer=0x%08x, size=%d", (unsigned int) dst, (int) n);
 			if (mNetworkManager && n)
 			{
 				// Only a packet of the size that DataAvailable reported
@@ -3171,8 +2439,8 @@ TNativePrimitives::ExecuteNetworkManagerNative(KUInt32 inInstruction)
 		case 0x16: {
 			// Print some memory location
 			KUInt32 addr = mProcessor->GetRegister(0);
-			KUInt32 size = mProcessor->GetRegister(1), i;
-			if (mLog && size)
+			KUInt32 size = (std::min)(mProcessor->GetRegister(1), 4096u), i;
+			if (size && K::Log::IsEnabled(Einstein::Log::Network, K::LogLevel::Trace))
 			{
 				KUInt8* buffer = (KUInt8*) malloc(size);
 				for (i = 0; i < size; i++)
@@ -3182,18 +2450,15 @@ TNativePrimitives::ExecuteNetworkManagerNative(KUInt32 inInstruction)
 					buffer[i] = v;
 				}
 				mNetworkManager->LogBuffer(buffer, size);
+				free(buffer);
 			}
 			break;
 		}
 
 		default:
-			if (LOG_NETWORKMANAGER)
-			{
-				mLog->FLogLine(
-					"TNetworkManager: Unknown native primitive %.8X (pc=%.8X)",
-					(unsigned int) inInstruction,
-					(unsigned int) mProcessor->GetRegister(15));
-			}
+			K_LOG_WARN(Einstein::Log::Network, "TNetworkManager: Unknown native primitive %.8X (pc=%.8X)",
+				(unsigned int) inInstruction,
+				(unsigned int) mProcessor->GetRegister(15));
 	}
 }
 
@@ -3204,69 +2469,45 @@ TNativePrimitives::ExecuteHostiOSNativeiOS(KUInt32 inInstruction)
 	switch (inInstruction & 0xFF)
 	{
 		case 0x01:
-			if (LOG_HOSTIOS_NATIVEIOS)
-			{
-				mLog->LogLine("TObjCBridgeCalls::HostGetCPUArchitecture");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TObjCBridgeCalls::HostGetCPUArchitecture");
 			//
 			mProcessor->SetRegister(0, mObjCBridgeCalls->HostGetCPUArchitecture());
 			break;
 		case 0x02:
-			if (LOG_HOSTIOS_NATIVEIOS)
-			{
-				mLog->LogLine("TObjCBridgeCalls::HostMakeNSInvocation");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TObjCBridgeCalls::HostMakeNSInvocation");
 			mProcessor->SetRegister(0,
 				mObjCBridgeCalls->HostMakeNSInvocation(mProcessor->GetRegister(0),
 					mProcessor->GetRegister(1),
 					mProcessor->GetRegister(2)));
 			break;
 		case 0x03:
-			if (LOG_HOSTIOS_NATIVEIOS)
-			{
-				mLog->LogLine("TObjCBridgeCalls::HostSetInvocationTarget");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TObjCBridgeCalls::HostSetInvocationTarget");
 			mProcessor->SetRegister(0,
 				mObjCBridgeCalls->HostSetInvocationTarget(mProcessor->GetRegister(0),
 					mProcessor->GetRegister(1)));
 			break;
 		case 0x04:
-			if (LOG_HOSTIOS_NATIVEIOS)
-			{
-				mLog->LogLine("TObjCBridgeCalls::HostSetInvocationArgument_Object");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TObjCBridgeCalls::HostSetInvocationArgument_Object");
 			mProcessor->SetRegister(0,
 				mObjCBridgeCalls->HostSetInvocationArgument_Object(mProcessor->GetRegister(0), mProcessor->GetRegister(1), mProcessor->GetRegister(2)));
 			break;
 		case 0x05:
-			if (LOG_HOSTIOS_NATIVEIOS)
-			{
-				mLog->LogLine("TObjCBridgeCalls::HostGetInvocationReturn_Object");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TObjCBridgeCalls::HostGetInvocationReturn_Object");
 			mProcessor->SetRegister(0,
 				mObjCBridgeCalls->HostGetInvocationReturn_Object(mProcessor->GetRegister(0), mProcessor->GetRegister(1)));
 			break;
 		case 0x06:
-			if (LOG_HOSTIOS_NATIVEIOS)
-			{
-				mLog->LogLine("TObjCBridgeCalls::HostInvoke");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TObjCBridgeCalls::HostInvoke");
 			mProcessor->SetRegister(0,
 				mObjCBridgeCalls->HostInvoke(mProcessor->GetRegister(0)));
 			break;
 		case 0x07:
-			if (LOG_HOSTIOS_NATIVEIOS)
-			{
-				mLog->LogLine("TObjCBridgeCalls::HostReleaseObject");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TObjCBridgeCalls::HostReleaseObject");
 			mProcessor->SetRegister(0,
 				mObjCBridgeCalls->HostReleaseObject(mProcessor->GetRegister(0)));
 			break;
 		case 0x08:
-			if (LOG_HOSTIOS_NATIVEIOS)
-			{
-				mLog->LogLine("TObjCBridgeCalls::HostMakeNSString");
-			}
+			K_LOG_TRACE(Einstein::Log::Platform, "TObjCBridgeCalls::HostMakeNSString");
 			mProcessor->SetRegister(0,
 				mObjCBridgeCalls->HostMakeNSString(mProcessor->GetRegister(0),
 					mProcessor->GetRegister(1)));
@@ -3287,66 +2528,45 @@ TNativePrimitives::ExecutePrinterDriverNative(KUInt32 inInstruction)
 	switch (inInstruction & 0xFF)
 	{
 		case 0x01: // never called: void PDNew(DRIVERCLASSNAME *self);
-			if (LOG_PRINTER)
-			{
-				mLog->LogLine("void PDNew(DRIVERCLASSNAME *self);");
-			}
+			K_LOG_TRACE(Einstein::Log::Printer, "void PDNew(DRIVERCLASSNAME *self);");
 			break;
 
 		case 0x02: // void PDDelete(DRIVERCLASSNAME *self);
-			if (LOG_PRINTER)
-			{
-				mLog->LogLine("void PDDelete(DRIVERCLASSNAME *self);");
-			}
+			K_LOG_TRACE(Einstein::Log::Printer, "void PDDelete(DRIVERCLASSNAME *self);");
 			if (mPrinterManager)
 				mPrinterManager->Delete(mProcessor->GetRegister(0));
 			break;
 
 		case 0x03: // NewtonErr PDOpen(DRIVERCLASSNAME *self);
-			if (LOG_PRINTER)
-			{
-				mLog->LogLine("NewtonErr PDOpen(DRIVERCLASSNAME *self);");
-			}
+			K_LOG_TRACE(Einstein::Log::Printer, "NewtonErr PDOpen(DRIVERCLASSNAME *self);");
 			if (mPrinterManager)
 				ret = mPrinterManager->Open(mProcessor->GetRegister(0));
 			mProcessor->SetRegister(0, ret);
 			break;
 
 		case 0x04: // NewtonErr PDClose(DRIVERCLASSNAME *self);
-			if (LOG_PRINTER)
-			{
-				mLog->LogLine("NewtonErr PDClose(DRIVERCLASSNAME *self);");
-			}
+			K_LOG_TRACE(Einstein::Log::Printer, "NewtonErr PDClose(DRIVERCLASSNAME *self);");
 			if (mPrinterManager)
 				ret = mPrinterManager->Close(mProcessor->GetRegister(0));
 			mProcessor->SetRegister(0, ret);
 			break;
 
 		case 0x05: // NewtonErr PDOpenPage(DRIVERCLASSNAME *self);
-			if (LOG_PRINTER)
-			{
-				mLog->LogLine("NewtonErr PDOpenPage(DRIVERCLASSNAME *self);");
-			}
+			K_LOG_TRACE(Einstein::Log::Printer, "NewtonErr PDOpenPage(DRIVERCLASSNAME *self);");
 			if (mPrinterManager)
 				ret = mPrinterManager->OpenPage(mProcessor->GetRegister(0));
 			mProcessor->SetRegister(0, ret);
 			break;
 
 		case 0x06: // NewtonErr PDClosePage(DRIVERCLASSNAME *self);
-			if (LOG_PRINTER)
-			{
-				mLog->LogLine("NewtonErr PDClosePage(DRIVERCLASSNAME *self);");
-			}
+			K_LOG_TRACE(Einstein::Log::Printer, "NewtonErr PDClosePage(DRIVERCLASSNAME *self);");
 			if (mPrinterManager)
 				ret = mPrinterManager->ClosePage(mProcessor->GetRegister(0));
 			mProcessor->SetRegister(0, ret);
 			break;
 
 		case 0x07: // NewtonErr PDImageBand(DRIVERCLASSNAME *self, PixelMap* theBand, const Rect* minRect);
-			if (LOG_PRINTER)
-			{
-				mLog->LogLine("NewtonErr PDImageBand(DRIVERCLASSNAME *self, PixelMap* theBand, const Rect* minRect);");
-			}
+			K_LOG_TRACE(Einstein::Log::Printer, "NewtonErr PDImageBand(DRIVERCLASSNAME *self, PixelMap* theBand, const Rect* minRect);");
 			if (mPrinterManager)
 				ret = mPrinterManager->ImageBand(
 					mProcessor->GetRegister(0),
@@ -3356,10 +2576,7 @@ TNativePrimitives::ExecutePrinterDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x08: // void PDCancelJob(DRIVERCLASSNAME *self, bool asyncCancel);
-			if (LOG_PRINTER)
-			{
-				mLog->LogLine("void PDCancelJob(DRIVERCLASSNAME *self, Boolean asyncCancel);");
-			}
+			K_LOG_TRACE(Einstein::Log::Printer, "void PDCancelJob(DRIVERCLASSNAME *self, Boolean asyncCancel);");
 			if (mPrinterManager)
 				mPrinterManager->CancelJob(
 					mProcessor->GetRegister(0),
@@ -3367,20 +2584,14 @@ TNativePrimitives::ExecutePrinterDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x09: // PrProblemResolution PDIsProblemResolved(DRIVERCLASSNAME *self);
-			if (LOG_PRINTER)
-			{
-				mLog->LogLine("PrProblemResolution PDIsProblemResolved(DRIVERCLASSNAME *self);");
-			}
+			K_LOG_TRACE(Einstein::Log::Printer, "PrProblemResolution PDIsProblemResolved(DRIVERCLASSNAME *self);");
 			if (mPrinterManager)
 				ret = mPrinterManager->IsProblemResolved(mProcessor->GetRegister(0));
 			mProcessor->SetRegister(0, ret);
 			break;
 
 		case 0x0A: // void PDGetPageInfo(DRIVERCLASSNAME *self, PrPageInfo* info);
-			if (LOG_PRINTER)
-			{
-				mLog->LogLine("void PDGetPageInfo(DRIVERCLASSNAME *self, PrPageInfo* info);");
-			}
+			K_LOG_TRACE(Einstein::Log::Printer, "void PDGetPageInfo(DRIVERCLASSNAME *self, PrPageInfo* info);");
 			if (mPrinterManager)
 				mPrinterManager->GetPageInfo(
 					mProcessor->GetRegister(0),
@@ -3388,10 +2599,7 @@ TNativePrimitives::ExecutePrinterDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x0B: // void PDGetBandPrefs(DRIVERCLASSNAME *self, DotPrinterPrefs* prefs);
-			if (LOG_PRINTER)
-			{
-				mLog->LogLine("void PDGetBandPrefs(DRIVERCLASSNAME *self, DotPrinterPrefs* prefs);");
-			}
+			K_LOG_TRACE(Einstein::Log::Printer, "void PDGetBandPrefs(DRIVERCLASSNAME *self, DotPrinterPrefs* prefs);");
 			if (mPrinterManager)
 				mPrinterManager->GetBandPrefs(
 					mProcessor->GetRegister(0),
@@ -3399,10 +2607,7 @@ TNativePrimitives::ExecutePrinterDriverNative(KUInt32 inInstruction)
 			break;
 
 		case 0x0C: // NewtonErr PDFaxEndPage(DRIVERCLASSNAME *self, long pageCount);
-			if (LOG_PRINTER)
-			{
-				mLog->LogLine("NewtonErr PDFaxEndPage(DRIVERCLASSNAME *self, long pageCount);");
-			}
+			K_LOG_TRACE(Einstein::Log::Printer, "NewtonErr PDFaxEndPage(DRIVERCLASSNAME *self, long pageCount);");
 			if (mPrinterManager)
 				ret = mPrinterManager->FaxEndPage(
 					mProcessor->GetRegister(0),
@@ -3411,11 +2616,7 @@ TNativePrimitives::ExecutePrinterDriverNative(KUInt32 inInstruction)
 			break;
 
 		default:
-			if (LOG_PRINTER)
-			{
-				mLog->FLogLine("Unknown Printer Driver Call: 0x%08x\n", inInstruction);
-			}
-			KPrintf("Unknown Printer Driver Call: 0x%08x\n", inInstruction);
+			K_LOG_WARN(Einstein::Log::Printer, "Unknown Printer Driver Call: 0x%08x", inInstruction);
 			break;
 	}
 }
@@ -3424,7 +2625,7 @@ void
 TNativePrimitives::ExecutePrinterDriverNative(KUInt32 inInstruction)
 {
 	(void) inInstruction;
-	KPrintf("Printer Driver Calls not supported on this platform.\n");
+	K_LOG_TRACE(Einstein::Log::Printer, "Printer Driver Calls not supported on this platform.");
 }
 #endif
 

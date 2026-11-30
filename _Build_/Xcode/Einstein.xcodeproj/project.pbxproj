@@ -41,6 +41,10 @@
 		2389E9641A1E4D4A0001A8C5 /* TPCMCIAController.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C99E3476111B7C07002165EC /* TPCMCIAController.cpp */; };
 		2389E9651A1E4D4A0001A8C5 /* TPCMCIACard.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C99E3474111B7C07002165EC /* TPCMCIACard.cpp */; };
 		2389E9661A1E4D4A0001A8C5 /* TBufferLog.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C99E3460111B7C07002165EC /* TBufferLog.cpp */; };
+		B8E100032F00000100000001 /* EinsteinLog.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B8E100012F00000100000001 /* EinsteinLog.cpp */; };
+		B8E100042F00000100000001 /* EinsteinLog.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B8E100012F00000100000001 /* EinsteinLog.cpp */; };
+		B8E100052F00000100000001 /* EinsteinLog.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B8E100012F00000100000001 /* EinsteinLog.cpp */; };
+		B8E100062F00000100000001 /* EinsteinLog.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B8E100012F00000100000001 /* EinsteinLog.cpp */; };
 		2389E9671A1E4D4A0001A8C5 /* TFileLog.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C99E3462111B7C07002165EC /* TFileLog.cpp */; };
 		2389E9681A1E4D4A0001A8C5 /* TLog.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C99E3464111B7C07002165EC /* TLog.cpp */; };
 		2389E9691A1E4D4A0001A8C5 /* TStdOutLog.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C99E3466111B7C07002165EC /* TStdOutLog.cpp */; };
@@ -577,6 +581,8 @@
 		C99E345A111B7C07002165EC /* TJITCache.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = TJITCache.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
 		C99E345B111B7C07002165EC /* TJITPage.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; lineEnding = 0; path = TJITPage.cpp; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.cpp; };
 		C99E345C111B7C07002165EC /* TJITPage.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = TJITPage.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
+		B8E100012F00000100000001 /* EinsteinLog.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; lineEnding = 0; path = EinsteinLog.cpp; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.cpp; };
+		B8E100022F00000100000001 /* EinsteinLog.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = EinsteinLog.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
 		C99E3460111B7C07002165EC /* TBufferLog.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; lineEnding = 0; path = TBufferLog.cpp; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.cpp; };
 		C99E3461111B7C07002165EC /* TBufferLog.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = TBufferLog.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
 		C99E3462111B7C07002165EC /* TFileLog.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; lineEnding = 0; path = TFileLog.cpp; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.cpp; };
@@ -1178,6 +1184,8 @@
 		C99E345F111B7C07002165EC /* Log */ = {
 			isa = PBXGroup;
 			children = (
+				B8E100012F00000100000001 /* EinsteinLog.cpp */,
+				B8E100022F00000100000001 /* EinsteinLog.h */,
 				C99E3460111B7C07002165EC /* TBufferLog.cpp */,
 				C99E3461111B7C07002165EC /* TBufferLog.h */,
 				C99E3462111B7C07002165EC /* TFileLog.cpp */,
@@ -1635,6 +1643,7 @@
 				2389E9641A1E4D4A0001A8C5 /* TPCMCIAController.cpp in Sources */,
 				2389E9651A1E4D4A0001A8C5 /* TPCMCIACard.cpp in Sources */,
 				2389E9661A1E4D4A0001A8C5 /* TBufferLog.cpp in Sources */,
+				B8E100032F00000100000001 /* EinsteinLog.cpp in Sources */,
 				2389E9671A1E4D4A0001A8C5 /* TFileLog.cpp in Sources */,
 				DA52C89B1A40935B008A17D0 /* TVirtualizedCallsPatches.cpp in Sources */,
 				2389E9681A1E4D4A0001A8C5 /* TLog.cpp in Sources */,
@@ -1722,6 +1731,7 @@
 				C99E3503111B7C08002165EC /* TJITCache.cpp in Sources */,
 				C99E3504111B7C08002165EC /* TJITPage.cpp in Sources */,
 				C99E3507111B7C08002165EC /* TFileLog.cpp in Sources */,
+				B8E100042F00000100000001 /* EinsteinLog.cpp in Sources */,
 				C99E3508111B7C08002165EC /* TLog.cpp in Sources */,
 				F156B8111CFA48B0004661E8 /* TFileManager.cpp in Sources */,
 				DA6F86431A34FBB7006BC81E /* TMonitorCore.cpp in Sources */,
@@ -1808,6 +1818,7 @@
 				DA4BA42E1A3A02FD002BDB80 /* TJITGeneric_DataProcessingPSRTransfer.cpp in Sources */,
 				DA4BA4191A3A028C002BDB80 /* TEmulator.cpp in Sources */,
 				DA4BA42B1A3A02FD002BDB80 /* TStdOutLog.cpp in Sources */,
+				B8E100052F00000100000001 /* EinsteinLog.cpp in Sources */,
 				A78AB26D278074400047B122 /* TSerialHostPortPTY.cpp in Sources */,
 				A78AB26F278074400047B122 /* TSerialHostPortTCPServer.cpp in Sources */,
 				DA4BA4341A3A02FD002BDB80 /* TJITGeneric_DataProcessingPSRTransfer_TestOp.cpp in Sources */,
@@ -1915,6 +1926,7 @@
 				DA4FF1231A35EAF600092B5A /* TJITGeneric_MultiplyAndAccumulate.cpp in Sources */,
 				DA4FF12E1A35EB3D00092B5A /* TPCMCIACard.cpp in Sources */,
 				DA4FF1051A35E9CD00092B5A /* TStdOutLog.cpp in Sources */,
+				B8E100062F00000100000001 /* EinsteinLog.cpp in Sources */,
 				DA4FF10B1A35EA7B00092B5A /* TARMProcessor.cpp in Sources */,
 				DA4FF1021A35E76400092B5A /* UProcessorTests.cpp in Sources */,
 				DA4FF1271A35EAF600092B5A /* TJITGeneric_Test.cpp in Sources */,
@@ -2686,7 +2698,7 @@
 			repositoryURL = "https://github.com/ekoeppen/cDCL.git";
 			requirement = {
 				kind = exactVersion;
-				version = 3.2.5;
+				version = 3.3.1;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

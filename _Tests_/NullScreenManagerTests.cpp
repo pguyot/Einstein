@@ -19,13 +19,14 @@
 // 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 // ==============================
 
-#include "Emulator/Log/TBufferLog.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Screen/TNullScreenManager.h"
+#include <K/Log/KLogSinks.h>
 #include <gtest/gtest.h>
 
 TEST(NullScreenManagerTests, SafeWithNullLog)
 {
-	TNullScreenManager screen(nullptr, 320, 480);
+	TNullScreenManager screen(320, 480);
 
 	EXPECT_EQ(screen.GetScreenWidth(), 320U);
 	EXPECT_EQ(screen.GetScreenHeight(), 480U);
@@ -47,14 +48,21 @@ TEST(NullScreenManagerTests, SafeWithNullLog)
 
 TEST(NullScreenManagerTests, LogsEventsWhenLogProvided)
 {
-	TBufferLog log;
-	TNullScreenManager screen(&log, 320, 480);
+	auto sink = std::make_shared<K::MemorySink>();
+	K::Log::AddSink(sink);
+	K::ScopedLogLevel guard(Einstein::Log::Screen, K::LogLevel::Trace);
+
+	TNullScreenManager screen(320, 480);
 
 	screen.PowerOn();
 	screen.BacklightChanged(true);
 	screen.PowerOff();
 
-	EXPECT_STREQ(log.GetLine(29), "TNullScreenManager::PowerOn()");
-	EXPECT_STREQ(log.GetLine(30), "TNullScreenManager::BacklightChanged(1)");
-	EXPECT_STREQ(log.GetLine(31), "TNullScreenManager::PowerOff()");
+	K::Log::RemoveSink(sink);
+
+	auto records = sink->Records();
+	ASSERT_EQ(records.size(), 3U);
+	EXPECT_EQ(records[0].message, "TNullScreenManager::PowerOn()");
+	EXPECT_EQ(records[1].message, "TNullScreenManager::BacklightChanged(1)");
+	EXPECT_EQ(records[2].message, "TNullScreenManager::PowerOff()");
 }

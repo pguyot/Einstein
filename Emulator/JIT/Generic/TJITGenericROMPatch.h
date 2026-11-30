@@ -21,8 +21,8 @@
 #define _TJITGENERICROMPATCH_H
 
 #include <K/Defines/KDefinitions.h>
-#include "Emulator/Log/KPrintf.h"
 #include "Emulator/JIT/JIT.h"
+#include "Emulator/Log/KPrintf.h"
 
 typedef void (*AnyFunctionPtr)();
 
@@ -368,7 +368,7 @@ public:
 	 0x00000010, 0x00000010, 0x00000010, 0x00000010,
 	 "Data Abort")
  {
-	 KPrintf("DATA ABORT called from 0x%08X\n", ioCPU->mR14abt_Bkup-8);
+	 K_LOG_WARN(Einstein::Log::ROM, "DATA ABORT called from 0x%08X", (unsigned int) (ioCPU->mR14abt_Bkup - 8));
 	 return ioUnit;
  }
  \endcode

@@ -25,7 +25,7 @@
 // Einstein
 #include "Emulator/Host/THostInfo.h"
 #include "Emulator/Host/UserInfoDefinitions.h"
-#include "Emulator/Log/TLog.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // -------------------------------------------------------------------------- //
 // Constantes
@@ -35,7 +35,7 @@
 //  * HostInfoTest( void )
 // -------------------------------------------------------------------------- //
 void
-UHostInfoTests::HostInfoTest(TLog* inLog)
+UHostInfoTests::HostInfoTest(void)
 {
 	const THostInfo* theHostInfo = THostInfo::GetHostInfo();
 	const KUInt16* theFirstName = theHostInfo->GetUserInfo(kUserInfo_FirstName);
@@ -43,10 +43,10 @@ UHostInfoTests::HostInfoTest(TLog* inLog)
 
 	char buffer[512];
 	UUTF16CStr::ToUTF8(theFirstName, (KUInt8*) buffer);
-	inLog->FLogLine("first = >%s<", buffer);
+	K_LOG_INFO(Einstein::Log::Platform, "first = >%s<", buffer);
 
 	UUTF16CStr::ToUTF8(theLastName, (KUInt8*) buffer);
-	inLog->FLogLine("last = >%s<\n", buffer);
+	K_LOG_INFO(Einstein::Log::Platform, "last = >%s<\n", buffer);
 }
 
 // ============================================================================== //

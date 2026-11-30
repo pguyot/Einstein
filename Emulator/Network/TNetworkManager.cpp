@@ -23,12 +23,11 @@
 
 #include "TNetworkManager.h"
 #include "Emulator/TMemory.h"
-#include "Emulator/Log/TLog.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/PCMCIA/TPCMCIAController.h"
 #include <K/Threads/TCondVar.h>
 #include <K/Threads/TMutex.h>
 #include <K/Threads/TThread.h>
-#include <chrono>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,31 +36,24 @@
 #include <sys/select.h>
 #endif
 
-const bool TNetworkManager::sTrace = (getenv("EINSTEIN_NET_TRACE") != nullptr);
-
 // -------------------------------------------------------------------------- //
 //  * Trace(const char* inFormat, ...)
 // -------------------------------------------------------------------------- //
 void
 TNetworkManager::Trace(const char* inFormat, ...)
 {
-	if (!sTrace)
+	if (!K::Log::IsEnabled(Einstein::Log::Network, K::LogLevel::Trace))
 		return;
-	static const auto sStart = std::chrono::steady_clock::now();
-	std::chrono::duration<double> t = std::chrono::steady_clock::now() - sStart;
-	fprintf(stderr, "net %8.3f ", t.count());
 	va_list args;
 	va_start(args, inFormat);
-	vfprintf(stderr, inFormat, args);
+	K::Log::LogV(Einstein::Log::Network, K::LogLevel::Trace, __FILE__, __LINE__, inFormat, args);
 	va_end(args);
-	fprintf(stderr, "\n");
 }
 
 // -------------------------------------------------------------------------- //
-//  * TNetworkManager(TLog* inLog)
+//  * TNetworkManager(void)
 // -------------------------------------------------------------------------- //
-TNetworkManager::TNetworkManager(TLog* inLog) :
-		mLog(inLog)
+TNetworkManager::TNetworkManager(void)
 {
 	mSelectCondVar = new TCondVar();
 	mSelectMutex = new TMutex();
@@ -84,32 +76,7 @@ TNetworkManager::~TNetworkManager()
 void
 TNetworkManager::LogBuffer(KUInt8* data, std::size_t size)
 {
-	if (mLog)
-	{
-		mLog->FLogLine("%d bytes at %p", (int) size, data);
-		char t[72];
-		KUInt32 i;
-		for (i = 0; i < size; i++)
-		{
-			if ((i & 15) == 0)
-			{
-				memset(t, ' ', 71);
-				t[71] = 0;
-				snprintf(t, 71, "0x%04x:  ", i);
-				t[9] = ' ';
-			}
-			unsigned char v = data[i];
-			int p = 9 + (i & 15) * 5 / 2;
-			snprintf(t + p, 71 - p, "%02x", v);
-			t[p + 2] = ' ';
-			p = 50 + (i & 15);
-			t[p] = ((v >= 32) && (v < 127)) ? v : '.';
-			if ((i & 15) == 15)
-				mLog->LogLine(t);
-		}
-		if (((i - 1) & 15) != 15)
-			mLog->LogLine(t);
-	}
+	K::Log::LogHexDump(Einstein::Log::Network, K::LogLevel::Trace, __FILE__, __LINE__, "buffer", data, size);
 }
 
 void
@@ -117,116 +84,109 @@ TNetworkManager::LogARPPacket(KUInt8* data, std::size_t size)
 {
 	(void) data;
 	(void) size;
-	if (mLog)
-	{
-		mLog->FLogLine("**** ARP Logging not yet supported ****");
-	}
+	K_LOG_DEBUG(Einstein::Log::Network, "**** ARP Logging not yet supported ****");
 }
 
 void
 TNetworkManager::LogIPv4Packet(KUInt8* d, std::size_t n)
 {
-	if (mLog)
-	{
-		mLog->FLogLine("  > IPv4 Internet protocol");
-		mLog->FLogLine("    [14] Version: %d (4)", d[14] >> 4);
-		mLog->FLogLine("    [14] Header Length: %d (5)", d[14] & 0x0f);
-		mLog->FLogLine("    [15] Type Of Service: 0x%02x", d[15]);
-		mLog->FLogLine("    [16] Total Length: %d (%d)", (d[16] << 8) | d[17], (int) (n - 14)); // minus 14 bytes for Ethernet header
-		mLog->FLogLine("    [18] ID: %d", (d[18] << 8) | d[19]);
-		mLog->FLogLine("    [20] Flags: %d", d[20] >> 5);
-		mLog->FLogLine("    [20] Fragment: %d", ((d[20] << 8) | d[21]) & 0x1fff);
-		mLog->FLogLine("    [22] Time To Live: %d", d[22]);
-		mLog->FLogLine("    [23] Protocol: %d", d[23]); // TCP, UDP, etc.
-		mLog->FLogLine("    [24] Header Checksum: 0x%04x (0x%04x==0)", (d[24] << 8) | d[25], GetIPv4Checksum(d, n));
-		mLog->FLogLine("    [26] Src IP: %d.%d.%d.%d", d[26], d[27], d[28], d[29]);
-		mLog->FLogLine("    [30] Dst IP: %d.%d.%d.%d", d[30], d[31], d[32], d[33]);
+	if (!K::Log::IsEnabled(Einstein::Log::Network, K::LogLevel::Debug))
+		return;
+	K_LOG_DEBUG(Einstein::Log::Network, "  > IPv4 Internet protocol");
+	K_LOG_DEBUG(Einstein::Log::Network, "    [14] Version: %d (4)", d[14] >> 4);
+	K_LOG_DEBUG(Einstein::Log::Network, "    [14] Header Length: %d (5)", d[14] & 0x0f);
+	K_LOG_DEBUG(Einstein::Log::Network, "    [15] Type Of Service: 0x%02x", d[15]);
+	K_LOG_DEBUG(Einstein::Log::Network, "    [16] Total Length: %d (%d)", (d[16] << 8) | d[17], (int) (n - 14)); // minus 14 bytes for Ethernet header
+	K_LOG_DEBUG(Einstein::Log::Network, "    [18] ID: %d", (d[18] << 8) | d[19]);
+	K_LOG_DEBUG(Einstein::Log::Network, "    [20] Flags: %d", d[20] >> 5);
+	K_LOG_DEBUG(Einstein::Log::Network, "    [20] Fragment: %d", ((d[20] << 8) | d[21]) & 0x1fff);
+	K_LOG_DEBUG(Einstein::Log::Network, "    [22] Time To Live: %d", d[22]);
+	K_LOG_DEBUG(Einstein::Log::Network, "    [23] Protocol: %d", d[23]); // TCP, UDP, etc.
+	K_LOG_DEBUG(Einstein::Log::Network, "    [24] Header Checksum: 0x%04x (0x%04x==0)", (d[24] << 8) | d[25], GetIPv4Checksum(d, n));
+	K_LOG_DEBUG(Einstein::Log::Network, "    [26] Src IP: %d.%d.%d.%d", d[26], d[27], d[28], d[29]);
+	K_LOG_DEBUG(Einstein::Log::Network, "    [30] Dst IP: %d.%d.%d.%d", d[30], d[31], d[32], d[33]);
 
-		switch (d[23])
-		{
-			case 6:
-				LogTCPPacket(d, n);
-				break;
-			case 17:
-				LogUDPPacket(d, n);
-				break;
-			case 1:
-				mLog->FLogLine("    > **** Unsupported Protocol: 'ICMP' ****\n");
-				break;
-			default:
-				mLog->FLogLine("    > **** Unknown Protocol: %d ****\n", d[23]);
-				break;
-		}
+	switch (d[23])
+	{
+		case 6:
+			LogTCPPacket(d, n);
+			break;
+		case 17:
+			LogUDPPacket(d, n);
+			break;
+		case 1:
+			K_LOG_DEBUG(Einstein::Log::Network, "    > **** Unsupported Protocol: 'ICMP' ****");
+			break;
+		default:
+			K_LOG_DEBUG(Einstein::Log::Network, "    > **** Unknown Protocol: %d ****", d[23]);
+			break;
 	}
 }
 
 void
 TNetworkManager::LogTCPPacket(KUInt8* d, std::size_t n)
 {
-	if (mLog)
-	{
-		mLog->FLogLine("    > Protocol is TCP");
-		mLog->FLogLine("      [34] Src Port: %d", (d[34] << 8) | d[35]);
-		mLog->FLogLine("      [36] Dst Port: %d", (d[36] << 8) | d[37]);
-		mLog->FLogLine("      [38] Seq#: %d", (d[38] << 24) | (d[39] << 16) | (d[40] << 8) | d[41]);
-		mLog->FLogLine("      [42] Ack#: %d", (d[42] << 24) | (d[43] << 16) | (d[44] << 8) | d[45]);
-		mLog->FLogLine("      [46] Header Length: %d (5)", d[46] >> 4);
-		mLog->FLogLine("      [47] Flags: %s %s %s %s %s %s",
-			d[47] & 0x20 ? "URG" : "urg",
-			d[47] & 0x10 ? "ACK" : "ack",
-			d[47] & 0x08 ? "PSH" : "psh",
-			d[47] & 0x04 ? "RST" : "rst",
-			d[47] & 0x02 ? "SYN" : "syn",
-			d[47] & 0x01 ? "FIN" : "fin");
-		mLog->FLogLine("      [48] Window:    0x%04x", (d[48] << 8) | d[49]);
-		mLog->FLogLine("      [50] Checksum:  0x%04x (0x%04x==0?)", (d[50] << 8) | d[51], GetTCPChecksum(d, n));
-		mLog->FLogLine("      [52] UrgentPtr: 0x%04x", (d[52] << 8) | d[53]);
-		mLog->FLogLine("      [54] ... %d bytes of payload\n", (int) (n - 54));
-	}
+	if (!K::Log::IsEnabled(Einstein::Log::Network, K::LogLevel::Debug))
+		return;
+	K_LOG_DEBUG(Einstein::Log::Network, "    > Protocol is TCP");
+	K_LOG_DEBUG(Einstein::Log::Network, "      [34] Src Port: %d", (d[34] << 8) | d[35]);
+	K_LOG_DEBUG(Einstein::Log::Network, "      [36] Dst Port: %d", (d[36] << 8) | d[37]);
+	K_LOG_DEBUG(Einstein::Log::Network, "      [38] Seq#: %d", (d[38] << 24) | (d[39] << 16) | (d[40] << 8) | d[41]);
+	K_LOG_DEBUG(Einstein::Log::Network, "      [42] Ack#: %d", (d[42] << 24) | (d[43] << 16) | (d[44] << 8) | d[45]);
+	K_LOG_DEBUG(Einstein::Log::Network, "      [46] Header Length: %d (5)", d[46] >> 4);
+	K_LOG_DEBUG(Einstein::Log::Network, "      [47] Flags: %s %s %s %s %s %s",
+		d[47] & 0x20 ? "URG" : "urg",
+		d[47] & 0x10 ? "ACK" : "ack",
+		d[47] & 0x08 ? "PSH" : "psh",
+		d[47] & 0x04 ? "RST" : "rst",
+		d[47] & 0x02 ? "SYN" : "syn",
+		d[47] & 0x01 ? "FIN" : "fin");
+	K_LOG_DEBUG(Einstein::Log::Network, "      [48] Window:    0x%04x", (d[48] << 8) | d[49]);
+	K_LOG_DEBUG(Einstein::Log::Network, "      [50] Checksum:  0x%04x (0x%04x==0?)", (d[50] << 8) | d[51], GetTCPChecksum(d, n));
+	K_LOG_DEBUG(Einstein::Log::Network, "      [52] UrgentPtr: 0x%04x", (d[52] << 8) | d[53]);
+	K_LOG_DEBUG(Einstein::Log::Network, "      [54] ... %d bytes of payload", (int) (n - 54));
 }
 
 void
 TNetworkManager::LogUDPPacket(KUInt8* d, std::size_t n)
 {
-	if (mLog)
-	{
-		mLog->FLogLine("    > Protocol is UDP");
-		mLog->FLogLine("      [34] Src Port: %d", (d[34] << 8) | d[35]);
-		mLog->FLogLine("      [36] Dst Port: %d", (d[36] << 8) | d[37]);
-		mLog->FLogLine("      [38] Length: %d", (d[38] << 8) | d[39]);
-		mLog->FLogLine("      [40] Checksum:  0x%04x (0x%04x==0?)", (d[40] << 8) | d[41], GetUDPChecksum(d, n));
-		mLog->FLogLine("      [42] ... %d bytes of payload\n", (int) (n - 42));
-	}
+	if (!K::Log::IsEnabled(Einstein::Log::Network, K::LogLevel::Debug))
+		return;
+	K_LOG_DEBUG(Einstein::Log::Network, "    > Protocol is UDP");
+	K_LOG_DEBUG(Einstein::Log::Network, "      [34] Src Port: %d", (d[34] << 8) | d[35]);
+	K_LOG_DEBUG(Einstein::Log::Network, "      [36] Dst Port: %d", (d[36] << 8) | d[37]);
+	K_LOG_DEBUG(Einstein::Log::Network, "      [38] Length: %d", (d[38] << 8) | d[39]);
+	K_LOG_DEBUG(Einstein::Log::Network, "      [40] Checksum:  0x%04x (0x%04x==0?)", (d[40] << 8) | d[41], GetUDPChecksum(d, n));
+	K_LOG_DEBUG(Einstein::Log::Network, "      [42] ... %d bytes of payload", (int) (n - 42));
 }
 
 void
 TNetworkManager::LogPacket(KUInt8* d, std::size_t n)
 {
-	if (mLog)
+	if (!K::Log::IsEnabled(Einstein::Log::Network, K::LogLevel::Debug))
+		return;
+	K_LOG_DEBUG(Einstein::Log::Network, "TNetworkManager: Log Packet of %d bytes:", (int) n);
+	K_LOG_DEBUG(Einstein::Log::Network, "  [0] Dst MAC: %02x:%02x:%02x:%02x:%02x:%02x", d[0], d[1], d[2], d[3], d[4], d[5]);
+	K_LOG_DEBUG(Einstein::Log::Network, "  [6] Src MAC: %02x:%02x:%02x:%02x:%02x:%02x", d[6], d[7], d[8], d[9], d[10], d[11]);
+	KUInt32 t = (d[12] << 8) | d[13];
+	K_LOG_DEBUG(Einstein::Log::Network, "  [12] Type:   0x%04x", (int) t);
+	switch (t)
 	{
-		mLog->FLogLine("TNetworkManager: Log Packet of %d bytes:", (int) n);
-		mLog->FLogLine("  [0] Dst MAC: %02x:%02x:%02x:%02x:%02x:%02x", d[0], d[1], d[2], d[3], d[4], d[5]);
-		mLog->FLogLine("  [6] Src MAC: %02x:%02x:%02x:%02x:%02x:%02x", d[6], d[7], d[8], d[9], d[10], d[11]);
-		KUInt32 t = (d[12] << 8) | d[13];
-		mLog->FLogLine("  [12] Type:   0x%04x", (int) t);
-		switch (t)
-		{
-			case 0x0800:
-				LogIPv4Packet(d, n);
-				break;
-			case 0x0806:
-				LogARPPacket(d, n);
-				break;
-			case 0x809b:
-				mLog->LogLine("  **** unsupported: Apple Talk ****");
-				break;
-			case 0x86dd:
-				mLog->LogLine("  **** unsupported: IPv6 ****");
-				break;
-			default:
-				mLog->FLogLine("  **** unsupported type: 0x%04x ****", (int) t);
-				break;
-		}
+		case 0x0800:
+			LogIPv4Packet(d, n);
+			break;
+		case 0x0806:
+			LogARPPacket(d, n);
+			break;
+		case 0x809b:
+			K_LOG_DEBUG(Einstein::Log::Network, "  **** unsupported: Apple Talk ****");
+			break;
+		case 0x86dd:
+			K_LOG_DEBUG(Einstein::Log::Network, "  **** unsupported: IPv6 ****");
+			break;
+		default:
+			K_LOG_DEBUG(Einstein::Log::Network, "  **** unsupported type: 0x%04x ****", (int) t);
+			break;
 	}
 }
 

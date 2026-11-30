@@ -22,7 +22,9 @@
 // ==============================
 
 #include "TEmulator.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/KPrintf.h"
+#include "K/Log/KLog.h"
 
 // POSIX
 #include <cstdarg>
@@ -113,7 +115,6 @@ static const size_t kStateIdentityVersionIndex = kStateIdentitySize - 1;
 //  * TEmulator( void )
 // -------------------------------------------------------------------------- //
 TEmulator::TEmulator(
-	TLog* inLog,
 	TROMImage* inROMImage,
 	const char* inFlashPath,
 	TSoundManager* inSoundManager,
@@ -121,21 +122,20 @@ TEmulator::TEmulator(
 	TNetworkManager* inNetworkManager,
 	KUInt32 inRAMSize /* = 4194304 */,
 	TPrinterManager* inPrinterManager /* = nullptr */) :
-		SerialPorts(this, inLog),
-		mMemory(inLog, inROMImage, inFlashPath, inRAMSize),
-		mProcessor(inLog, &mMemory),
+		SerialPorts(this),
+		mMemory(inROMImage, inFlashPath, inRAMSize),
+		mProcessor(&mMemory),
 		mNetworkManager(inNetworkManager),
 		mPrinterManager(inPrinterManager),
 		mSoundManager(inSoundManager),
-		mScreenManager(inScreenManager),
-		mLog(inLog)
+		mScreenManager(inScreenManager)
 {
-	mInterruptManager = new TInterruptManager(inLog, &mProcessor);
+	mInterruptManager = new TInterruptManager(&mProcessor);
 #ifdef JIT_ENABLE_STATISTICS
 	gJITStatistics.SetEmulator(this);
 #endif
-	mDMAManager = new TDMAManager(inLog, this, &mMemory, mInterruptManager);
-	mPlatformManager = new TPlatformManager(inLog, inScreenManager);
+	mDMAManager = new TDMAManager(this, &mMemory, mInterruptManager);
+	mPlatformManager = new TPlatformManager(inScreenManager);
 
 	mNewtonID[0] = kMyNewtonIDHigh;
 	mNewtonID[1] = kMyNewtonIDLow;
@@ -166,21 +166,19 @@ TEmulator::TEmulator(
 //  * TEmulator( void )
 // -------------------------------------------------------------------------- //
 TEmulator::TEmulator(
-	TLog* inLog,
 	KUInt8* inROMImageBuffer,
 	const char* inFlashPath,
 	KUInt32 inRAMSize) :
-		SerialPorts(this, inLog),
-		mMemory(inLog, inROMImageBuffer, inFlashPath, inRAMSize),
-		mProcessor(inLog, &mMemory),
-		mLog(inLog)
+		SerialPorts(this),
+		mMemory(inROMImageBuffer, inFlashPath, inRAMSize),
+		mProcessor(&mMemory)
 {
-	mInterruptManager = new TInterruptManager(inLog, &mProcessor);
+	mInterruptManager = new TInterruptManager(&mProcessor);
 #ifdef JIT_ENABLE_STATISTICS
 	gJITStatistics.SetEmulator(this);
 #endif
-	mDMAManager = new TDMAManager(inLog, this, &mMemory, mInterruptManager);
-	mPlatformManager = new TPlatformManager(inLog, nullptr);
+	mDMAManager = new TDMAManager(this, &mMemory, mInterruptManager);
+	mPlatformManager = new TPlatformManager();
 
 	mNewtonID[0] = kMyNewtonIDHigh;
 	mNewtonID[1] = kMyNewtonIDLow;
@@ -293,11 +291,8 @@ TEmulator::SystemBootUND(KUInt32 inPAddr)
 {
 	(void) inPAddr;
 	// Just log the string.
-	if (mLog)
 	{
-		KUInt8 theString[] = "SystemBoot";
-		KPrintf("%s\n", theString);
-		mLog->LogLine((const char*) theString);
+		K_LOG_INFO(Einstein::Log::Guest, "SystemBoot");
 	}
 }
 
@@ -311,26 +306,27 @@ TEmulator::DebuggerUND(KUInt32 inPAddr)
 	// very likely restart).
 	BreakInMonitor();
 
-	// Just log the string.
-	if (mLog)
-	{
-		// Extract the string.
-		KUInt8 theString[512];
-		(void) ::snprintf((char*) theString, 511, "DebuggerUND: ");
-		std::size_t index = ::strlen((const char*) theString);
-		KUInt32 theAddress = inPAddr + 4;
-		do
-		{
-			if (mMemory.ReadBP(theAddress++, theString[index]))
-			{
-				theString[index] = 0;
-				break;
-			}
-		} while (theString[index++] != 0);
+	if (!K::Log::IsEnabled(Einstein::Log::Guest, K::LogLevel::Debug))
+		return;
 
-		KPrintf("%s\n", theString);
-		mLog->LogLine((const char*) theString);
-	}
+	// Just log the string.
+	KUInt8 theString[512];
+	std::size_t index;
+	KUInt32 theAddress = inPAddr + 4;
+	for (index = 0; index < sizeof(theString) - 1; index++)
+	{
+		if (mMemory.ReadBP(theAddress++, theString[index]))
+		{
+			break;
+		}
+		if (theString[index] == 0)
+		{
+			break;
+		}
+	};
+	theString[index] = 0;
+
+	K_LOG_DEBUG(Einstein::Log::Guest, "DebuggerUND: %s\n", theString);
 }
 
 // -------------------------------------------------------------------------- //
@@ -491,7 +487,7 @@ TEmulator::TapFileCntlUND(KUInt32 inPAddr)
 			// Unhandled :(
 			else
 			{
-				KPrintf("unknown TapFileCntl command: 0x%02x\n", (unsigned) command);
+				K_LOG_WARN(Einstein::Log::Platform, "unknown TapFileCntl command: 0x%02x", (unsigned) command);
 				BreakInMonitor();
 				result = -1;
 			}
@@ -558,7 +554,7 @@ ReadStateFile(const char* inPath, std::vector<KUInt8>& outData)
 		return "the file could not be opened";
 	// Look at the start before allocating memory for the whole file, so a
 	// file that is not a state file is refused cheaply.
-	KUInt8 theMagic[8] = { };
+	KUInt8 theMagic[8] = {};
 	if (::fread(theMagic, 1, sizeof(theMagic), theFile) != sizeof(theMagic)
 		|| ::memcmp(theMagic, "EINISNAP", sizeof(theMagic)) != 0)
 	{
@@ -618,7 +614,7 @@ TEmulator::StateError(const char* inFormat, ...)
 	va_start(theArgs, inFormat);
 	(void) ::vsnprintf(theLine, sizeof(theLine), inFormat, theArgs);
 	va_end(theArgs);
-	KPrintf("%s\n", theLine);
+	K_LOG_ERROR(Einstein::Log::CPU, "%s", theLine);
 	if (!mLastStateError.empty())
 		mLastStateError += "\n";
 	mLastStateError += theLine;
@@ -783,8 +779,7 @@ TEmulator::LoadState(const char* inPath, bool inOverwriteCards)
 			return false;
 		for (const char* theName : theReplaced)
 		{
-			(void) theName; // Avoid unused variable warning
-			KPrintf("Loading the state from %s replaces the %s.\n", inPath, theName);
+			K_LOG_INFO(Einstein::Log::CPU, "Loading the state from %s replaces the %s.", inPath, theName);
 		}
 
 		// Skip the inserted cards, see ReadStateCards().

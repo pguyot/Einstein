@@ -50,7 +50,7 @@ public:
 	///
 	/// Constructor
 	///
-	TUsermodeNetwork(TLog* inLog);
+	TUsermodeNetwork(void);
 
 	///
 	/// Destructor.

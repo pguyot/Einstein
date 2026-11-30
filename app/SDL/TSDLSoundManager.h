@@ -43,7 +43,7 @@
 class TSDLSoundManager : public TBufferedSoundManager
 {
 public:
-	TSDLSoundManager(TLog* inLog = nullptr);
+	TSDLSoundManager(void);
 	~TSDLSoundManager() override;
 
 	void ScheduleOutput(const KUInt8* inBuffer, KUInt32 inSize) override;

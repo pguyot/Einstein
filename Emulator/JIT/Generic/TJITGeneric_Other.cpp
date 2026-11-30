@@ -22,8 +22,8 @@
 // ==============================
 
 #include <K/Defines/KDefinitions.h>
-#include "Emulator/Log/KPrintf.h"
 #include "Emulator/JIT/JIT.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 #ifdef JITTARGET_GENERIC
 
@@ -86,8 +86,7 @@ JITInstructionProto(CallPatchNative)
 	TJITGenericPatchObject* patch = TJITGenericPatchManager::GetPatchAt(patchIndex);
 	if (!patch)
 	{
-		KPrintf("ERROR in %s %d: no patch found for index %d\n",
-			__FILE__, __LINE__, (int) patchIndex);
+		K_LOG_ERROR(Einstein::Log::ROM, "no patch found for index %d", (int) patchIndex);
 		CALLNEXTUNIT; // returns from this function
 	}
 	ioUnit = patch->Call(ioUnit, ioCPU);

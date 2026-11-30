@@ -7,6 +7,8 @@ list ( APPEND cmake_sources
 )
 
 list ( APPEND common_sources
+	Emulator/Log/EinsteinLog.cpp
+	Emulator/Log/EinsteinLog.h
 	Emulator/Log/KPrintf.h
 	Emulator/Log/TBufferLog.cpp
 	Emulator/Log/TBufferLog.h

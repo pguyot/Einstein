@@ -24,6 +24,7 @@
 #import "iEinsteinViewController.h"
 
 #include "Emulator/TEmulator.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/TStdOutLog.h"
 #include "Emulator/Network/TNetworkManager.h"
 #include "Emulator/Platform/TPlatformManager.h"
@@ -90,7 +91,7 @@ iEinsteinViewController ()
 	UIAlertController* alertController = [UIAlertController
 		alertControllerWithTitle:@"Clear Flash Memory?"
 						 message:@"Clearing the Flash will delete all packages that may "
-								 "have been installed and completely reset your Newton."
+								  "have been installed and completely reset your Newton."
 				  preferredStyle:UIAlertControllerStyleActionSheet];
 
 	UIAlertAction* clearAction = [UIAlertAction
@@ -130,11 +131,11 @@ iEinsteinViewController ()
 	UIAlertController* alertController = [UIAlertController
 		alertControllerWithTitle:@"Newton ROM not found."
 						 message:@"Einstein Emulator requires an MP2x00 US ROM image. "
-								 "The ROM file must be named 717006.rom and copied to "
-								 "this device using the iTunes File Sharing feature.\n\n"
-								 "For more information please read the instructions at "
-								 "https://github.com/pguyot/Einstein/wiki/Build-Instructions.\n\n"
-								 "If running in iOS Simulator refer to console output."
+								  "The ROM file must be named 717006.rom and copied to "
+								  "this device using the iTunes File Sharing feature.\n\n"
+								  "For more information please read the instructions at "
+								  "https://github.com/pguyot/Einstein/wiki/Build-Instructions.\n\n"
+								  "If running in iOS Simulator refer to console output."
 				  preferredStyle:UIAlertControllerStyleAlert];
 
 	UIAlertAction* quitAction = [UIAlertAction
@@ -159,8 +160,7 @@ iEinsteinViewController ()
 	UIAlertAction* noopAction = [UIAlertAction
 		actionWithTitle:@"No Actions Available"
 				  style:UIAlertActionStyleDefault
-				handler:^(UIAlertAction* action) {
-				}];
+				handler:^(UIAlertAction* action) {}];
 
 	UIAlertAction* cancelAction = [UIAlertAction
 		actionWithTitle:@"Cancel"
@@ -239,12 +239,6 @@ iEinsteinViewController ()
 		mROMImage = NULL;
 	}
 
-	if (mLog)
-	{
-		delete mLog;
-		mLog = NULL;
-	}
-
 #if !__has_feature(objc_arc)
 	[_einsteinView release];
 	[super dealloc];
@@ -267,12 +261,6 @@ iEinsteinViewController ()
 	mROMImage = NULL;
 	mEmulator = NULL;
 	mPlatformManager = NULL;
-	mLog = NULL;
-
-	// Create a log if possible
-	//#ifdef _DEBUG
-	mLog = new TStdOutLog();
-	//#endif
 
 	NSString* docdir = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) objectAtIndex:0];
 
@@ -284,7 +272,7 @@ iEinsteinViewController ()
 	if (!(einsteinRExPath = [thisBundle pathForResource:@"Einstein" ofType:@"rex"]))
 	{
 		//[self abortWithMessage: @"Couldn't load Einstein REX"];
-		mLog->LogLine("Couldn't load Einstein REX");
+		K_LOG_ERROR(Einstein::Log::App, "Couldn't load Einstein REX");
 		return 0;
 	}
 
@@ -341,11 +329,11 @@ iEinsteinViewController ()
 
 	// Create the network manager.
 
-	mNetworkManager = new TNullNetworkManager(mLog);
+	mNetworkManager = new TNullNetworkManager();
 
 	// Create the sound manager.
 
-	mSoundManager = new TCoreAudioSoundManager(mLog);
+	mSoundManager = new TCoreAudioSoundManager();
 
 	NSUserDefaults* prefs = [NSUserDefaults standardUserDefaults];
 	int resolutionSetting = [(NSNumber*) [prefs objectForKey:@"screen_resolution"] intValue];
@@ -385,7 +373,6 @@ iEinsteinViewController ()
 	mScreenManager = new TIOSScreenManager(
 		einsteinView,
 		self,
-		mLog,
 		newtonScreenWidth, newtonScreenHeight,
 		true,
 		isLandscape);
@@ -393,15 +380,14 @@ iEinsteinViewController ()
 	[einsteinView setScreenManager:mScreenManager];
 
 	// Create the printer manager.
-	mPrinterManager = new TIOSPrinterManager(mLog);
+	mPrinterManager = new TIOSPrinterManager();
 
 	// Create the emulator.
 
 	NSString* theFlashPath = [docdir stringByAppendingPathComponent:@"flash"];
 	printf("Flash file is %s\n", [theFlashPath fileSystemRepresentation]);
 
-	mEmulator = new TEmulator(
-		mLog, mROMImage, [theFlashPath fileSystemRepresentation],
+	mEmulator = new TEmulator(mROMImage, [theFlashPath fileSystemRepresentation],
 		mSoundManager, mScreenManager, mNetworkManager, 0x40 << 16, mPrinterManager);
 
 	mEmulator->SerialPorts.Initialize(TSerialPorts::kTcpClientDriver,
@@ -431,14 +417,14 @@ iEinsteinViewController ()
 	{
 		// Reboot emulator
 
-		mLog->LogLine("Newton screen resolution changed by Settings.");
+		K_LOG_INFO(Einstein::Log::App, "Newton screen resolution changed by Settings.");
 		lastKnownScreenResolution = currentScreenResolution;
 		[self resetEmulator];
 	}
 
 	// Start the thread.
 
-	mLog->LogLine("Detaching emulator thread");
+	K_LOG_INFO(Einstein::Log::App, "Detaching emulator thread");
 	[NSThread detachNewThreadSelector:@selector(emulatorThread) toTarget:self withObject:nil];
 }
 
@@ -464,7 +450,7 @@ iEinsteinViewController ()
 
 - (void)resetEmulator
 {
-	mLog->LogLine("Resetting emulator");
+	K_LOG_INFO(Einstein::Log::App, "Resetting emulator");
 
 #ifdef USE_STORYBOARDS
 	[self.einsteinView reset];
@@ -496,15 +482,12 @@ iEinsteinViewController ()
 	// Emulator deletes platform manager in its destructor
 	mPlatformManager = NULL;
 
-	delete mLog;
-	mLog = NULL;
-
 	[self initEmulator];
 }
 
 - (void)stopEmulator
 {
-	mLog->LogLine("Stopping emulator thread");
+	K_LOG_INFO(Einstein::Log::App, "Stopping emulator thread");
 
 	if (mEmulator)
 		mEmulator->Stop();

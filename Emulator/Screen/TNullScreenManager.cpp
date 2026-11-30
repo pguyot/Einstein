@@ -24,7 +24,7 @@
 #include "TNullScreenManager.h"
 
 // Einstein
-#include "Emulator/Log/TLog.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // -------------------------------------------------------------------------- //
 //  * PowerOn( void )
@@ -32,10 +32,7 @@
 void
 TNullScreenManager::PowerOn(void)
 {
-	if (GetLog())
-	{
-		GetLog()->LogLine("TNullScreenManager::PowerOn()");
-	}
+	K_LOG_TRACE(Einstein::Log::Screen, "TNullScreenManager::PowerOn()");
 }
 
 // -------------------------------------------------------------------------- //
@@ -44,10 +41,7 @@ TNullScreenManager::PowerOn(void)
 void
 TNullScreenManager::PowerOff(void)
 {
-	if (GetLog())
-	{
-		GetLog()->LogLine("TNullScreenManager::PowerOff()");
-	}
+	K_LOG_TRACE(Einstein::Log::Screen, "TNullScreenManager::PowerOff()");
 }
 
 // -------------------------------------------------------------------------- //
@@ -56,10 +50,7 @@ TNullScreenManager::PowerOff(void)
 void
 TNullScreenManager::PowerOnScreen(void)
 {
-	if (GetLog())
-	{
-		GetLog()->LogLine("TNullScreenManager::PowerOnScreen()");
-	}
+	K_LOG_TRACE(Einstein::Log::Screen, "TNullScreenManager::PowerOnScreen()");
 }
 
 // -------------------------------------------------------------------------- //
@@ -68,10 +59,7 @@ TNullScreenManager::PowerOnScreen(void)
 void
 TNullScreenManager::PowerOffScreen(void)
 {
-	if (GetLog())
-	{
-		GetLog()->LogLine("TNullScreenManager::PowerOffScreen()");
-	}
+	K_LOG_TRACE(Einstein::Log::Screen, "TNullScreenManager::PowerOffScreen()");
 }
 
 // -------------------------------------------------------------------------- //
@@ -80,10 +68,7 @@ TNullScreenManager::PowerOffScreen(void)
 void
 TNullScreenManager::BacklightChanged(bool backlight)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNullScreenManager::BacklightChanged(%d)", (int) backlight);
-	}
+	K_LOG_TRACE(Einstein::Log::Screen, "TNullScreenManager::BacklightChanged(%d)", (int) backlight);
 }
 
 // -------------------------------------------------------------------------- //
@@ -92,10 +77,7 @@ TNullScreenManager::BacklightChanged(bool backlight)
 void
 TNullScreenManager::ContrastChanged(KUInt32 contrast)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNullScreenManager::ContrastChanged(%u)", (unsigned int) contrast);
-	}
+	K_LOG_TRACE(Einstein::Log::Screen, "TNullScreenManager::ContrastChanged(%u)", (unsigned int) contrast);
 }
 
 // -------------------------------------------------------------------------- //
@@ -104,10 +86,7 @@ TNullScreenManager::ContrastChanged(KUInt32 contrast)
 void
 TNullScreenManager::ScreenOrientationChanged(EOrientation inNewOrientation)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNullScreenManager::ScreenOrientationChanged(%u)", (unsigned int) inNewOrientation);
-	}
+	K_LOG_TRACE(Einstein::Log::Screen, "TNullScreenManager::ScreenOrientationChanged(%u)", (unsigned int) inNewOrientation);
 }
 
 // -------------------------------------------------------------------------- //
@@ -116,10 +95,7 @@ TNullScreenManager::ScreenOrientationChanged(EOrientation inNewOrientation)
 void
 TNullScreenManager::TabletOrientationChanged(EOrientation inNewOrientation)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNullScreenManager::TabletOrientationChanged(%u)", (unsigned int) inNewOrientation);
-	}
+	K_LOG_TRACE(Einstein::Log::Screen, "TNullScreenManager::TabletOrientationChanged(%u)", (unsigned int) inNewOrientation);
 }
 
 // -------------------------------------------------------------------------- //

@@ -7,7 +7,7 @@
 //
 
 #include "TPathHelper.h"
-#include "Emulator/Log/KPrintf.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 #include <K/Defines/KDefinitions.h>
 
@@ -24,7 +24,7 @@ TPathHelper::GetSerialPipeBasePath()
 #if defined(__APPLE__) && TARGET_OS_OSX
 	return TCocoaPathHelper::GetSerialPipeBasePath();
 #else
-	KPrintf("TPathHelper::GetSerialPipeBasePath() not implemented on this platform!\n");
+	K_LOG_WARN(Einstein::Log::App, "TPathHelper::GetSerialPipeBasePath() not implemented on this platform!");
 	return ".";
 #endif
 }

@@ -40,7 +40,7 @@
  */
 
 #include "TSerialPorts.h"
-#include "Emulator/Log/KPrintf.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // POSIX
 #include <cassert>
@@ -48,7 +48,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <sys/types.h>
-
 
 #include "Emulator/TDMAManager.h"
 #include "Emulator/TInterruptManager.h"
@@ -77,8 +76,8 @@
  @param inEmulator this is our owner
  @param inLog write errors and warnings to this log
  */
-TSerialPorts::TSerialPorts(TEmulator* inEmulator, TLog* inLog) :
-		mLog(inLog), mEmulator(inEmulator)
+TSerialPorts::TSerialPorts(TEmulator* inEmulator) :
+		mEmulator(inEmulator)
 {
 	assert(DriverNames.size() == kNDriverID); // one name for every driver
 }
@@ -170,22 +169,22 @@ TSerialPorts::ReplaceDriver(EPortIndex inPort, EDriverID inDriverId)
 	switch (inDriverId)
 	{
 		case kNullDriver:
-			currentDriver = new TBasicSerialPortManager(mLog, inPort);
+			currentDriver = new TBasicSerialPortManager(inPort);
 			break;
 #if HAVE_PTY
 		case kPipesDriver:
-			currentDriver = new TPipesSerialPortManager(mLog, inPort);
+			currentDriver = new TPipesSerialPortManager(inPort);
 			break;
 		case kPtyDriver:
-			currentDriver = new TPtySerialPortManager(mLog, inPort);
+			currentDriver = new TPtySerialPortManager(inPort);
 			break;
 		case kBasiliskIIDriver:
-			currentDriver = new TBasiliskIISerialPortManager(mLog, inPort);
+			currentDriver = new TBasiliskIISerialPortManager(inPort);
 			break;
 #endif
 #if HAVE_SOCKETS
 		case kTcpClientDriver: {
-			auto* tcp = new TSerialPortDriverTcpClient(mLog, inPort);
+			auto* tcp = new TSerialPortDriverTcpClient(inPort);
 			if (mTcpPort[inPort] != 0)
 			{
 				tcp->SetServerAddress(mTcpServer[inPort].c_str());
@@ -196,11 +195,8 @@ TSerialPorts::ReplaceDriver(EPortIndex inPort, EDriverID inDriverId)
 		}
 #endif
 		default:
-			currentDriver = new TBasicSerialPortManager(mLog, inPort);
-			if (mLog)
-				mLog->FLogLine("ERROR: request for unsupported serial driver type %d on port %d\n", inDriverId, inPort);
-			else
-				KPrintf("ERROR: request for unsupported serial driver type %d on port %d\n", inDriverId, inPort);
+			currentDriver = new TBasicSerialPortManager(inPort);
+			K_LOG_ERROR(Einstein::Log::Serial, "Request for unsupported serial driver type %d on port %d", inDriverId, inPort);
 	}
 	mDriver[inPort] = currentDriver;
 
@@ -303,7 +299,7 @@ TSerialPorts::SetDriver(KUInt32 inLocation, EDriverID inDriver, std::string inCo
 
 	if (mHostPorts[inLocation] != nullptr)
 	{
-		KPrintf("Driver already initialized for location %x\n", inLocation);
+		K_LOG_WARN(Einstein::Log::Serial, "Driver already initialized for location %x", inLocation);
 		return nullptr;
 	}
 	auto defaults = mHostPortSettings.find(inLocation);
@@ -337,23 +333,23 @@ TSerialPorts::SetDriver(KUInt32 inLocation, EDriverID inDriver, std::string inCo
 		}
 	}
 
-	printf("TSerialPorts::SetDriver at location %08x with driver %d and config data %s\n", inLocation, driverID, settings.c_str());
+	K_LOG_INFO(Einstein::Log::Serial, "TSerialPorts::SetDriver at location %08x with driver %d and config data %s", inLocation, driverID, settings.c_str());
 	switch (driverID)
 	{
 #if HAVE_PTY
 		case kDirectDriver:
-			port = new TSerialHostPortDirect(mLog, inLocation, settings.c_str(), mEmulator);
+			port = new TSerialHostPortDirect(inLocation, settings.c_str(), mEmulator);
 			break;
 		case kPtyDriver:
-			port = new TSerialHostPortPTY(mLog, inLocation, settings.c_str(), mEmulator);
+			port = new TSerialHostPortPTY(inLocation, settings.c_str(), mEmulator);
 			break;
 		case kBasiliskIIDriver:
-			port = new TSerialHostPortPTYBasilisk(mLog, inLocation, settings.c_str(), mEmulator);
+			port = new TSerialHostPortPTYBasilisk(inLocation, settings.c_str(), mEmulator);
 			break;
 #endif
 #if HAVE_SOCKETS
 		case kTcpServerDriver: {
-			auto* tcpServer = new TSerialHostPortTCPServer(mLog, inLocation, settings, mEmulator);
+			auto* tcpServer = new TSerialHostPortTCPServer(inLocation, settings, mEmulator);
 			if (!tcpServer->IsOpen())
 			{
 				delete tcpServer;
@@ -397,13 +393,7 @@ TSerialPorts::SetDriver(KUInt32 inLocation, EDriverID inDriver, std::string inCo
 		}
 	} else
 	{
-		if (mLog)
-		{
-			mLog->FLogLine("ERROR: request for unsupported serial driver type %d on port %08x\n", inDriver, inLocation);
-		} else
-		{
-			KPrintf("ERROR: request for unsupported serial driver type %d on port %08x\n", inDriver, inLocation);
-		}
+		K_LOG_ERROR(Einstein::Log::Serial, "Request for unsupported serial driver type %d on port %08x", inDriver, inLocation);
 	}
 	return port;
 }
@@ -583,10 +573,7 @@ TSerialPorts::NSSetDriverAndOptions(TNewt::RefArg arg)
 	// (for example Pipes on Windows); the current driver keeps running.
 	if (portIndex != -1 && driverId != -1 && !IsValidDriver((EPortIndex) portIndex, (EDriverID) driverId))
 	{
-		if (mLog)
-			mLog->FLogLine("ERROR: serial driver %d is not available for port %d\n", driverId, portIndex);
-		else
-			KPrintf("ERROR: serial driver %d is not available for port %d\n", driverId, portIndex);
+		K_LOG_ERROR(Einstein::Log::Serial, "Serial driver %d is not available for port %d", driverId, portIndex);
 		return kNewtRefNIL;
 	}
 

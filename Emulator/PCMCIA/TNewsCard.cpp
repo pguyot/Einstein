@@ -41,6 +41,7 @@
 // ==============================
 
 #include "TNewsCard.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 #include "Emulator/PCMCIA/TPCMCIAController.h"
 #include "K/Misc/CRC32.h"

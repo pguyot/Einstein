@@ -20,6 +20,7 @@
 // ==============================
 
 #include "TSerialHostPortTCPServer.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // POSIX
 #include <errno.h>
@@ -72,11 +73,10 @@ TSerialHostPortTCPServer::ShutdownSocketDescriptor(int inSocket)
 }
 
 TSerialHostPortTCPServer::TSerialHostPortTCPServer(
-	TLog* inLog,
 	KUInt32 inLocation,
 	const std::string& inConfig,
 	TEmulator* inEmulator) :
-		TSerialHostPort(inLog, inLocation, inEmulator)
+		TSerialHostPort(inLocation, inEmulator)
 {
 	if (!inConfig.empty())
 	{
@@ -91,17 +91,16 @@ TSerialHostPortTCPServer::TSerialHostPortTCPServer(
 			if (parsedPort > 0 && parsedPort <= 65535)
 			{
 				mPort = parsedPort;
-			} else if (mLog)
+			} else
 			{
-				mLog->FLogLine("TSerialHostPortTCPServer: Invalid port in '%s', using %d", inConfig.c_str(), mPort);
+				K_LOG_WARN(Einstein::Log::Serial, "TSerialHostPortTCPServer: Invalid port in '%s', using %d", inConfig.c_str(), mPort);
 			}
 		} else
 		{
 			int parsedPort = std::atoi(inConfig.c_str());
 			if (parsedPort > 65535)
 			{
-				if (mLog)
-					mLog->FLogLine("TSerialHostPortTCPServer: Invalid port in '%s', using %d", inConfig.c_str(), mPort);
+				K_LOG_WARN(Einstein::Log::Serial, "TSerialHostPortTCPServer: Invalid port in '%s', using %d", inConfig.c_str(), mPort);
 			} else if (parsedPort > 0)
 			{
 				mPort = parsedPort;
@@ -208,8 +207,7 @@ TSerialHostPortTCPServer::CreateServer()
 	mListenSocket = ::socket(AF_INET, SOCK_STREAM, 0);
 	if (mListenSocket < 0)
 	{
-		if (mLog)
-			mLog->FLogLine("TSerialHostPortTCPServer: Failed to create socket: %d", errno);
+		K_LOG_ERROR(Einstein::Log::Serial, "TSerialHostPortTCPServer: Failed to create socket: %d", errno);
 		mSerialStatus = kSerialChipGone;
 		return false;
 	}
@@ -223,8 +221,7 @@ TSerialHostPortTCPServer::CreateServer()
 	servAddr.sin_port = htons(static_cast<uint16_t>(mPort));
 	if (inet_pton(AF_INET, mHost.c_str(), &servAddr.sin_addr) <= 0)
 	{
-		if (mLog)
-			mLog->FLogLine("TSerialHostPortTCPServer: Invalid IPv4 address '%s'", mHost.c_str());
+		K_LOG_ERROR(Einstein::Log::Serial, "TSerialHostPortTCPServer: Invalid IPv4 address '%s'", mHost.c_str());
 		CloseSocketDescriptor(mListenSocket);
 		mListenSocket = -1;
 		mSerialStatus = kSerialChipGone;
@@ -233,8 +230,7 @@ TSerialHostPortTCPServer::CreateServer()
 
 	if (bind(mListenSocket, (struct sockaddr*) &servAddr, sizeof(servAddr)) < 0)
 	{
-		if (mLog)
-			mLog->FLogLine("TSerialHostPortTCPServer: Failed to bind to %s:%d: %d", mHost.c_str(), mPort, errno);
+		K_LOG_ERROR(Einstein::Log::Serial, "TSerialHostPortTCPServer: Failed to bind to %s:%d: %d", mHost.c_str(), mPort, errno);
 		CloseSocketDescriptor(mListenSocket);
 		mListenSocket = -1;
 		mSerialStatus = kSerialChipGone;
@@ -243,18 +239,14 @@ TSerialHostPortTCPServer::CreateServer()
 
 	if (listen(mListenSocket, 1) < 0)
 	{
-		if (mLog)
-			mLog->FLogLine("TSerialHostPortTCPServer: Failed to listen on socket: %d", errno);
+		K_LOG_ERROR(Einstein::Log::Serial, "TSerialHostPortTCPServer: Failed to listen on socket: %d", errno);
 		CloseSocketDescriptor(mListenSocket);
 		mListenSocket = -1;
 		mSerialStatus = kSerialChipGone;
 		return false;
 	}
 
-	if (mLog)
-	{
-		mLog->FLogLine("TSerialHostPortTCPServer: Listening on %s:%d", mHost.c_str(), mPort);
-	}
+	K_LOG_INFO(Einstein::Log::Serial, "TSerialHostPortTCPServer: Listening on %s:%d", mHost.c_str(), mPort);
 
 	mAcceptThread = std::thread(&TSerialHostPortTCPServer::AcceptThreadEntry, this);
 	return true;
@@ -292,10 +284,7 @@ TSerialHostPortTCPServer::AcceptThreadEntry()
 			std::lock_guard<std::mutex> lock(mClientMutex);
 			if (mClientConnected)
 			{
-				if (mLog)
-				{
-					mLog->FLogLine("TSerialHostPortTCPServer: Rejecting new connection (fd=%d), client already connected", newClient);
-				}
+				K_LOG_WARN(Einstein::Log::Serial, "TSerialHostPortTCPServer: Rejecting new connection (fd=%d), client already connected", newClient);
 				CloseSocketDescriptor(newClient);
 				continue;
 			}
@@ -334,10 +323,7 @@ TSerialHostPortTCPServer::AcceptThreadEntry()
 			mClientConnected = true;
 		}
 
-		if (mLog)
-		{
-			mLog->FLogLine("TSerialHostPortTCPServer: Client connected (fd=%d)", newClient);
-		}
+		K_LOG_INFO(Einstein::Log::Serial, "TSerialHostPortTCPServer: Client connected (fd=%d)", newClient);
 
 		mReadThread = std::thread(&TSerialHostPortTCPServer::ReadThreadEntry, this, newClient);
 		mWriteThread = std::thread(&TSerialHostPortTCPServer::WriteThreadEntry, this, newClient);
@@ -382,9 +368,9 @@ TSerialHostPortTCPServer::ReadThreadEntry(int inClientSocket)
 		} else
 		{
 			// EOF or socket error
-			if (mLog && !mQuitRequested && inClientSocket == mClientSocket)
+			if (!mQuitRequested && inClientSocket == mClientSocket)
 			{
-				mLog->FLogLine("TSerialHostPortTCPServer: Client disconnected");
+				K_LOG_INFO(Einstein::Log::Serial, "TSerialHostPortTCPServer: Client disconnected");
 			}
 			break;
 		}
@@ -569,4 +555,3 @@ TSerialHostPortTCPServer::WaitForAllSent()
 {
 	return 0;
 }
-

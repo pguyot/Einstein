@@ -50,7 +50,6 @@ public:
 	/// Constructor.
 	///
 	TSerialPortDriver(
-		TLog* inLog,
 		TSerialPorts::EPortIndex inPortIx);
 
 	///
@@ -164,7 +163,6 @@ protected:
 	// \name Variables
 
 	/// Reference to the log object (or NULL)
-	TLog* mLog { nullptr };
 
 	/// remember to which port we are connected
 	TSerialPorts::EPortIndex mNewtPortIndex { TSerialPorts::kExtr };

@@ -51,12 +51,12 @@
 //  * ExecuteInstruction( KUInt32, std::function<void (TARMProcessor& proc)> )
 // -------------------------------------------------------------------------- //
 void
-UProcessorTests::ExecuteInstruction(KUInt32 inInstruction, std::function<void(TARMProcessor& proc)> inTestFunction, TLog* inLog)
+UProcessorTests::ExecuteInstruction(KUInt32 inInstruction, std::function<void(TARMProcessor& proc)> inTestFunction)
 {
 	KUInt8* rom = (KUInt8*) ::calloc(8 * 1024 * 1024, 1);
 	((KUInt32*) rom)[0] = inInstruction;
-	TMemory theMem(inLog, rom, kTempFlashPath);
-	TARMProcessor theProcessor(inLog, &theMem);
+	TMemory theMem(rom, kTempFlashPath);
+	TARMProcessor theProcessor(&theMem);
 	theMem.GetJITObject()->Step(&theProcessor, 1);
 	(void) ::unlink(kTempFlashPath);
 	::free(rom);
@@ -68,7 +68,7 @@ UProcessorTests::ExecuteInstruction(KUInt32 inInstruction, std::function<void(TA
 //  * ExecuteInstruction( const char* )
 // -------------------------------------------------------------------------- //
 void
-UProcessorTests::ExecuteInstruction(const char* inHexWord, TLog* inLog)
+UProcessorTests::ExecuteInstruction(const char* inHexWord)
 {
 	KUInt32 theInstruction;
 	if (inHexWord == nullptr)
@@ -86,8 +86,7 @@ UProcessorTests::ExecuteInstruction(const char* inHexWord, TLog* inLog)
 		ExecuteInstruction(
 			theInstruction, [](TARMProcessor& proc) {
 				proc.PrintRegisters();
-			},
-			inLog);
+			});
 	}
 }
 
@@ -95,12 +94,12 @@ UProcessorTests::ExecuteInstruction(const char* inHexWord, TLog* inLog)
 //  * ExecuteInstructionState1( const char* )
 // -------------------------------------------------------------------------- //
 void
-UProcessorTests::ExecuteInstructionState1(KUInt32 inInstruction, std::function<void(TARMProcessor& proc)> inTestFunction, TLog* inLog)
+UProcessorTests::ExecuteInstructionState1(KUInt32 inInstruction, std::function<void(TARMProcessor& proc)> inTestFunction)
 {
 	KUInt8* rom = (KUInt8*) ::calloc(8 * 1024 * 1024, 1);
 	((KUInt32*) rom)[0] = inInstruction;
-	TMemory theMem(inLog, rom, kTempFlashPath);
-	TARMProcessor theProcessor(inLog, &theMem);
+	TMemory theMem(rom, kTempFlashPath);
+	TARMProcessor theProcessor(&theMem);
 	theProcessor.SetRegister(0, 0x01020304);
 	theProcessor.SetRegister(1, 0x05060708);
 	theProcessor.SetRegister(2, 0x090A0B0C);
@@ -128,7 +127,7 @@ UProcessorTests::ExecuteInstructionState1(KUInt32 inInstruction, std::function<v
 //  * ExecuteInstructionState1( const char* )
 // -------------------------------------------------------------------------- //
 void
-UProcessorTests::ExecuteInstructionState1(const char* inHexWord, TLog* inLog)
+UProcessorTests::ExecuteInstructionState1(const char* inHexWord)
 {
 	KUInt32 theInstruction;
 	if (inHexWord == nullptr)
@@ -146,8 +145,7 @@ UProcessorTests::ExecuteInstructionState1(const char* inHexWord, TLog* inLog)
 		ExecuteInstructionState1(
 			theInstruction, [](TARMProcessor& proc) {
 				proc.PrintRegisters();
-			},
-			inLog);
+			});
 	}
 }
 
@@ -155,12 +153,12 @@ UProcessorTests::ExecuteInstructionState1(const char* inHexWord, TLog* inLog)
 //  * ExecuteInstructionState2( const char* )
 // -------------------------------------------------------------------------- //
 void
-UProcessorTests::ExecuteInstructionState2(KUInt32 inInstruction, std::function<void(TARMProcessor& proc)> inTestFunction, TLog* inLog)
+UProcessorTests::ExecuteInstructionState2(KUInt32 inInstruction, std::function<void(TARMProcessor& proc)> inTestFunction)
 {
 	KUInt8* rom = (KUInt8*) ::calloc(8 * 1024 * 1024, 1);
 	((KUInt32*) rom)[0] = inInstruction;
-	TMemory theMem(inLog, rom, kTempFlashPath);
-	TARMProcessor theProcessor(inLog, &theMem);
+	TMemory theMem(rom, kTempFlashPath);
+	TARMProcessor theProcessor(&theMem);
 	theProcessor.SetRegister(3, 0x00000020);
 	theProcessor.SetRegister(12, 0xFFFFFFFF);
 	//		theProcessor.SetRegister( 15, 0x00000004 );
@@ -176,7 +174,7 @@ UProcessorTests::ExecuteInstructionState2(KUInt32 inInstruction, std::function<v
 //  * ExecuteInstructionState2( const char* )
 // -------------------------------------------------------------------------- //
 void
-UProcessorTests::ExecuteInstructionState2(const char* inHexWord, TLog* inLog)
+UProcessorTests::ExecuteInstructionState2(const char* inHexWord)
 {
 	KUInt32 theInstruction;
 	if (inHexWord == nullptr)
@@ -194,8 +192,7 @@ UProcessorTests::ExecuteInstructionState2(const char* inHexWord, TLog* inLog)
 		ExecuteInstructionState2(
 			theInstruction, [](TARMProcessor& proc) {
 				proc.PrintRegisters();
-			},
-			inLog);
+			});
 	}
 }
 
@@ -203,7 +200,7 @@ UProcessorTests::ExecuteInstructionState2(const char* inHexWord, TLog* inLog)
 //  * ExecuteTwoInstructions( const char* )
 // -------------------------------------------------------------------------- //
 void
-UProcessorTests::ExecuteTwoInstructions(const char* inHexWords, TLog* inLog)
+UProcessorTests::ExecuteTwoInstructions(const char* inHexWords)
 {
 	KUInt32 theInstructions[2];
 	if (inHexWords == nullptr)
@@ -222,8 +219,7 @@ UProcessorTests::ExecuteTwoInstructions(const char* inHexWords, TLog* inLog)
 		ExecuteTwoInstructions(
 			theInstructions[0], theInstructions[1], [](TARMProcessor& proc) {
 				proc.PrintRegisters();
-			},
-			inLog);
+			});
 	}
 }
 
@@ -231,13 +227,13 @@ UProcessorTests::ExecuteTwoInstructions(const char* inHexWords, TLog* inLog)
 //  * ExecuteTwoInstructions( KUInt32, KUInt32, std::function<void (TARMProcessor&), TLog* )
 // -------------------------------------------------------------------------- //
 void
-UProcessorTests::ExecuteTwoInstructions(KUInt32 inInstruction1, KUInt32 inInstruction2, std::function<void(TARMProcessor& proc)> inTestFunction, TLog* inLog)
+UProcessorTests::ExecuteTwoInstructions(KUInt32 inInstruction1, KUInt32 inInstruction2, std::function<void(TARMProcessor& proc)> inTestFunction)
 {
 	KUInt8* rom = (KUInt8*) ::calloc(8 * 1024 * 1024, 1);
 	((KUInt32*) rom)[0] = inInstruction1;
 	((KUInt32*) rom)[1] = inInstruction2;
-	TMemory theMem(inLog, rom, kTempFlashPath);
-	TARMProcessor theProcessor(inLog, &theMem);
+	TMemory theMem(rom, kTempFlashPath);
+	TARMProcessor theProcessor(&theMem);
 	theMem.GetJITObject()->Step(&theProcessor, 2);
 	(void) ::unlink(kTempFlashPath);
 	::free(rom);
@@ -249,20 +245,19 @@ UProcessorTests::ExecuteTwoInstructions(KUInt32 inInstruction1, KUInt32 inInstru
 //  * RunCode( const char*, TLog* )
 // -------------------------------------------------------------------------- //
 void
-UProcessorTests::RunCode(const char* inHexWords, TLog* inLog)
+UProcessorTests::RunCode(const char* inHexWords)
 {
 	RunCode(
 		inHexWords, [](TARMProcessor& proc) {
 			proc.PrintRegisters();
-		},
-		inLog);
+		});
 }
 
 // -------------------------------------------------------------------------- //
 //  * RunCode( const char* )
 // -------------------------------------------------------------------------- //
 void
-UProcessorTests::RunCode(const char* inHexWords, std::function<void(TARMProcessor& proc)> inTestFunction, TLog* inLog)
+UProcessorTests::RunCode(const char* inHexWords, std::function<void(TARMProcessor& proc)> inTestFunction)
 {
 	KUInt8* rom = (KUInt8*) ::calloc(8 * 1024 * 1024, 1);
 	KUInt32* theCodePtr = (KUInt32*) rom;
@@ -272,12 +267,9 @@ UProcessorTests::RunCode(const char* inHexWords, std::function<void(TARMProcesso
 		inHexWords += nbBytes;
 		theCodePtr++;
 	}
-	if (inLog)
-	{
-		inLog->FLogLine("Parsed %d instruction(s).", (int) ((theCodePtr - (KUInt32*) rom)));
-	}
 
-	TEmulator theEmulator(inLog, rom, kTempFlashPath);
+
+	TEmulator theEmulator(rom, kTempFlashPath);
 	theEmulator.Run();
 	theEmulator.GetProcessor()->PrintRegisters();
 	(void) ::unlink(kTempFlashPath);
@@ -290,7 +282,7 @@ UProcessorTests::RunCode(const char* inHexWords, std::function<void(TARMProcesso
 //  * Step( const char* )
 // -------------------------------------------------------------------------- //
 void
-UProcessorTests::Step(const char* inCount, TLog* inLog)
+UProcessorTests::Step(const char* inCount)
 {
 	KUInt32 count;
 	if (inCount == nullptr)
@@ -305,9 +297,9 @@ UProcessorTests::Step(const char* inCount, TLog* inLog)
 		TFlatROMImageWithREX theROM(
 			"../../_Data_/717006", "../../_Data_/Einstein.rex");
 		TNullSoundManager soundManager;
-		TUsermodeNetwork networkManager(inLog);
-		TNullScreenManager screenManager(inLog);
-		TEmulator theEmulator(inLog, &theROM, kTempFlashPath, &soundManager, &screenManager, &networkManager);
+		TUsermodeNetwork networkManager;
+		TNullScreenManager screenManager;
+		TEmulator theEmulator(&theROM, kTempFlashPath, &soundManager, &screenManager, &networkManager);
 
 		theEmulator.GetMemory()->GetJITObject()->Step(theEmulator.GetProcessor(), count);
 		theEmulator.GetProcessor()->PrintRegisters();

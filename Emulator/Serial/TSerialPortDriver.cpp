@@ -38,6 +38,7 @@
 
 #include "Emulator/TDMAManager.h"
 #include "Emulator/TInterruptManager.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/TLog.h"
 
 #include "Emulator/TEmulator.h"
@@ -50,15 +51,10 @@
 //  * TSerialPortDriver( TLog*, ELocationID )
 // -------------------------------------------------------------------------- //
 TSerialPortDriver::TSerialPortDriver(
-	TLog* inLog,
 	TSerialPorts::EPortIndex inPortIx) :
-		mLog(inLog),
 		mNewtPortIndex(inPortIx)
 {
-	if (mLog)
-	{
-		mLog->FLogLine("TSerialPortDriver initializing for port %d", mNewtPortIndex);
-	}
+	K_LOG_DEBUG(Einstein::Log::Serial, "TSerialPortDriver initializing for port %d", mNewtPortIndex);
 }
 
 // -------------------------------------------------------------------------- //
@@ -72,10 +68,7 @@ TSerialPortDriver::~TSerialPortDriver() = default;
 void
 TSerialPortDriver::WriteRegister(KUInt32 inOffset, KUInt8 inValue)
 {
-	if (mLog)
-	{
-		mLog->FLogLine("[%d] - Write %.2X to serial register %.4X", mNewtPortIndex, inValue, inOffset);
-	}
+	K_LOG_TRACE(Einstein::Log::Serial, "[%d] - Write %.2X to serial register %.4X", mNewtPortIndex, inValue, inOffset);
 }
 
 // -------------------------------------------------------------------------- //
@@ -98,14 +91,12 @@ TSerialPortDriver::ReadRegister(KUInt32 inOffset)
 	} else
 	{
 		//		TDebugger::BreakInDebugger();
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"[%d] - Read unknown serial register %.4X : %.2X",
-				mNewtPortIndex,
-				(unsigned int) inOffset,
-				(unsigned int) theResult);
-		}
+		K_LOG_WARN(
+			Einstein::Log::Serial,
+			"[%d] - Read unknown serial register %.4X : %.2X",
+			mNewtPortIndex,
+			(unsigned int) inOffset,
+			(unsigned int) theResult);
 	}
 
 	return theResult;
@@ -118,15 +109,13 @@ KUInt32
 TSerialPortDriver::ReadDMARegister(KUInt32 inBank, KUInt32 inChannel, KUInt32 inRegister)
 {
 	KUInt32 theResult = 0L;
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"[%d] - Read DMA register %i.%i for channel %i : %.8X",
-			mNewtPortIndex,
-			(int) inBank,
-			(int) inRegister, (int) inChannel,
-			(unsigned int) theResult);
-	}
+	K_LOG_TRACE(
+		Einstein::Log::Serial,
+		"[%d] - Read DMA register %i.%i for channel %i : %.8X",
+		mNewtPortIndex,
+		(int) inBank,
+		(int) inRegister, (int) inChannel,
+		(unsigned int) theResult);
 	return theResult;
 }
 
@@ -136,15 +125,13 @@ TSerialPortDriver::ReadDMARegister(KUInt32 inBank, KUInt32 inChannel, KUInt32 in
 void
 TSerialPortDriver::WriteDMARegister(KUInt32 inBank, KUInt32 inChannel, KUInt32 inRegister, KUInt32 inValue)
 {
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"[%d] - Write DMA bank %i, channel %i, register %i : %.8X",
-			mNewtPortIndex,
-			(int) inBank,
-			(int) inChannel, (int) inRegister,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(
+		Einstein::Log::Serial,
+		"[%d] - Write DMA bank %i, channel %i, register %i : %.8X",
+		mNewtPortIndex,
+		(int) inBank,
+		(int) inChannel, (int) inRegister,
+		(unsigned int) inValue);
 }
 
 // ================================================================== //
