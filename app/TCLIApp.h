@@ -118,11 +118,6 @@ private:
 		int inPortraitHeight);
 
 	///
-	/// Crée le log.
-	///
-	void CreateLog(const char* inPath);
-
-	///
 	/// Point d'entrée du processus léger.
 	///
 	static void*

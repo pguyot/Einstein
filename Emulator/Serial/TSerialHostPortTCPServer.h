@@ -43,7 +43,6 @@ class TSerialHostPortTCPServer
 {
 public:
 	TSerialHostPortTCPServer(
-		TLog* inLog,
 		KUInt32 inLocation,
 		const std::string& inConfig,
 		TEmulator* inEmulator);

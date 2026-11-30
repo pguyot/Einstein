@@ -22,7 +22,7 @@
 // ==============================
 
 #include "TFlatROMImageWithREX.h"
-#include "Emulator/Log/KPrintf.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // ANSI C & POSIX
 #include <fcntl.h>
@@ -111,7 +111,7 @@ TFlatROMImageWithREX::TFlatROMImageWithREX(
 #endif
 		if (rexfd < 0)
 		{
-			KPrintf("Can't open Einstein REX file '%s'\n", inREXPath);
+			K_LOG_ERROR(Einstein::Log::ROM, "Can't open Einstein REX file '%s'", inREXPath);
 			mErrorCode = kErrorLoadingEinsteinREXFile;
 			::close(romfd);
 			return;
@@ -120,7 +120,7 @@ TFlatROMImageWithREX::TFlatROMImageWithREX(
 		// get the date when the REX file was last modified
 		if (GetLatestModDate(&theModTime, rexfd) < 0)
 		{
-			KPrintf("Can't stat Einstein REX file (%s)\n", inREXPath);
+			K_LOG_ERROR(Einstein::Log::ROM, "Can't stat Einstein REX file (%s)", inREXPath);
 			mErrorCode = kErrorLoadingEinsteinREXFile;
 			::close(rexfd);
 			::close(romfd);
@@ -129,7 +129,7 @@ TFlatROMImageWithREX::TFlatROMImageWithREX(
 	} else
 	{
 		// if we don't have a REX file, get the date when the app was compiled
-		struct tm appCompileTime = { };
+		struct tm appCompileTime = {};
 		appCompileTime.tm_year = COMPILE_TIME_YYYY;
 		appCompileTime.tm_mon = COMPILE_TIME_MM;
 		appCompileTime.tm_mday = COMPILE_TIME_DD;

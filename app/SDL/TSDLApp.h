@@ -323,9 +323,6 @@ private:
 	int mRAMPages { 64 };				// 64 KB pages: 16, 64, 127 or 253
 	bool mFastStartEnabled { true };
 	bool mNetworkCardWanted { false };	// insert the network card at launch
-	// Give the emulator the app's log (every PC Card access, and more, is
-	// logged then; much slower). Off, as in the FLTK app without --log.
-	bool mEmulatorLogEnabled { false };
 	// The keyboard's Control key acts as the Newton's Command key. On by
 	// default on Android, which keeps the Meta key for its own shortcuts.
 #ifdef __ANDROID__

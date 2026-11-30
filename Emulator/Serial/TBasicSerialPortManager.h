@@ -49,8 +49,7 @@ public:
 	///
 	/// Constructor.
 	///
-	TBasicSerialPortManager(TLog* inLog,
-		TSerialPorts::EPortIndex inPortIx);
+	TBasicSerialPortManager(TSerialPorts::EPortIndex inPortIx);
 
 	///
 	/// Destructor.

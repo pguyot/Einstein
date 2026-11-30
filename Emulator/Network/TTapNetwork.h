@@ -77,7 +77,7 @@ class TThread;
 class TTapNetwork : public TNetworkManager
 {
 public:
-	TTapNetwork(TLog* inLog);
+	TTapNetwork(void);
 
 	///
 	/// Destructor.

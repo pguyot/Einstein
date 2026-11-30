@@ -22,6 +22,7 @@
 // ==============================
 
 #include "TBufferLog.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -50,6 +51,7 @@ TBufferLog::TBufferLog(void)
 		mBuffer[indexLines][0] = '\0';
 		mBuffer[indexLines][79] = '\0';
 	}
+	mKLogSink = Einstein::Log::AttachBufferLog(this);
 }
 
 // -------------------------------------------------------------------------- //
@@ -57,6 +59,9 @@ TBufferLog::TBufferLog(void)
 // -------------------------------------------------------------------------- //
 TBufferLog::~TBufferLog(void)
 {
+	Einstein::Log::DetachBufferLog(mKLogSink);
+	mKLogSink.reset();
+
 	if (mLogFile)
 	{
 		::fclose(mLogFile);

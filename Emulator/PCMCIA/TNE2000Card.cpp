@@ -25,6 +25,7 @@
 
 // Einstein
 #include "Emulator/TEmulator.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/TLog.h"
 #include "Emulator/PCMCIA/TPCMCIAController.h"
 
@@ -152,10 +153,7 @@ TNE2000Card::~TNE2000Card(void)
 KUInt32
 TNE2000Card::GetVPCPins(void)
 {
-	if (GetLog())
-	{
-		GetLog()->LogLine("TNE2000Card::GetVPCPins");
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::GetVPCPins");
 
 	return TPCMCIAController::k1C00_CardIsPresent | 0x0603; // Present and ready
 }
@@ -166,10 +164,7 @@ TNE2000Card::GetVPCPins(void)
 void
 TNE2000Card::SetVPCPins(KUInt32 inPins)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::SetVPCPins( %.4X )", (unsigned int) inPins);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::SetVPCPins( %.4X )", (unsigned int) inPins);
 }
 
 // -------------------------------------------------------------------------- //
@@ -178,11 +173,7 @@ TNE2000Card::SetVPCPins(KUInt32 inPins)
 KUInt32
 TNE2000Card::ReadAttr(KUInt32 inOffset)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::ReadAttr( %.8X )", (unsigned int) inOffset);
-		//		GetEmulator()->BreakInMonitor();
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::ReadAttr( %.8X )", (unsigned int) inOffset);
 
 	return 0;
 }
@@ -207,15 +198,11 @@ TNE2000Card::ReadAttrB(KUInt32 inOffset)
 		theResult = 0;
 	}
 
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::ReadAttrB( %.8X => %d = '%c' (%d))",
-			(unsigned int) inOffset,
-			(int) theOffset,
-			(theResult > 31 && theResult < 128) ? theResult : '.',
-			theResult);
-		//		GetEmulator()->BreakInMonitor();
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::ReadAttrB( %.8X => %d = '%c' (%d))",
+		(unsigned int) inOffset,
+		(int) theOffset,
+		(theResult > 31 && theResult < 128) ? theResult : '.',
+		theResult);
 
 	return theResult;
 }
@@ -226,10 +213,7 @@ TNE2000Card::ReadAttrB(KUInt32 inOffset)
 KUInt32
 TNE2000Card::ReadIO(KUInt32 inOffset)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::ReadIO( %.8X )", (unsigned int) inOffset);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::ReadIO( %.8X )", (unsigned int) inOffset);
 
 	return 0;
 }
@@ -240,10 +224,7 @@ TNE2000Card::ReadIO(KUInt32 inOffset)
 KUInt8
 TNE2000Card::ReadIOB(KUInt32 inOffset)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::ReadIOB( %.8X )", (unsigned int) inOffset);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::ReadIOB( %.8X )", (unsigned int) inOffset);
 
 	return 0;
 }
@@ -254,10 +235,7 @@ TNE2000Card::ReadIOB(KUInt32 inOffset)
 KUInt32
 TNE2000Card::ReadMem(KUInt32 inOffset)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::ReadMem( %.8X )", (unsigned int) inOffset);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::ReadMem( %.8X )", (unsigned int) inOffset);
 
 	return 0;
 }
@@ -270,10 +248,7 @@ TNE2000Card::ReadMemB(KUInt32 inOffset)
 {
 	// Inserting the Card read these locations before the driver is loaded:
 	// 0000 0003 0002 0001 0000 0007
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::ReadMemB( %.8X )", (unsigned int) inOffset);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::ReadMemB( %.8X )", (unsigned int) inOffset);
 
 	return 0;
 }
@@ -284,12 +259,9 @@ TNE2000Card::ReadMemB(KUInt32 inOffset)
 void
 TNE2000Card::WriteAttr(KUInt32 inOffset, KUInt32 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::WriteAttr( %.8X, %.8X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::WriteAttr( %.8X, %.8X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // -------------------------------------------------------------------------- //
@@ -298,12 +270,9 @@ TNE2000Card::WriteAttr(KUInt32 inOffset, KUInt32 inValue)
 void
 TNE2000Card::WriteAttrB(KUInt32 inOffset, KUInt8 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::WriteAttrB( %.8X, %.2X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::WriteAttrB( %.8X, %.2X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // -------------------------------------------------------------------------- //
@@ -312,12 +281,9 @@ TNE2000Card::WriteAttrB(KUInt32 inOffset, KUInt8 inValue)
 void
 TNE2000Card::WriteIO(KUInt32 inOffset, KUInt32 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::WriteIO( %.8X, %.8X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::WriteIO( %.8X, %.8X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // -------------------------------------------------------------------------- //
@@ -326,12 +292,9 @@ TNE2000Card::WriteIO(KUInt32 inOffset, KUInt32 inValue)
 void
 TNE2000Card::WriteIOB(KUInt32 inOffset, KUInt8 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::WriteIOB( %.8X, %.2X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::WriteIOB( %.8X, %.2X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // -------------------------------------------------------------------------- //
@@ -340,12 +303,9 @@ TNE2000Card::WriteIOB(KUInt32 inOffset, KUInt8 inValue)
 void
 TNE2000Card::WriteMem(KUInt32 inOffset, KUInt32 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::WriteMem( %.8X, %.8X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::WriteMem( %.8X, %.8X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // -------------------------------------------------------------------------- //
@@ -354,12 +314,9 @@ TNE2000Card::WriteMem(KUInt32 inOffset, KUInt32 inValue)
 void
 TNE2000Card::WriteMemB(KUInt32 inOffset, KUInt8 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TNE2000Card::WriteMemB( %.8X, %.2X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TNE2000Card::WriteMemB( %.8X, %.2X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // ======================================================================= //

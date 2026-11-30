@@ -24,11 +24,10 @@
 #include "TSDLScreenManager.h"
 
 // Einstein
-#include "Emulator/Log/TLog.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // SDL3
 #include <SDL3/SDL.h>
-
 
 // -------------------------------------------------------------------------- //
 //  * PowerOn( void )
@@ -36,7 +35,7 @@
 void
 TSDLScreenManager::PowerOn(void)
 {
-	GetLog()->LogLine("TNullScreenManager::PowerOn()");
+	K_LOG_TRACE(Einstein::Log::Screen, "TSDLScreenManager::PowerOn()");
 }
 
 // -------------------------------------------------------------------------- //
@@ -45,7 +44,7 @@ TSDLScreenManager::PowerOn(void)
 void
 TSDLScreenManager::PowerOff(void)
 {
-	GetLog()->LogLine("TNullScreenManager::PowerOff()");
+	K_LOG_TRACE(Einstein::Log::Screen, "TSDLScreenManager::PowerOff()");
 }
 
 // -------------------------------------------------------------------------- //
@@ -54,7 +53,7 @@ TSDLScreenManager::PowerOff(void)
 void
 TSDLScreenManager::PowerOnScreen(void)
 {
-	GetLog()->LogLine("TNullScreenManager::PowerOnScreen()");
+	K_LOG_TRACE(Einstein::Log::Screen, "TSDLScreenManager::PowerOnScreen()");
 }
 
 // -------------------------------------------------------------------------- //
@@ -63,7 +62,7 @@ TSDLScreenManager::PowerOnScreen(void)
 void
 TSDLScreenManager::PowerOffScreen(void)
 {
-	GetLog()->LogLine("TNullScreenManager::PowerOffScreen()");
+	K_LOG_TRACE(Einstein::Log::Screen, "TSDLScreenManager::PowerOffScreen()");
 }
 
 // -------------------------------------------------------------------------- //
@@ -72,7 +71,7 @@ TSDLScreenManager::PowerOffScreen(void)
 void
 TSDLScreenManager::BacklightChanged(bool backlight)
 {
-	GetLog()->FLogLine("TNullScreenManager::BacklightChanged(%d)", (int) backlight);
+	K_LOG_TRACE(Einstein::Log::Screen, "TSDLScreenManager::BacklightChanged(%d)", (int) backlight);
 	dirty_rect_mutex.lock();
 	mDirtyRect = { 0, 0, static_cast<int>(GetScreenWidth()), static_cast<int>(GetScreenHeight()) };
 	mIsDirty = true;
@@ -85,7 +84,7 @@ TSDLScreenManager::BacklightChanged(bool backlight)
 void
 TSDLScreenManager::ContrastChanged(KUInt32 contrast)
 {
-	GetLog()->FLogLine("TNullScreenManager::ContrastChanged(%u)", (unsigned int) contrast);
+	K_LOG_TRACE(Einstein::Log::Screen, "TSDLScreenManager::ContrastChanged(%u)", (unsigned int) contrast);
 }
 
 // -------------------------------------------------------------------------- //
@@ -94,7 +93,7 @@ TSDLScreenManager::ContrastChanged(KUInt32 contrast)
 void
 TSDLScreenManager::ScreenOrientationChanged(EOrientation inNewOrientation)
 {
-	GetLog()->FLogLine("TNullScreenManager::ScreenOrientationChanged(%u)", (unsigned int) inNewOrientation);
+	K_LOG_TRACE(Einstein::Log::Screen, "TSDLScreenManager::ScreenOrientationChanged(%u)", (unsigned int) inNewOrientation);
 }
 
 // -------------------------------------------------------------------------- //
@@ -103,7 +102,7 @@ TSDLScreenManager::ScreenOrientationChanged(EOrientation inNewOrientation)
 void
 TSDLScreenManager::TabletOrientationChanged(EOrientation inNewOrientation)
 {
-	GetLog()->FLogLine("TNullScreenManager::TabletOrientationChanged(%u)", (unsigned int) inNewOrientation);
+	K_LOG_TRACE(Einstein::Log::Screen, "TSDLScreenManager::TabletOrientationChanged(%u)", (unsigned int) inNewOrientation);
 }
 
 // -------------------------------------------------------------------------- //
@@ -113,18 +112,22 @@ void
 TSDLScreenManager::UpdateScreenRect(SRect* inUpdateRect)
 {
 	int w = inUpdateRect->fRight - inUpdateRect->fLeft;
-	if (w <= 0) return;
+	if (w <= 0)
+		return;
 	int h = inUpdateRect->fBottom - inUpdateRect->fTop;
-	if (h <= 0) return;
+	if (h <= 0)
+		return;
 	int x = inUpdateRect->fLeft;
 	int y = inUpdateRect->fTop;
 	mNewtonUpdates++;
 
 	dirty_rect_mutex.lock();
-	if (mIsDirty) {
+	if (mIsDirty)
+	{
 		SDL_Rect r = { x, y, w, h };
 		SDL_GetRectUnion(&mDirtyRect, &r, &mDirtyRect);
-	} else {
+	} else
+	{
 		mDirtyRect = { x, y, w, h };
 		mIsDirty = true;
 	}
@@ -132,51 +135,59 @@ TSDLScreenManager::UpdateScreenRect(SRect* inUpdateRect)
 }
 
 static bool rgb_lut_initialized = false;
-static uint32_t rgb_lut_gray[16] = { };
-static uint32_t rgb_lut_green[16] = { };
+static uint32_t rgb_lut_gray[16] = {};
+static uint32_t rgb_lut_green[16] = {};
 
 bool
-TSDLScreenManager::UpdateTexture(SDL_Texture *texture, int encoding, int toolbar_height)
+TSDLScreenManager::UpdateTexture(SDL_Texture* texture, int encoding, int toolbar_height)
 {
-	if (!rgb_lut_initialized) {
-		for (int i=0; i<16; ++i) {
-			uint32_t f = i | (i<<4);
-			uint32_t g = f*2/3;
+	if (!rgb_lut_initialized)
+	{
+		for (int i = 0; i < 16; ++i)
+		{
+			uint32_t f = i | (i << 4);
+			uint32_t g = f * 2 / 3;
 			uint32_t h = f;
-			switch (encoding) {
-				case 0: case 1: // ARGB
-					rgb_lut_gray[i]  = 0xff000000 | f << 16 | f << 8 | f;
+			switch (encoding)
+			{
+				case 0:
+				case 1: // ARGB
+					rgb_lut_gray[i] = 0xff000000 | f << 16 | f << 8 | f;
 					rgb_lut_green[i] = 0xff000000 | g << 16 | h << 8 | g;
 					break;
-				case 2: case 3: // ABGR
-					rgb_lut_gray[i]  = 0xff000000 | f << 16 | f << 8 | f;
+				case 2:
+				case 3: // ABGR
+					rgb_lut_gray[i] = 0xff000000 | f << 16 | f << 8 | f;
 					rgb_lut_green[i] = 0xff000000 | g << 16 | h << 8 | g;
 					break;
-				case 4: case 5: // RGBA
-					rgb_lut_gray[i]  = 0x000000ff | f << 24 | f << 16 | f << 8;
+				case 4:
+				case 5: // RGBA
+					rgb_lut_gray[i] = 0x000000ff | f << 24 | f << 16 | f << 8;
 					rgb_lut_green[i] = 0x000000ff | g << 24 | h << 16 | g << 8;
 					break;
 				default: // BGRA
-					rgb_lut_gray[i]  = 0x000000ff | f << 24 | f << 16 | f << 8;
+					rgb_lut_gray[i] = 0x000000ff | f << 24 | f << 16 | f << 8;
 					rgb_lut_green[i] = 0x000000ff | g << 24 | h << 16 | g << 8;
 					break;
 			}
-			GetLog()->FLogLine("RGB %d = 0x%08x 0x%08x", i, rgb_lut_gray[i], rgb_lut_green[i]);
+			K_LOG_TRACE(Einstein::Log::Screen, "RGB %d = 0x%08x 0x%08x", i, rgb_lut_gray[i], rgb_lut_green[i]);
 		}
 		rgb_lut_initialized = true;
 	}
 
-	if (!mIsDirty) {
+	if (!mIsDirty)
+	{
 		return false;
 	}
 
-	uint32_t *rgb_lut = GetBacklight() ? rgb_lut_green : rgb_lut_gray;
+	uint32_t* rgb_lut = GetBacklight() ? rgb_lut_green : rgb_lut_gray;
 
 	dirty_rect_mutex.lock();
 	int dl = mDirtyRect.x & ~1; // round down to an even number
 	int dr = (mDirtyRect.x + mDirtyRect.w + 1) & ~1; // round up to an even number
-	SDL_Rect dirty = { dl, mDirtyRect.y, dr-dl, mDirtyRect.h };
-	dl /= 2; dr /= 2;
+	SDL_Rect dirty = { dl, mDirtyRect.y, dr - dl, mDirtyRect.h };
+	dl /= 2;
+	dr /= 2;
 	mIsDirty = false;
 	dirty_rect_mutex.unlock();
 
@@ -185,22 +196,25 @@ TSDLScreenManager::UpdateTexture(SDL_Texture *texture, int encoding, int toolbar
 
 #if USE_SDL_LOCK_TEXTURE
 
-	(void)hh;
-	uint32_t *buf = nullptr;
+	(void) hh;
+	uint32_t* buf = nullptr;
 	int pitch = 0;
 	dirty.y += toolbar_height;
-	SDL_LockTexture(texture, &dirty, (void**)&buf, &pitch);
+	SDL_LockTexture(texture, &dirty, (void**) &buf, &pitch);
 	dirty.y -= toolbar_height;
 
-	uint8_t *src = GetScreenBuffer();
-	int src_pitch = ww/2;
-	int dst_pitch = pitch / sizeof(uint32_t);;
+	uint8_t* src = GetScreenBuffer();
+	int src_pitch = ww / 2;
+	int dst_pitch = pitch / sizeof(uint32_t);
+	;
 
 	int dt = dirty.y, db = dirty.y + dirty.h;
-	for (int y=dt; y<db; y++) {
-		uint8_t *s = src + y * src_pitch + dl;
-		uint32_t *d = buf + (y-dt) * dst_pitch;
-		for (int x=dl; x<dr; x++) {
+	for (int y = dt; y < db; y++)
+	{
+		uint8_t* s = src + y * src_pitch + dl;
+		uint32_t* d = buf + (y - dt) * dst_pitch;
+		for (int x = dl; x < dr; x++)
+		{
 			uint8_t pp = *s++;
 			uint8_t lt = (pp >> 4);
 			*d++ = rgb_lut[lt];
@@ -212,20 +226,23 @@ TSDLScreenManager::UpdateTexture(SDL_Texture *texture, int encoding, int toolbar
 
 #else
 
-	if (!mRGBABuffer) {
-		mRGBABuffer = (uint32_t*)::calloc(ww * (hh+toolbar_height), 4);
+	if (!mRGBABuffer)
+	{
+		mRGBABuffer = (uint32_t*) ::calloc(ww * (hh + toolbar_height), 4);
 	}
-	uint32_t *buf = mRGBABuffer;
+	uint32_t* buf = mRGBABuffer;
 
-	uint8_t *src = GetScreenBuffer();
-	int src_pitch = ww/2;
+	uint8_t* src = GetScreenBuffer();
+	int src_pitch = ww / 2;
 	int dst_pitch = ww;
 
 	int dt = dirty.y, db = dirty.y + dirty.h;
-	for (int y=dt; y<db; y++) {
-		uint8_t *s = src + y * src_pitch + dl;
-		uint32_t *d = buf + (y+toolbar_height) * dst_pitch + 2*dl;
-		for (int x=dl; x<dr; x++) {
+	for (int y = dt; y < db; y++)
+	{
+		uint8_t* s = src + y * src_pitch + dl;
+		uint32_t* d = buf + (y + toolbar_height) * dst_pitch + 2 * dl;
+		for (int x = dl; x < dr; x++)
+		{
 			uint8_t pp = *s++;
 			uint8_t lt = (pp >> 4);
 			*d++ = rgb_lut[lt];
@@ -235,15 +252,14 @@ TSDLScreenManager::UpdateTexture(SDL_Texture *texture, int encoding, int toolbar
 	}
 	dirty.y += toolbar_height;
 	SDL_UpdateTexture(texture,
-					  &dirty,
-					  buf + (dt+toolbar_height) * dst_pitch + 2*dl,
-					  ww*4);
+		&dirty,
+		buf + (dt + toolbar_height) * dst_pitch + 2 * dl,
+		ww * 4);
 
 #endif
 
 	return true;
 }
-
 
 // ========================================================================= //
 // ... Any resemblance between the above views and those of my employer,     //

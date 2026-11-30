@@ -57,7 +57,7 @@ public:
 	///
 	/// \param inLog				log interface (can be null)
 	///
-	TWaveSoundManager(TLog* inLog = nullptr);
+	TWaveSoundManager(void);
 
 	///
 	/// Destructor.

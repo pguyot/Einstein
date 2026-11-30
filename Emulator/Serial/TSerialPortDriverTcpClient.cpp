@@ -29,8 +29,8 @@ static constexpr int kTxMicrosecondsPerByte = 90; // Newton to server
 static constexpr int kRxMicrosecondsPerByte = 90; // server to Newton
 
 #include "TSerialPortDriverTcpClient.h"
-#include "Emulator/Log/KPrintf.h"
 #include "app/TPathHelper.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // POSIX
 #include <signal.h>
@@ -109,9 +109,8 @@ static constexpr std::chrono::seconds kReconnectDelay { 3 };
 // Emulate a serial connection using a TCP client socket.
 // -------------------------------------------------------------------------- //
 TSerialPortDriverTcpClient::TSerialPortDriverTcpClient(
-	TLog* inLog,
 	TSerialPorts::EPortIndex inPortIx) :
-		TBasicSerialPortManager(inLog, inPortIx),
+		TBasicSerialPortManager(inPortIx),
 		mTxThrottle(kTxMicrosecondsPerByte),
 		mRxThrottle(kRxMicrosecondsPerByte)
 {
@@ -183,16 +182,10 @@ TSerialPortDriverTcpClient::LogError(const char* text, bool systemError)
 			errorText = e;
 		errorId = errno;
 #endif
-		if (mLog)
-			mLog->FLogLine("TSerialPortDriverTcpClient::%s: %s (%d)\n", text, errorText, errorId);
-		else
-			KPrintf("TSerialPortDriverTcpClient::%s: %s (%d)\n", text, errorText, errorId);
+		K_LOG_ERROR(Einstein::Log::Serial, "TSerialPortDriverTcpClient::%s: %s (%d)", text, errorText, errorId);
 	} else
 	{
-		if (mLog)
-			mLog->FLogLine("TSerialPortDriverTcpClient::%s\n", text);
-		else
-			KPrintf("TSerialPortDriverTcpClient::%s\n", text);
+		K_LOG_ERROR(Einstein::Log::Serial, "TSerialPortDriverTcpClient::%s", text);
 	}
 }
 
@@ -351,7 +344,8 @@ TSerialPortDriverTcpClient::Connect()
 	}
 
 	// Create the address information to our server
-	struct sockaddr_in server { };
+	struct sockaddr_in server {
+	};
 	memset(&server, 0, sizeof(struct sockaddr_in));
 	server.sin_family = AF_INET;
 	server.sin_port = htons(static_cast<uint16_t>(serverPort));
@@ -555,7 +549,8 @@ TSerialPortDriverTcpClient::HandleDMA()
 	}
 	WSAResetEvent(mQuitEvent);
 #else
-	static struct sigaction action { };
+	static struct sigaction action {
+	};
 	action.sa_handler = sigpipe_handler;
 	sigaction(SIGPIPE, &action, nullptr);
 
@@ -607,7 +602,8 @@ TSerialPortDriverTcpClient::HandleDMA()
 		if ((watchRead || watchWrite) && tcpSocket > maxFD)
 			maxFD = tcpSocket;
 
-		struct timeval tv { };
+		struct timeval tv {
+		};
 		if (timeout >= 0)
 		{
 			tv.tv_sec = (time_t) (timeout / 1000000);

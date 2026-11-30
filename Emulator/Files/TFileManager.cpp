@@ -22,7 +22,7 @@
 // ==============================
 
 #include "Emulator/Files/TFileManager.h"
-#include "Emulator/Log/KPrintf.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // Einstein
 #include "Emulator/TMemory.h"
@@ -39,9 +39,7 @@
 //  * TFileManager( TLog* )
 // -------------------------------------------------------------------------- //
 TFileManager::TFileManager(
-	TLog* inLog /* = nullptr */,
 	TMemory* inMemory) :
-		mLog(inLog),
 		mMemory(inMemory)
 {
 	mFileDescriptors = (SFileDescriptors*) ::malloc(sizeof(SFileDescriptors));
@@ -180,12 +178,9 @@ TFileManager::do_sys_open(const char* name, const char* mode)
 {
 	if (FILE_LOGGING)
 	{
-		KPrintf("%s name='%s', mode='%s'\n", __func__, name, mode);
+		K_LOG_TRACE(Einstein::Log::Platform, "%s name='%s', mode='%s'", __func__, name, mode);
 	}
-	if (mLog)
-	{
-		mLog->LogLine("do_sys_open");
-	}
+	K_LOG_TRACE(Einstein::Log::Platform, "do_sys_open");
 
 	SFileDescriptors* desc = NULL;
 
@@ -226,12 +221,9 @@ TFileManager::do_sys_close(KUInt32 fp)
 {
 	if (FILE_LOGGING)
 	{
-		KPrintf("%s fp=%i\n", __func__, (int) fp);
+		K_LOG_TRACE(Einstein::Log::Platform, "%s fp=%i", __func__, (int) fp);
 	}
-	if (mLog)
-	{
-		mLog->LogLine("do_sys_close");
-	}
+	K_LOG_TRACE(Einstein::Log::Platform, "do_sys_close");
 
 	SFileDescriptors* desc = descriptor_for_newton_desc(fp);
 	if (desc && desc->fHostFile != NULL)
@@ -267,12 +259,9 @@ TFileManager::do_sys_istty(KUInt32 fp)
 {
 	if (FILE_LOGGING)
 	{
-		KPrintf("%s fp=%i\n", __func__, (int) fp);
+		K_LOG_TRACE(Einstein::Log::Platform, "%s fp=%i", __func__, (int) fp);
 	}
-	if (mLog)
-	{
-		mLog->LogLine("do_sys_istty");
-	}
+	K_LOG_TRACE(Einstein::Log::Platform, "do_sys_istty");
 
 	SFileDescriptors* desc = descriptor_for_newton_desc(fp);
 	if (desc == NULL)
@@ -293,12 +282,9 @@ TFileManager::do_sys_read(KUInt32 fp, void* buf, KUInt32 nbyte)
 {
 	if (FILE_LOGGING)
 	{
-		KPrintf("%s fp=%i, buf=%p, nbyte=%i\n", __func__, (int) fp, buf, (int) nbyte);
+		K_LOG_TRACE(Einstein::Log::Platform, "%s fp=%i, buf=%p, nbyte=%i", __func__, (int) fp, buf, (int) nbyte);
 	}
-	if (mLog)
-	{
-		mLog->LogLine("do_sys_read");
-	}
+	K_LOG_TRACE(Einstein::Log::Platform, "do_sys_read");
 
 	SFileDescriptors* desc = descriptor_for_newton_desc(fp);
 	if (desc == NULL)
@@ -332,12 +318,9 @@ TFileManager::do_sys_write(KUInt32 fp, const void* buf, KUInt32 nbyte)
 {
 	if (FILE_LOGGING)
 	{
-		KPrintf("%s fp=%i, buf=%p, nbyte=%i\n", __func__, (int) fp, buf, (int) nbyte);
+		K_LOG_TRACE(Einstein::Log::Platform, "%s fp=%i, buf=%p, nbyte=%i", __func__, (int) fp, buf, (int) nbyte);
 	}
-	if (mLog)
-	{
-		mLog->LogLine("do_sys_write");
-	}
+	K_LOG_TRACE(Einstein::Log::Platform, "do_sys_write");
 
 	SFileDescriptors* desc = descriptor_for_newton_desc(fp);
 	if (desc == NULL)
@@ -365,12 +348,9 @@ TFileManager::do_sys_set_input_notify(KUInt32 fp, KUInt32 address)
 {
 	if (FILE_LOGGING)
 	{
-		KPrintf("%s fp=%i, address=0x%08x\n", __func__, (int) fp, (unsigned) address);
+		K_LOG_TRACE(Einstein::Log::Platform, "%s fp=%i, address=0x%08x", __func__, (int) fp, (unsigned) address);
 	}
-	if (mLog)
-	{
-		mLog->LogLine("do_sys_set_input_notify");
-	}
+	K_LOG_TRACE(Einstein::Log::Platform, "do_sys_set_input_notify");
 
 	SFileDescriptors* desc = descriptor_for_newton_desc(fp);
 	if (desc == NULL)
@@ -391,12 +371,9 @@ TFileManager::do_sys_seek(KUInt32 fp, KUInt32 pos)
 
 	if (FILE_LOGGING)
 	{
-		KPrintf("%s fp=%i, pos=%i\n", __func__, (int) fp, (unsigned) pos);
+		K_LOG_TRACE(Einstein::Log::Platform, "%s fp=%i, pos=%i", __func__, (int) fp, (unsigned) pos);
 	}
-	if (mLog)
-	{
-		mLog->LogLine("do_sys_seek");
-	}
+	K_LOG_TRACE(Einstein::Log::Platform, "do_sys_seek");
 
 	SFileDescriptors* desc = descriptor_for_newton_desc(fp);
 	if (desc == NULL)
@@ -423,12 +400,9 @@ TFileManager::do_sys_flen(KUInt32 fp)
 {
 	if (FILE_LOGGING)
 	{
-		KPrintf("%s fp=%i\n", __func__, (int) fp);
+		K_LOG_TRACE(Einstein::Log::Platform, "%s fp=%i", __func__, (int) fp);
 	}
-	if (mLog)
-	{
-		mLog->LogLine("do_sys_flen");
-	}
+	K_LOG_TRACE(Einstein::Log::Platform, "do_sys_flen");
 
 	SFileDescriptors* desc = descriptor_for_newton_desc(fp);
 	if (desc == NULL)

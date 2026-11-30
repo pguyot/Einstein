@@ -59,7 +59,6 @@ public:
 	/// \param inMemory		interface to the memory space.
 	///
 	TARMProcessor(
-		TLog* inLog,
 		TMemory* inMemory);
 
 	///
@@ -547,7 +546,6 @@ private:
 	std::atomic<KUInt32> mPendingInterrupts { 0 };
 
 	/// Interface for logging.
-	TLog* mLog { nullptr };
 
 	/// Reference to the access to memory.
 	TMemory* mMemory { nullptr };

@@ -23,7 +23,6 @@
 // ==============================
 
 #include <K/Defines/KDefinitions.h>
-#include "Emulator/Log/KPrintf.h"
 #include "TPulseAudioSoundManager.h"
 
 // ANSI C * POSIX
@@ -42,7 +41,7 @@
 #include <K/Threads/TMutex.h>
 
 // Einstein.
-#include "Emulator/Log/TLog.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // -------------------------------------------------------------------------- //
 // Constantes
@@ -56,8 +55,8 @@
 // -------------------------------------------------------------------------- //
 //  * TPulseAudioSoundManager( TLog* )
 // -------------------------------------------------------------------------- //
-TPulseAudioSoundManager::TPulseAudioSoundManager(TLog* inLog /* = nullptr */) :
-		TBufferedSoundManager(inLog),
+TPulseAudioSoundManager::TPulseAudioSoundManager(void/* = nullptr */) :
+		TBufferedSoundManager(),
 		mPAOperation(nullptr),
 		mPAOperationDescr(nullptr),
 		mOutputStream(nullptr),
@@ -159,14 +158,8 @@ TPulseAudioSoundManager::TPulseAudioSoundManager(TLog* inLog /* = nullptr */) :
 	buffer_attr.prebuf = kNewtonBufferSize / 2;
 	buffer_attr.minreq = (uint32_t) -1;
 
-#ifdef DEBUG_SOUND
-	if (GetLog())
-	{
-		GetLog()->FLogLine("PulseAudio Buffer: maxlength=%d, tlength=%d, prebuf=%d, minreq=%d",
-			buffer_attr.maxlength, buffer_attr.tlength, buffer_attr.prebuf, buffer_attr.minreq);
-	}
-
-#endif
+	K_LOG_DEBUG(Einstein::Log::Sound, "PulseAudio Buffer: maxlength=%u, tlength=%u, prebuf=%u, minreq=%u",
+		buffer_attr.maxlength, buffer_attr.tlength, buffer_attr.prebuf, buffer_attr.minreq);
 
 	stream_flags = (PA_STREAM_INTERPOLATE_TIMING | PA_STREAM_NOT_MONOTONIC | PA_STREAM_AUTO_TIMING_UPDATE);
 
@@ -198,24 +191,12 @@ TPulseAudioSoundManager::TPulseAudioSoundManager(TLog* inLog /* = nullptr */) :
 	return;
 
 error:
-	if (GetLog())
+	if (mPAContext)
 	{
-		if (mPAContext)
-		{
-			GetLog()->FLogLine("TPulseAudioSoundManager: %s: %d\n", errorText, pa_context_errno(mPAContext));
-		} else
-		{
-			GetLog()->FLogLine("TPulseAudioSoundManager: %s.\n", errorText);
-		}
+		K_LOG_ERROR(Einstein::Log::Sound, "TPulseAudioSoundManager: %s: %d", errorText, pa_context_errno(mPAContext));
 	} else
 	{
-		if (mPAContext)
-		{
-			KPrintf("TPulseAudioSoundManager: %s: %d\n", errorText, pa_context_errno(mPAContext));
-		} else
-		{
-			KPrintf("TPulseAudioSoundManager: %s.\n", errorText);
-		}
+		K_LOG_ERROR(Einstein::Log::Sound, "TPulseAudioSoundManager: %s.", errorText);
 	}
 	if (mOutputStream)
 	{
@@ -316,11 +297,8 @@ TPulseAudioSoundManager::ScheduleOutput(const KUInt8* inBuffer, KUInt32 inSize)
 	if (inSize > 0)
 	{
 #ifdef DEBUG_SOUND
-		if (GetLog())
-		{
-			GetLog()->FLogLine("***** FROM NOS: ScheduleOutput size:%d, frames:%ld",
-				inSize, (inSize / sizeof(KSInt16)));
-		}
+		K_LOG_TRACE(Einstein::Log::Sound, "FROM NOS: ScheduleOutput size:%u, frames:%zu",
+			(unsigned) inSize, (size_t) (inSize / sizeof(KSInt16)));
 #endif
 		mDataMutex->Lock();
 		mOutputBuffer->Produce(inBuffer, inSize);
@@ -333,10 +311,7 @@ TPulseAudioSoundManager::ScheduleOutput(const KUInt8* inBuffer, KUInt32 inSize)
 	} else if (mOutputIsRunning)
 	{
 #ifdef DEBUG_SOUND
-		if (GetLog())
-		{
-			GetLog()->FLogLine("***** FROM NOS: ScheduleOutput no incoming data, STOP Output?");
-		}
+		K_LOG_TRACE(Einstein::Log::Sound, "FROM NOS: ScheduleOutput no incoming data, STOP Output?");
 #endif
 		mDataMutex->Lock();
 		mOutputRequestPending = false;
@@ -352,10 +327,7 @@ void
 TPulseAudioSoundManager::StartOutput(void)
 {
 #ifdef DEBUG_SOUND
-	if (GetLog())
-	{
-		GetLog()->FLogLine("   _____  StartOutput  _____");
-	}
+	K_LOG_TRACE(Einstein::Log::Sound, "StartOutput begin");
 #endif
 	mDataMutex->Lock();
 	mOutputIsRunning = true;
@@ -380,10 +352,7 @@ TPulseAudioSoundManager::StartOutput(void)
 		pa_operation_unref(mPAOperation);
 	}
 #ifdef DEBUG_SOUND
-	if (GetLog())
-	{
-		GetLog()->FLogLine("           Triggering!");
-	}
+	K_LOG_TRACE(Einstein::Log::Sound, "StartOutput triggering");
 #endif
 	mPAOperationDescr = "TRIGGER";
 	mPAOperation = pa_stream_trigger(mOutputStream, &SPAStreamOpCB, this);
@@ -391,10 +360,7 @@ TPulseAudioSoundManager::StartOutput(void)
 	pa_threaded_mainloop_unlock(mPAMainLoop);
 	RequestOutputInterrupt();
 #ifdef DEBUG_SOUND
-	if (GetLog())
-	{
-		GetLog()->FLogLine("   ^^^^^  StartOutput  ^^^^^");
-	}
+	K_LOG_TRACE(Einstein::Log::Sound, "StartOutput end");
 #endif
 }
 
@@ -405,10 +371,7 @@ void
 TPulseAudioSoundManager::StopOutput(void)
 {
 #ifdef DEBUG_SOUND
-	if (GetLog())
-	{
-		GetLog()->FLogLine("   _____  StopOutput BEGIN _____");
-	}
+	K_LOG_TRACE(Einstein::Log::Sound, "StopOutput begin");
 #endif
 
 	if (!mOutputStream || !mPAMainLoop)
@@ -438,10 +401,7 @@ TPulseAudioSoundManager::StopOutput(void)
 	pa_operation_unref(mPAOperation);
 	pa_threaded_mainloop_unlock(mPAMainLoop);
 #ifdef DEBUG_SOUND
-	if (GetLog())
-	{
-		GetLog()->FLogLine("   ^^^^^  StopOutput END ^^^^^");
-	}
+	K_LOG_TRACE(Einstein::Log::Sound, "StopOutput end");
 #endif
 }
 
@@ -461,13 +421,8 @@ TPulseAudioSoundManager::OutputIsRunning(void)
 	outputIsRunning = mOutputIsRunning;
 	mDataMutex->Unlock();
 #ifdef DEBUG_SOUND
-	if (GetLog())
-	{
-		GetLog()->FLogLine("   *****  OutputIsRunning: (PA Stream Corked? %s) (mOutputIsRunning? %s)",
-			streamCorked ? "true" : "false",
-			outputIsRunning ? "true" : "false");
-		GetLog()->FLogLine("   *****  OutputIsRunning returns %s\n", outputIsRunning ? "true" : "false");
-	}
+	K_LOG_TRACE(Einstein::Log::Sound, "OutputIsRunning: corked=%s running=%s",
+		streamCorked ? "true" : "false", outputIsRunning ? "true" : "false");
 #else
 	(void) streamCorked;
 #endif
@@ -505,10 +460,7 @@ TPulseAudioSoundManager::PAStreamStateCallback(pa_stream* s, pa_threaded_mainloo
 			break;
 	}
 #ifdef DEBUG_SOUND
-	if (GetLog())
-	{
-		GetLog()->FLogLine("  *** StreamStateCallback: %s", sStateStr);
-	}
+	K_LOG_TRACE(Einstein::Log::Sound, "StreamStateCallback: %s", sStateStr);
 #else
 	(void) sStateStr;
 #endif
@@ -522,10 +474,7 @@ void
 TPulseAudioSoundManager::PAStreamUnderflowCallback(pa_stream* s, pa_threaded_mainloop* mainloop)
 {
 #ifdef DEBUG_SOUND
-	if (GetLog())
-	{
-		GetLog()->FLogLine("   *** PA Underflow occurred!");
-	}
+	K_LOG_DEBUG(Einstein::Log::Sound, "PA Underflow occurred");
 #endif
 	RequestOutputInterrupt();
 	if (mainloop)
@@ -649,10 +598,7 @@ void
 TPulseAudioSoundManager::PAStreamOpCB(pa_stream* s, int success, pa_threaded_mainloop* mainloop)
 {
 #ifdef DEBUG_SOUND
-	if (GetLog())
-	{
-		GetLog()->FLogLine("   %s returned %d", mPAOperationDescr, success);
-	}
+	K_LOG_TRACE(Einstein::Log::Sound, "%s returned %d", mPAOperationDescr, success);
 #endif
 	if (mainloop)
 	{

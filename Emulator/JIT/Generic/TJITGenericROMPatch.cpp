@@ -18,7 +18,7 @@
 // ==============================
 
 #include <K/Defines/KDefinitions.h>
-#include "Emulator/Log/KPrintf.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 #include "Emulator/JIT/JIT.h"
 
@@ -90,14 +90,13 @@ TJITGenericPatch gNewtConfigPatch(0x000013fc, kROMPatchVoid, kROMPatchVoid, kROM
 T_ROM_PATCH(0x0038CE6C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "DebugStr")
 {
 	(void) ioUnit;
-	TLog* log = ioCPU->GetEmulator()->GetLog();
-	if (log != nullptr)
+	if (K::Log::IsEnabled(Einstein::Log::Guest, K::LogLevel::Info))
 	{
 		KUInt32 theAddress = ioCPU->GetRegister(0);
 		char theLine[512];
 		KUInt32 amount = sizeof(theLine);
 		ioCPU->GetMemory()->FastReadString(theAddress, &amount, theLine);
-		log->LogLine(theLine);
+		K_LOG_INFO(Einstein::Log::Guest, "%s", theLine);
 	}
 	ioCPU->SetRegister(15, ioCPU->GetRegister(14) + 4);
 	return 0L;
@@ -351,7 +350,7 @@ TJITGenericPatchManager::DoPatchROM(KUInt32* inROMPtr, KSInt32 inROMId)
 		{
 			mPatchList[i]->Apply(inROMPtr, inROMId);
 		}
-		KPrintf("%u patches applied\n", (unsigned) GetNumPatches());
+		K_LOG_INFO(Einstein::Log::ROM, "%u patches applied", (unsigned) GetNumPatches());
 	}
 }
 
@@ -402,15 +401,15 @@ TJITGenericPatchObject::GetOffsetInROM(KSInt32 inROMId)
 
 	if (address >= TMemoryConsts::kHighROMEnd)
 	{
-		KPrintf("ERROR in %s %d: patch address not in ROM at 0x%08X in patch '%s'\n",
-			__FILE__, __LINE__, (unsigned) address, mName ? mName : "(unnamed)");
+		K_LOG_ERROR(Einstein::Log::ROM, "patch address not in ROM at 0x%08X in patch '%s'",
+			(unsigned) address, mName ? mName : "(unnamed)");
 		return kROMPatchVoid;
 	}
 
 	if (address & 0x00000003)
 	{
-		KPrintf("ERROR in %s %d: patch address not word-aligned at 0x%08X in patch '%s'\n",
-			__FILE__, __LINE__, (unsigned) address, mName ? mName : "(unnamed)");
+		K_LOG_ERROR(Einstein::Log::ROM, "patch address not word-aligned at 0x%08X in patch '%s'",
+			(unsigned) address, mName ? mName : "(unnamed)");
 		return kROMPatchVoid;
 	}
 
@@ -443,7 +442,7 @@ TJITGenericPatch::Apply(KUInt32* ROM, KSInt32 inROMId)
 	KUInt32 offset = GetOffsetInROM(inROMId);
 	if (offset != kROMPatchVoid)
 	{
-		KPrintf("Applying patch at 0x%08X: %s\n", offset * 4, GetName());
+		K_LOG_DEBUG(Einstein::Log::ROM, "Applying patch at 0x%08X: %s", offset * 4, GetName());
 		SetOrigialInstruction(ROM[offset]);
 		ROM[offset] = GetNewInstruction();
 	}
@@ -485,13 +484,12 @@ TJITGenericPatchFindAndReplace::Apply(KUInt32* ROM, KSInt32 inROMId)
 	if (offset == kROMPatchVoid)
 		return;
 
-	KPrintf("Applying find-and-replace patch at 0x%08X: %s\n", offset * 4, GetName());
+	K_LOG_DEBUG(Einstein::Log::ROM, "Applying find-and-replace patch at 0x%08X: %s", offset * 4, GetName());
 
 	KUInt32 keyLen = mKey[0];
 	if (memcmp(ROM + offset, mKey + 1, keyLen * 4) != 0)
 	{
-		KPrintf("WARNING in %s %d: Key pattern does not match, patch \"%s\" not applied.\n",
-			__FILE__, __LINE__, GetName());
+		K_LOG_WARN(Einstein::Log::ROM, "Key pattern does not match, patch \"%s\" not applied.", GetName());
 		return;
 	}
 
@@ -514,7 +512,7 @@ TJITGenericPatchNativeCall::Apply(KUInt32* ROM, KSInt32 inROMId)
 	KUInt32 offset = GetOffsetInROM(inROMId);
 	if (offset != kROMPatchVoid)
 	{
-		KPrintf("Applying native call patch at 0x%08X: %s\n", offset * 4, GetName());
+		K_LOG_DEBUG(Einstein::Log::ROM, "Applying native call patch at 0x%08X: %s", offset * 4, GetName());
 		SetOrigialInstruction(ROM[offset]);
 		ROM[offset] = kSWINativeCall | GetIndex();
 	}
@@ -551,7 +549,7 @@ TJITGenericPatchNativeInjection::Apply(KUInt32* ROM, KSInt32 inROMId)
 	KUInt32 offset = GetOffsetInROM(inROMId);
 	if (offset != kROMPatchVoid)
 	{
-		KPrintf("Applying native injection patch at 0x%08X: %s\n", offset * 4, GetName());
+		K_LOG_DEBUG(Einstein::Log::ROM, "Applying native injection patch at 0x%08X: %s", offset * 4, GetName());
 		SetOrigialInstruction(ROM[offset]);
 		ROM[offset] = kSWINativeInjection | GetIndex();
 	}
@@ -593,13 +591,13 @@ JITInstructionProto(CallHostInjection)
 				if (TSymbolList::List) {
 					symbol = (char*)::malloc(1024);
 					TSymbolList::List->GetNearestSymbolByAddress(pc, symbol, 0L, &offset);
-					KPrintf("SIM_INFO[%u]: %s caught at 0x%08X, lr=0x%08X (pcAbort=0x%08X)\n",
-							(unsigned int)errCnt++, err, (unsigned int)pc, (unsigned int)ioCPU->GetRegister(14)-4, (unsigned int)ioCPU->mR14abt_Bkup);
+					K_LOG_DEBUG(Einstein::Log::ROM, "SIM_INFO[%u]: %s caught at 0x%08X, lr=0x%08X (pcAbort=0x%08X)",
+						(unsigned int) errCnt++, err, (unsigned int) pc, (unsigned int) ioCPU->GetRegister(14) - 4, (unsigned int) ioCPU->mR14abt_Bkup);
 					if (symbol) {
 						if (offset) {
-							KPrintf("SIM_INFO: ... at %s%+d\n", symbol, offset);
+							K_LOG_DEBUG(Einstein::Log::ROM, "SIM_INFO: ... at %s%+d", symbol, offset);
 						} else {
-							KPrintf("SIM_INFO: ... at %s\n", symbol);
+							K_LOG_DEBUG(Einstein::Log::ROM, "SIM_INFO: ... at %s", symbol);
 						}
 						::free(symbol);
 					}

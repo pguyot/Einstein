@@ -29,8 +29,8 @@ static constexpr int kTxMicrosecondsPerByte = 90; // Newton to BasiliskII
 static constexpr int kRxMicrosecondsPerByte = 90; // BasiliskII to Newton
 
 #include "TBasiliskIISerialPortManager.h"
-#include "Emulator/Log/KPrintf.h"
 #include "app/TPathHelper.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // POSIX
 #include <signal.h>
@@ -90,9 +90,8 @@ static constexpr std::chrono::milliseconds kReadErrorDelay { 100 };
 //
 // -------------------------------------------------------------------------- //
 TBasiliskIISerialPortManager::TBasiliskIISerialPortManager(
-	TLog* inLog,
 	TSerialPorts::EPortIndex inPortIx) :
-		TBasicSerialPortManager(inLog, inPortIx),
+		TBasicSerialPortManager(inPortIx),
 		mTxThrottle(kTxMicrosecondsPerByte),
 		mRxThrottle(kRxMicrosecondsPerByte)
 {
@@ -217,7 +216,8 @@ TBasiliskIISerialPortManager::OpenPTY()
 	}
 
 	//	tcgetattr(fd, &struct termios)
-	struct termios tios { };
+	struct termios tios {
+	};
 
 	ret = tcgetattr(pBasiliskLocalFD, &tios);
 	if (ret == -1)
@@ -308,7 +308,7 @@ TBasiliskIISerialPortManager::RunDMA()
 	bool hasPty = OpenPTY();
 	if (!hasPty)
 	{
-		KPrintf("***** TBasiliskIISerialPortManager::RunDMA: Error creating pseudo terminal %s.\n", kBasiliskPipe);
+		K_LOG_ERROR(Einstein::Log::Serial, "TBasiliskIISerialPortManager::RunDMA: Error creating pseudo terminal %s", kBasiliskPipe);
 		ClosePTY();
 		return;
 	}
@@ -317,7 +317,7 @@ TBasiliskIISerialPortManager::RunDMA()
 	int err = pipe(mPipe);
 	if (err == -1)
 	{
-		KPrintf("***** TBasiliskIISerialPortManager::RunDMA: Error opening pipe - %s (%d).\n", strerror(errno), errno);
+		K_LOG_ERROR(Einstein::Log::Serial, "TBasiliskIISerialPortManager::RunDMA: Error opening pipe - %s (%d)", strerror(errno), errno);
 		return;
 	}
 	// Neither end blocks: the emulator thread must never wait for the worker
@@ -329,7 +329,7 @@ TBasiliskIISerialPortManager::RunDMA()
 	int ptErr = ::pthread_create(&mDMAThread, nullptr, &SHandleDMA, this);
 	if (ptErr != 0)
 	{
-		KPrintf("***** TBasiliskIISerialPortManager::RunDMA: Error creating pthread - %s (%d).\n", strerror(ptErr), ptErr);
+		K_LOG_ERROR(Einstein::Log::Serial, "TBasiliskIISerialPortManager::RunDMA: Error creating pthread - %s (%d)", strerror(ptErr), ptErr);
 		return;
 	}
 	mDMAIsRunning = true;
@@ -400,7 +400,8 @@ TBasiliskIISerialPortManager::HandleDMA()
 		if ((watchRead || watchWrite) && ptyFD > maxFD)
 			maxFD = ptyFD;
 
-		struct timeval tv { };
+		struct timeval tv {
+		};
 		if (timeout >= 0)
 		{
 			tv.tv_sec = (time_t) (timeout / 1000000);
@@ -410,7 +411,7 @@ TBasiliskIISerialPortManager::HandleDMA()
 		if (ret == -1)
 		{
 			if (errno != EINTR)
-				KPrintf("***** TBasiliskIISerialPortManager::HandleDMA: select failed - %s (%d).\n", strerror(errno), errno);
+				K_LOG_ERROR(Einstein::Log::Serial, "TBasiliskIISerialPortManager::HandleDMA: select failed - %s (%d)", strerror(errno), errno);
 			continue;
 		}
 		bool canRead = watchRead && FD_ISSET(ptyFD, &readFDs);

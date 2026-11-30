@@ -22,8 +22,8 @@
 // ==============================
 
 #include <K/Defines/KDefinitions.h>
-#include "Emulator/Log/KPrintf.h"
 #include "Emulator/NativeCalls/TNativeCalls.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 #if !HAVE_LIBFFI
 
@@ -478,7 +478,7 @@ TNativeCalls::Call(KUInt32 inFFIStructure, SStorage* outResult)
 	SFunctionRec* theStructure = &mNativeFuncs[inFFIStructure];
 	if (theStructure->fFuncPtr == NULL)
 	{
-		KPrintf("Cannot call a null function.\n");
+		K_LOG_ERROR(Einstein::Log::Platform, "Cannot call a null function.");
 	} else
 	{
 		if (ffi_prep_cif(
@@ -495,7 +495,7 @@ TNativeCalls::Call(KUInt32 inFFIStructure, SStorage* outResult)
 		} else
 		{
 			// FIXME: handle errors.
-			KPrintf("Error with ffi_prep_cif\n");
+			K_LOG_ERROR(Einstein::Log::Platform, "Error with ffi_prep_cif");
 		}
 	}
 }

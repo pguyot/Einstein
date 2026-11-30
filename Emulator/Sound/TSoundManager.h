@@ -48,7 +48,7 @@ public:
 	///
 	/// \param inLog				log interface (can be null)
 	///
-	TSoundManager(TLog* inLog = nullptr);
+	TSoundManager(void);
 
 	///
 	/// Destructor.
@@ -162,15 +162,6 @@ protected:
 	};
 
 	///
-	/// Accessor on the interface to the log (may be null).
-	///
-	TLog*
-	GetLog(void) const
-	{
-		return mLog;
-	}
-
-	///
 	/// Accessor on the interface to the memory.
 	///
 	TMemory*
@@ -207,7 +198,6 @@ private:
 	/// \name Variables
 
 	/// Reference to the log.
-	TLog* mLog { nullptr };
 
 	/// Reference to the interrupt mgr.
 	TInterruptManager* mInterruptManager { nullptr };

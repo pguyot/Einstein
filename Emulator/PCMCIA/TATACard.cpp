@@ -72,6 +72,7 @@
 
 // Einstein
 #include "TPCMCIAController.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/TLog.h"
 #include <K/Misc/CRC32.h>
 #include <K/Streams/TStream.h>
@@ -268,20 +269,17 @@ TATACard::Init(TPCMCIAController* inController)
 	// The same card can be inserted again after it was removed.
 	PowerOn();
 
-	if (GetLog())
+	if (!mFile)
 	{
-		if (!mFile)
+		K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: can't open \"%s\"", mFilePath);
+	} else
+	{
+		K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: \"%s\", %u sectors%s",
+			mFilePath, (unsigned int) mSectors, mReadOnly ? ", read only" : "");
+		if (mFileSize != mData.size())
 		{
-			GetLog()->FLogLine("TATACard: can't open \"%s\"", mFilePath);
-		} else
-		{
-			GetLog()->FLogLine("TATACard: \"%s\", %u sectors%s",
-				mFilePath, (unsigned int) mSectors, mReadOnly ? ", read only" : "");
-			if (mFileSize != mData.size())
-			{
-				GetLog()->FLogLine("TATACard: using %llu of %llu bytes of the image",
-					(unsigned long long) mData.size(), (unsigned long long) mFileSize);
-			}
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: using %llu of %llu bytes of the image",
+				(unsigned long long) mData.size(), (unsigned long long) mFileSize);
 		}
 	}
 	return 0;
@@ -405,10 +403,7 @@ TATACard::GetVPCPins(void)
 void
 TATACard::SetVPCPins(KUInt32 inPins)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TATACard: SetVPCPins( %.4X )", (unsigned int) inPins);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: SetVPCPins( %.4X )", (unsigned int) inPins);
 }
 
 // -------------------------------------------------------------------------- //
@@ -417,10 +412,7 @@ TATACard::SetVPCPins(KUInt32 inPins)
 KUInt32
 TATACard::ReadAttr(KUInt32 inOffset)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TATACard: unsupported ReadAttr( %.8X )", (unsigned int) inOffset);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: unsupported ReadAttr( %.8X )", (unsigned int) inOffset);
 	return 0;
 }
 
@@ -462,10 +454,7 @@ TATACard::ReadAttrB(KUInt32 inOffset)
 KUInt32
 TATACard::ReadIO(KUInt32 inOffset)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TATACard: unsupported ReadIO( %.8X )", (unsigned int) inOffset);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: unsupported ReadIO( %.8X )", (unsigned int) inOffset);
 	return 0;
 }
 
@@ -475,10 +464,7 @@ TATACard::ReadIO(KUInt32 inOffset)
 KUInt8
 TATACard::ReadIOB(KUInt32 inOffset)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TATACard: unsupported ReadIOB( %.8X )", (unsigned int) inOffset);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: unsupported ReadIOB( %.8X )", (unsigned int) inOffset);
 	return 0;
 }
 
@@ -490,10 +476,7 @@ TATACard::ReadMem(KUInt32 inOffset)
 {
 	if (inOffset != 0)
 	{
-		if (GetLog())
-		{
-			GetLog()->FLogLine("TATACard: unsupported ReadMem( %.8X )", (unsigned int) inOffset);
-		}
+		K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: unsupported ReadMem( %.8X )", (unsigned int) inOffset);
 		return 0;
 	}
 
@@ -539,10 +522,7 @@ TATACard::ReadMemB(KUInt32 inOffset)
 			return ReadStatus();
 	}
 
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TATACard: unhandled ReadMemB( %.8X )", (unsigned int) inOffset);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: unhandled ReadMemB( %.8X )", (unsigned int) inOffset);
 	return 0;
 }
 
@@ -552,12 +532,9 @@ TATACard::ReadMemB(KUInt32 inOffset)
 void
 TATACard::WriteAttr(KUInt32 inOffset, KUInt32 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TATACard: unsupported WriteAttr( %.8X, %.8X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: unsupported WriteAttr( %.8X, %.8X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // -------------------------------------------------------------------------- //
@@ -574,9 +551,9 @@ TATACard::WriteAttrB(KUInt32 inOffset, KUInt8 inValue)
 			bool wasInReset = IsInReset();
 			mConfigOptionReg = inValue;
 			UpdateReset(wasInReset);
-			if ((inValue & kConfigOption_ConfMask) && GetLog())
+			if (inValue & kConfigOption_ConfMask)
 			{
-				GetLog()->FLogLine("TATACard: configuration %u is not supported, the card stays memory mapped",
+				K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: configuration %u is not supported, the card stays memory mapped",
 					(unsigned int) (inValue & kConfigOption_ConfMask));
 			}
 			break;
@@ -589,12 +566,9 @@ TATACard::WriteAttrB(KUInt32 inOffset, KUInt8 inValue)
 		case 0x0103: // 0x0206 Socket and Copy Register, only drive 0
 			break;
 		default:
-			if (GetLog())
-			{
-				GetLog()->FLogLine("TATACard: unhandled WriteAttrB( %.8X, %.2X )",
-					(unsigned int) inOffset,
-					(unsigned int) inValue);
-			}
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: unhandled WriteAttrB( %.8X, %.2X )",
+				(unsigned int) inOffset,
+				(unsigned int) inValue);
 			break;
 	}
 }
@@ -605,12 +579,9 @@ TATACard::WriteAttrB(KUInt32 inOffset, KUInt8 inValue)
 void
 TATACard::WriteIO(KUInt32 inOffset, KUInt32 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TATACard: unsupported WriteIO( %.8X, %.8X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: unsupported WriteIO( %.8X, %.8X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // -------------------------------------------------------------------------- //
@@ -619,12 +590,9 @@ TATACard::WriteIO(KUInt32 inOffset, KUInt32 inValue)
 void
 TATACard::WriteIOB(KUInt32 inOffset, KUInt8 inValue)
 {
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TATACard: unsupported WriteIOB( %.8X, %.2X )",
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: unsupported WriteIOB( %.8X, %.2X )",
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 }
 
 // -------------------------------------------------------------------------- //
@@ -635,12 +603,9 @@ TATACard::WriteMem(KUInt32 inOffset, KUInt32 inValue)
 {
 	if (inOffset != 0)
 	{
-		if (GetLog())
-		{
-			GetLog()->FLogLine("TATACard: unsupported WriteMem( %.8X, %.8X )",
-				(unsigned int) inOffset,
-				(unsigned int) inValue);
-		}
+		K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: unsupported WriteMem( %.8X, %.8X )",
+			(unsigned int) inOffset,
+			(unsigned int) inValue);
 		return;
 	}
 
@@ -700,12 +665,9 @@ TATACard::WriteMemB(KUInt32 inOffset, KUInt8 inValue)
 			break;
 		}
 		default:
-			if (GetLog())
-			{
-				GetLog()->FLogLine("TATACard: unhandled WriteMemB( %.8X, %.2X )",
-					(unsigned int) inOffset,
-					(unsigned int) inValue);
-			}
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: unhandled WriteMemB( %.8X, %.2X )",
+				(unsigned int) inOffset,
+				(unsigned int) inValue);
 			break;
 	}
 }
@@ -957,10 +919,7 @@ TATACard::UpdateReset(bool inWasInReset)
 	bool isInReset = IsInReset();
 	if (isInReset && !inWasInReset)
 	{
-		if (GetLog())
-		{
-			GetLog()->LogLine("TATACard: reset");
-		}
+		K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: reset");
 		Reset();
 		mState = State::InReset;
 	} else if (!isInReset && inWasInReset)
@@ -1051,10 +1010,7 @@ TATACard::IsSectorValid(uint64_t* outOffset)
 	if (theOffset + kSectorSize > mData.size())
 	{
 		mErrorReg = kErrorReg_IDNF;
-		if (GetLog())
-		{
-			GetLog()->FLogLine("TATACard: sector %u is not in the image", (unsigned int) theLBA);
-		}
+		K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: sector %u is not in the image", (unsigned int) theLBA);
 		return false;
 	}
 	if (outOffset)
@@ -1096,10 +1052,7 @@ TATACard::WriteSectorData(void)
 		|| fflush(mFile) != 0)
 	{
 		mErrorReg = kErrorReg_ABRT;
-		if (GetLog())
-		{
-			GetLog()->FLogLine("TATACard: can't write sector %u", (unsigned int) GetLBA());
-		}
+		K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: can't write sector %u", (unsigned int) GetLBA());
 		return false;
 	}
 	std::copy_n(mFifo.begin(), kSectorSize, mData.begin() + (size_t) theOffset);
@@ -1154,18 +1107,12 @@ TATACard::StartCommand(KUInt8 inCommand)
 	if (mState == State::InReset)
 	{
 		// The card is busy resetting and does not look at the command register.
-		if (GetLog())
-		{
-			GetLog()->FLogLine("TATACard: command 0x%.2X ignored, the card is in reset", (unsigned int) inCommand);
-		}
+		K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: command 0x%.2X ignored, the card is in reset", (unsigned int) inCommand);
 		return;
 	}
 
-	if (GetLog())
-	{
-		GetLog()->FLogLine("TATACard: command 0x%.2X, sector %u, count %u",
-			(unsigned int) inCommand, (unsigned int) GetLBA(), (unsigned int) mSectorCountReg);
-	}
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: command 0x%.2X, sector %u, count %u",
+		(unsigned int) inCommand, (unsigned int) GetLBA(), (unsigned int) mSectorCountReg);
 
 	mErrorReg = 0;
 	switch (inCommand)
@@ -1187,10 +1134,7 @@ TATACard::StartCommand(KUInt8 inCommand)
 			{
 				mErrorReg = kErrorReg_ABRT;
 				mState = State::WriteFault;
-				if (GetLog())
-				{
-					GetLog()->LogLine("TATACard: the image is read only");
-				}
+				K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: the image is read only");
 			} else if (!IsSectorValid())
 			{
 				mState = State::Error;
@@ -1218,10 +1162,7 @@ TATACard::StartCommand(KUInt8 inCommand)
 			// Abort, or the host would poll forever.
 			mErrorReg = kErrorReg_ABRT;
 			mState = State::Error;
-			if (GetLog())
-			{
-				GetLog()->FLogLine("TATACard: unknown command 0x%.2X", (unsigned int) inCommand);
-			}
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "TATACard: unknown command 0x%.2X", (unsigned int) inCommand);
 			break;
 	}
 }

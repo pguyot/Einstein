@@ -60,7 +60,6 @@ public:
 	TCocoaScreenManager(
 		CocoaScreenProxy* inProxy,
 		id inEmulatorApp,
-		TLog* inLog = nullptr,
 		KUInt32 inPortraitWidth = kDefaultPortraitWidth,
 		KUInt32 inPortraitHeight = kDefaultPortraitHeight,
 		bool inFullScreen = false,

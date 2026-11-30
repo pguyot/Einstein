@@ -216,12 +216,6 @@ public:
 	virtual void WriteMemB(KUInt32 inOffset, KUInt8 inValue) = 0;
 
 protected:
-	inline TLog*
-	GetLog(void)
-	{
-		return mLog;
-	}
-
 	inline TEmulator*
 	GetEmulator(void)
 	{
@@ -252,7 +246,6 @@ private:
 	// \name Variables
 
 	/// Ref to the log object.
-	TLog* mLog { nullptr };
 
 	/// Ref to the emulator.
 	TEmulator* mEmulator { nullptr };

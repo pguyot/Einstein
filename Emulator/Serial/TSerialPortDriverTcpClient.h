@@ -49,8 +49,7 @@ public:
 	///
 	/// Constructor.
 	///
-	TSerialPortDriverTcpClient(TLog* inLog,
-		TSerialPorts::EPortIndex inPortIx);
+	TSerialPortDriverTcpClient(TSerialPorts::EPortIndex inPortIx);
 
 	///
 	/// Destructor.

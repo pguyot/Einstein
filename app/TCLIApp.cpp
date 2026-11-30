@@ -26,13 +26,13 @@
 
 // ANSI C & POSIX
 #include <Emulator/Serial/TSerialPortDriverTcpClient.h>
+#include <chrono>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
 #include <sys/types.h>
-#include <chrono>
 #include <termios.h>
 #include <thread>
 #include <unistd.h>
@@ -48,18 +48,18 @@
 #if HAVE_PULSEAUDIO
 #include "Emulator/Sound/TPulseAudioSoundManager.h"
 #endif
-#include "Emulator/Sound/TNullSoundManager.h"
-#include "Emulator/Screen/TNullScreenManager.h"
-#include "Emulator/Screen/TScreenManager.h"
 #include "Emulator/TEmulator.h"
 #include "Emulator/TMemory.h"
 #include "Monitor/TMonitor.h"
 #include "Monitor/TSymbolList.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/TBufferLog.h"
-#include "Emulator/Log/TFileLog.h"
 #include "Emulator/Log/TLog.h"
 #include "Emulator/Network/TNetworkManager.h"
 #include "Emulator/Platform/TPlatformManager.h"
+#include "Emulator/Screen/TNullScreenManager.h"
+#include "Emulator/Screen/TScreenManager.h"
+#include "Emulator/Sound/TNullSoundManager.h"
 
 // -------------------------------------------------------------------------- //
 // Constantes
@@ -75,7 +75,7 @@ TCLIApp::TCLIApp(void) :
 		mNetworkManager(nullptr),
 		mSoundManager(nullptr),
 		mScreenManager(nullptr),
-		mPlatformManager(nullptr),
+		mPlatformManager(),
 		mLog(nullptr),
 		mMonitor(nullptr),
 		mSymbolList(nullptr),
@@ -117,6 +117,10 @@ TCLIApp::~TCLIApp(void)
 	{
 		delete mSoundManager;
 	}
+	if (mMonitor)
+	{
+		delete mMonitor;
+	}
 	if (mLog)
 	{
 		delete mLog;
@@ -124,10 +128,6 @@ TCLIApp::~TCLIApp(void)
 	if (mROMImage)
 	{
 		delete mROMImage;
-	}
-	if (mMonitor)
-	{
-		delete mMonitor;
 	}
 	if (mSymbolList)
 	{
@@ -142,6 +142,7 @@ void
 TCLIApp::Run(int argc, char* argv[])
 {
 	mProgramName = argv[0];
+	Einstein::Log::Init();
 
 	const char* defaultMachineString = "717006";
 	const char* theMachineString = nullptr;
@@ -209,23 +210,13 @@ TCLIApp::Run(int argc, char* argv[])
 			}
 
 			theScreenManagerClass = &argv[indexArgs][9];
-		} else if (::strcmp(argv[indexArgs], "-l") == 0)
+		} else if (int logConsumed = Einstein::Log::HandleArg(argc, argv, indexArgs); logConsumed != 0)
 		{
-			indexArgs++;
-			if ((indexArgs == argc - 1) || (mLog != nullptr))
-			{
-				SyntaxError(argv[indexArgs - 1]);
-			}
-
-			CreateLog(argv[indexArgs]);
-		} else if (::strncmp(argv[indexArgs], "--log=", 6) == 0)
-		{
-			if (mLog != nullptr)
+			if (logConsumed < 0)
 			{
 				SyntaxError(argv[indexArgs]);
 			}
-
-			CreateLog(&argv[indexArgs][6]);
+			indexArgs += logConsumed - 1;
 		} else if (::strcmp(argv[indexArgs], "--monitor") == 0)
 		{
 			if (mLog)
@@ -233,6 +224,7 @@ TCLIApp::Run(int argc, char* argv[])
 				(void) ::printf("A log already exists (--monitor & --log are exclusive)\n");
 				::exit(1);
 			}
+			Einstein::Log::DisableConsoleSink();
 			mLog = new TBufferLog();
 			useMonitor = true;
 		} else if (::strcmp(argv[indexArgs], "-r") == 0)
@@ -345,9 +337,9 @@ TCLIApp::Run(int argc, char* argv[])
 	if (theSoundManagerClass == nullptr)
 	{
 #if HAVE_COREAUDIO
-		mSoundManager = new TCoreAudioSoundManager(mLog);
+		mSoundManager = new TCoreAudioSoundManager();
 #else
-		mSoundManager = new TNullSoundManager(mLog);
+		mSoundManager = new TNullSoundManager();
 #endif
 	} else
 	{
@@ -392,9 +384,8 @@ TCLIApp::Run(int argc, char* argv[])
 			(unsigned int) mROMImage->GetErrorCode());
 		::exit(1);
 	}
-	mNetworkManager = new TNullNetworkManager(mLog);
-	mEmulator = new TEmulator(
-		mLog, mROMImage, theFlashPath,
+	mNetworkManager = new TNullNetworkManager();
+	mEmulator = new TEmulator(mROMImage, theFlashPath,
 		mSoundManager, mScreenManager, mNetworkManager, ramSize << 16);
 
 	mPlatformManager = mEmulator->GetPlatformManager();
@@ -655,9 +646,11 @@ TCLIApp::MonitorMenuLoop(void)
 
 			if (FD_ISSET(monitor_fd, &theSocketSet))
 			{
-				// Read one (garbage) byte.
-				char theByte;
-				(void) ::read(monitor_fd, &theByte, 1);
+				// Drain all queued refresh notifications (non-blocking socket).
+				char drainBuf[64];
+				while (::read(monitor_fd, drainBuf, sizeof(drainBuf)) > 0)
+				{
+				}
 			}
 
 			if (FD_ISSET(mCmdPipe[0], &theSocketSet))
@@ -927,7 +920,9 @@ TCLIApp::Help(void)
 	(void) ::printf(
 		"  --height=portrait height        (default is 480)\n");
 	(void) ::printf(
-		"  -l | --log=log file             (default to no log)\n");
+		"  -l | --log=log file             (default: stderr)\n");
+	(void) ::printf(
+		"  --log-level=spec                (e.g. debug, App=trace)\n");
 	(void) ::printf(
 		"  -r | --restore=restore file     (default to start from scratch)\n");
 	(void) ::printf(
@@ -955,20 +950,6 @@ TCLIApp::Version(void)
 }
 
 // -------------------------------------------------------------------------- //
-// CreateLog( const char* )
-// -------------------------------------------------------------------------- //
-void
-TCLIApp::CreateLog(const char* inFilePath)
-{
-	if (mLog)
-	{
-		(void) ::printf("A log already exists (--monitor & --log are exclusive)\n");
-		::exit(1);
-	}
-	mLog = new TFileLog(inFilePath);
-}
-
-// -------------------------------------------------------------------------- //
 // CreateSoundManager( const char* )
 // -------------------------------------------------------------------------- //
 void
@@ -976,16 +957,16 @@ TCLIApp::CreateSoundManager(const char* inClass)
 {
 	if (::strcmp(inClass, "null") == 0)
 	{
-		mSoundManager = new TNullSoundManager(mLog);
+		mSoundManager = new TNullSoundManager();
 #if HAVE_COREAUDIO
 	} else if (::strcmp(inClass, "coreaudio") == 0)
 	{
-		mSoundManager = new TCoreAudioSoundManager(mLog);
+		mSoundManager = new TCoreAudioSoundManager();
 #endif
 #if HAVE_PULSEAUDIO
 	} else if (::strcmp(inClass, "pulseaudio") == 0)
 	{
-		mSoundManager = new TPulseAudioSoundManager(mLog);
+		mSoundManager = new TPulseAudioSoundManager();
 #endif
 	} else
 	{
@@ -1005,9 +986,7 @@ TCLIApp::CreateScreenManager(
 {
 	if (::strcmp(inClass, "null") == 0)
 	{
-		mScreenManager = new TNullScreenManager(
-			mLog,
-			(KUInt32) inPortraitWidth,
+		mScreenManager = new TNullScreenManager((KUInt32) inPortraitWidth,
 			(KUInt32) inPortraitHeight);
 	} else
 	{

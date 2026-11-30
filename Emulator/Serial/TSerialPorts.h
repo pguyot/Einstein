@@ -88,7 +88,7 @@ public:
 	static EDriverID NoValidDrivers[];
 
 	// Constructor
-	TSerialPorts(TEmulator* inEmulator, TLog* inLog);
+	TSerialPorts(TEmulator* inEmulator);
 
 	// Destructor.
 	~TSerialPorts();
@@ -152,7 +152,6 @@ private:
 	TSerialPortDriver* mDriver[4] { nullptr, nullptr, nullptr, nullptr };
 
 	/// Log output goes here
-	TLog* mLog { nullptr };
 
 	/// Reference to emulator
 	TEmulator* mEmulator { nullptr };

@@ -25,26 +25,26 @@
 
 #include <cstdlib>
 
-#include "Emulator/Log/TLog.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 namespace {
-	constexpr int kNewtonSampleRate = 22050;
-	// Keep about three Newton buffers (250 ms) queued: the emulator on a
-	// phone is not always quick enough to refill a single buffer in time,
-	// and long sounds stuttered.
-	constexpr int kQueueLowWater = 3;
-	// Silence queued before a sound that starts from an empty queue (80 ms),
-	// so a slow refill during a screen animation does not leave a gap.
-	constexpr int kPrerollFrames = kNewtonSampleRate * 80 / 1000;
+constexpr int kNewtonSampleRate = 22050;
+// Keep about three Newton buffers (250 ms) queued: the emulator on a
+// phone is not always quick enough to refill a single buffer in time,
+// and long sounds stuttered.
+constexpr int kQueueLowWater = 3;
+// Silence queued before a sound that starts from an empty queue (80 ms),
+// so a slow refill during a screen animation does not leave a gap.
+constexpr int kPrerollFrames = kNewtonSampleRate * 80 / 1000;
 }
 
-TSDLSoundManager::TSDLSoundManager(TLog* inLog) :
-		TBufferedSoundManager(inLog)
+TSDLSoundManager::TSDLSoundManager(void) :
+		TBufferedSoundManager()
 {
 	mHostBuffer = (KSInt16*) ::malloc(kNewtonBufferSize);
 
 	SDL_AudioSpec spec;
-	spec.format = SDL_AUDIO_S16;	// host byte order
+	spec.format = SDL_AUDIO_S16; // host byte order
 	spec.channels = 1;
 	spec.freq = kNewtonSampleRate;
 
@@ -53,18 +53,12 @@ TSDLSoundManager::TSDLSoundManager(TLog* inLog) :
 		&spec, AudioCallback, this);
 	if (!mStream)
 	{
-		if (GetLog())
-		{
-			GetLog()->FLogLine("SDL_OpenAudioDeviceStream failed: %s", SDL_GetError());
-		}
+		K_LOG_ERROR(Einstein::Log::Sound, "SDL_OpenAudioDeviceStream failed: %s", SDL_GetError());
 		return;
 	}
 	OutputVolumeChanged();
-	if (GetLog())
-	{
-		GetLog()->FLogLine("Sound: SDL audio device '%s' opened",
-			SDL_GetAudioDeviceName(SDL_GetAudioStreamDevice(mStream)));
-	}
+	K_LOG_INFO(Einstein::Log::Sound, "SDL audio device '%s' opened",
+		SDL_GetAudioDeviceName(SDL_GetAudioStreamDevice(mStream)));
 }
 
 TSDLSoundManager::~TSDLSoundManager()
@@ -91,13 +85,8 @@ TSDLSoundManager::ScheduleOutput(const KUInt8* inBuffer, KUInt32 inSize)
 		return;
 	}
 	mOutputRequestPending = false;
-	static int sLogCount = 0;
-	if (GetLog() && sLogCount < 3)
-	{
-		sLogCount++;
-		GetLog()->FLogLine("Sound: %u bytes from NewtonOS%s", (unsigned) inSize,
-			OutputVolume() == kOutputVolume_Zero ? " (volume is zero, dropped)" : "");
-	}
+	K_LOG_TRACE(Einstein::Log::Sound, "%u bytes from NewtonOS%s", (unsigned) inSize,
+		OutputVolume() == kOutputVolume_Zero ? " (volume is zero, dropped)" : "");
 	if (!mStream || !mDeviceRunning)
 	{
 		// No working audio device (it did not open, or did not resume), so
@@ -135,13 +124,8 @@ TSDLSoundManager::ScheduleOutput(const KUInt8* inBuffer, KUInt32 inSize)
 void
 TSDLSoundManager::StartOutput()
 {
-	static int sLogCount = 0;
-	if (GetLog() && sLogCount < 5)
-	{
-		sLogCount++;
-		GetLog()->FLogLine("Sound: start, volume %.2f, queued %d bytes", OutputVolumeNormalized(),
-			mStream ? SDL_GetAudioStreamQueued(mStream) : -1);
-	}
+	K_LOG_TRACE(Einstein::Log::Sound, "start, volume %.2f, queued %d bytes", OutputVolumeNormalized(),
+		mStream ? SDL_GetAudioStreamQueued(mStream) : -1);
 	{
 		std::lock_guard<std::mutex> lock(mRequestMutex);
 		mOutputRequestPending = false;
@@ -149,7 +133,7 @@ TSDLSoundManager::StartOutput()
 	}
 	if (mStream && SDL_GetAudioStreamQueued(mStream) == 0)
 	{
-		static const KSInt16 sSilence[kPrerollFrames] = { };
+		static const KSInt16 sSilence[kPrerollFrames] = {};
 		SDL_PutAudioStreamData(mStream, sSilence, (int) sizeof(sSilence));
 	}
 	if (mStream && !mDeviceRunning)
@@ -157,9 +141,9 @@ TSDLSoundManager::StartOutput()
 		if (SDL_ResumeAudioStreamDevice(mStream))
 		{
 			mDeviceRunning = true;
-		} else if (GetLog())
+		} else
 		{
-			GetLog()->FLogLine("SDL_ResumeAudioStreamDevice failed: %s", SDL_GetError());
+			K_LOG_ERROR(Einstein::Log::Sound, "SDL_ResumeAudioStreamDevice failed: %s", SDL_GetError());
 		}
 	}
 	// Ask for the first buffer right away.

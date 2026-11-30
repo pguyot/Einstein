@@ -27,7 +27,12 @@
 #include <K/Defines/KDefinitions.h>
 #include "Emulator/Log/TLog.h"
 
+#include <memory>
 #include <stdio.h>
+
+namespace K {
+class ILogSink;
+}
 
 ///
 /// Class for a log in a buffer (used for the monitor).
@@ -106,6 +111,9 @@ private:
 
 	/// Socket to write to for refreshes.
 	int mRefreshSocket { -1 };
+
+	/// K::Log sink forwarding diagnostics into this buffer.
+	std::shared_ptr<K::ILogSink> mKLogSink;
 };
 
 #endif

@@ -52,7 +52,7 @@ public:
 	///
 	/// \param inLog				log interface (can be null)
 	///
-	TCoreAudioSoundManager(TLog* inLog = nullptr);
+	TCoreAudioSoundManager(void);
 
 	///
 	/// Destructor.

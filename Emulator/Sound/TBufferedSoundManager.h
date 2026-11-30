@@ -46,7 +46,7 @@ public:
 	///
 	/// \param inLog				log interface (can be null)
 	///
-	TBufferedSoundManager(TLog* inLog = nullptr);
+	TBufferedSoundManager(void);
 
 	///
 	/// Destructor.

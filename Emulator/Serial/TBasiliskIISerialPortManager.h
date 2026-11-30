@@ -61,8 +61,7 @@ public:
 	///
 	/// Constructor.
 	///
-	TBasiliskIISerialPortManager(TLog* inLog,
-		TSerialPorts::EPortIndex inPortIx);
+	TBasiliskIISerialPortManager(TSerialPorts::EPortIndex inPortIx);
 
 	///
 	/// Destructor.

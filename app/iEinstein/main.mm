@@ -23,9 +23,12 @@
 
 #import <UIKit/UIKit.h>
 
+#include "Emulator/Log/EinsteinLog.h"
+
 int
 main(int argc, char* argv[])
 {
+	Einstein::Log::Init();
 #if !__has_feature(objc_arc)
 	NSAutoreleasePool* pool = [[NSAutoreleasePool alloc] init];
 #endif

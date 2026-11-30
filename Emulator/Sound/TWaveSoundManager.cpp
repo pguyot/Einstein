@@ -21,10 +21,7 @@
 // $Id$
 // ==============================
 
-#undef DEBUG_LOG
-
 #include <K/Defines/KDefinitions.h>
-#include "Emulator/Log/KPrintf.h"
 #include "TWaveSoundManager.h"
 
 // ANSI C & POSIX
@@ -39,13 +36,7 @@
 
 // Einstein.
 #include "Emulator/TMemory.h"
-#include "Emulator/Log/TLog.h"
-
-#ifdef DEBUG_LOG
-#define LOG
-#else
-#define LOG if (0)
-#endif
+#include "Emulator/Log/EinsteinLog.h"
 
 // -------------------------------------------------------------------------- //
 // Constantes
@@ -54,8 +45,8 @@
 // -------------------------------------------------------------------------- //
 //  * TWaveSoundManager( TLog* )
 // -------------------------------------------------------------------------- //
-TWaveSoundManager::TWaveSoundManager(TLog* inLog /* = nullptr */) :
-		TSoundManager(inLog),
+TWaveSoundManager::TWaveSoundManager(void/* = nullptr */) :
+		TSoundManager(),
 		waveOut(0L),
 		noWaveOut(false),
 		playNext(0),
@@ -68,14 +59,14 @@ TWaveSoundManager::TWaveSoundManager(TLog* inLog /* = nullptr */) :
 		quitDoneThread(false)
 {
 	mutex = new TMutex();
-	LOG KPrintf("v WAVE constructor\n");
+	K_LOG_TRACE(Einstein::Log::Sound, "v WAVE constructor");
 	mutex->Lock();
 	for (int i = 0; i < NWaveBuffer; i++)
 		initWaveBuffer(i);
 	mutex->Unlock();
 	doneEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 	doneThread = new std::thread(&TWaveSoundManager::doneThreadEntry, this);
-	LOG KPrintf("^ WAVE constructor\n");
+	K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE constructor");
 }
 
 // -------------------------------------------------------------------------- //
@@ -83,7 +74,7 @@ TWaveSoundManager::TWaveSoundManager(TLog* inLog /* = nullptr */) :
 // -------------------------------------------------------------------------- //
 TWaveSoundManager::~TWaveSoundManager(void)
 {
-	LOG KPrintf("v WAVE destructor\n");
+	K_LOG_TRACE(Einstein::Log::Sound, "v WAVE destructor");
 	StopOutput();
 
 	quitDoneThread = true;
@@ -102,7 +93,7 @@ TWaveSoundManager::~TWaveSoundManager(void)
 
 	delete mutex;
 
-	LOG KPrintf("^ WAVE destructor\n");
+	K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE destructor");
 }
 
 // -------------------------------------------------------------------------- //
@@ -119,14 +110,14 @@ TWaveSoundManager::ScheduleOutputBuffer(KUInt32 inBufferAddr, KUInt32 inSize)
 	if (inSize == 0)
 		return;
 
-	LOG KPrintf("v WAVE schedule %d bytes\n", inSize);
+	K_LOG_TRACE(Einstein::Log::Sound, "v WAVE schedule %d bytes", inSize);
 
 	mutex->Lock();
 
 	// find an available buffer
 	if (wb[nextAvailable].state != available)
 	{
-		LOG KPrintf("^ WAVE schedule (no available buffer)\n");
+		K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE schedule (no available buffer)");
 		mutex->Unlock();
 		return;
 	}
@@ -136,7 +127,7 @@ TWaveSoundManager::ScheduleOutputBuffer(KUInt32 inBufferAddr, KUInt32 inSize)
 		openWaveOut();
 		if (!waveOut)
 		{
-			LOG KPrintf("^ WAVE schedule (no available audio device)\n");
+			K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE schedule (no available audio device)");
 			mutex->Unlock();
 			return;
 		}
@@ -166,7 +157,7 @@ TWaveSoundManager::ScheduleOutputBuffer(KUInt32 inBufferAddr, KUInt32 inSize)
 
 	mutex->Unlock();
 
-	LOG KPrintf("^ WAVE schedule %d bytes\n", inSize);
+	K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE schedule %d bytes", inSize);
 }
 
 // -------------------------------------------------------------------------- //
@@ -175,13 +166,13 @@ TWaveSoundManager::ScheduleOutputBuffer(KUInt32 inBufferAddr, KUInt32 inSize)
 void
 TWaveSoundManager::StartOutput(void)
 {
-	LOG KPrintf("v WAVE start\n");
+	K_LOG_TRACE(Einstein::Log::Sound, "v WAVE start");
 
 	mutex->Lock();
 
 	if (playNext == -1)
 	{
-		LOG KPrintf("^ WAVE start (nothing to play)\n");
+		K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE start (nothing to play)");
 		mutex->Unlock();
 		return;
 	}
@@ -193,7 +184,7 @@ TWaveSoundManager::StartOutput(void)
 
 	mutex->Unlock();
 
-	LOG KPrintf("^ WAVE start\n");
+	K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE start");
 }
 
 // -------------------------------------------------------------------------- //
@@ -202,7 +193,7 @@ TWaveSoundManager::StartOutput(void)
 void
 TWaveSoundManager::StopOutput(void)
 {
-	LOG KPrintf("v WAVE stop\n");
+	K_LOG_TRACE(Einstein::Log::Sound, "v WAVE stop");
 
 	mutex->Lock();
 
@@ -221,7 +212,7 @@ TWaveSoundManager::StopOutput(void)
 
 	mutex->Unlock();
 
-	LOG KPrintf("^ WAVE stop\n");
+	K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE stop");
 }
 
 // -------------------------------------------------------------------------- //
@@ -230,16 +221,16 @@ TWaveSoundManager::StopOutput(void)
 bool
 TWaveSoundManager::OutputIsRunning(void)
 {
-	LOG KPrintf("v WAVE isRunning\n");
+	K_LOG_TRACE(Einstein::Log::Sound, "v WAVE isRunning");
 	/*
 #if 0
-	KPrintf( "OutputIsRunning: %i\n", !mOutputBuffer->IsEmpty() );
+	K_LOG_TRACE(Einstein::Log::Sound, "OutputIsRunning: %i", !mOutputBuffer->IsEmpty());
 	return !mOutputBuffer->IsEmpty();
 #endif
 	return wb[0].playing || wb[1].playing;
 	*/
 	bool ret = isPlaying;
-	LOG KPrintf("^ WAVE isRunning (%d)\n", ret);
+	K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE isRunning (%d)", ret);
 	return ret;
 }
 
@@ -269,7 +260,7 @@ TWaveSoundManager::doneThreadEntry()
 void
 TWaveSoundManager::bufferDone(int ix)
 {
-	LOG KPrintf("v WAVE done (%d)\n", ix);
+	K_LOG_TRACE(Einstein::Log::Sound, "v WAVE done (%d)", ix);
 
 	WaveBuffer& b = wb[ix];
 
@@ -297,13 +288,13 @@ TWaveSoundManager::bufferDone(int ix)
 		RaiseOutputInterrupt();
 	}
 
-	LOG KPrintf("^ WAVE done\n");
+	K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE done");
 }
 
 void
 TWaveSoundManager::initWaveBuffer(int ix)
 {
-	LOG KPrintf("  v init wave buffer %d\n", ix);
+	K_LOG_TRACE(Einstein::Log::Sound, "  v init wave buffer %d", ix);
 
 	WaveBuffer& b = wb[ix];
 	memset(&b.waveHdr, 0, sizeof(b.waveHdr));
@@ -311,18 +302,18 @@ TWaveSoundManager::initWaveBuffer(int ix)
 	b.nBuffer = 0L;
 	b.state = available;
 
-	LOG KPrintf("  ^ init wave buffer %d\n", ix);
+	K_LOG_TRACE(Einstein::Log::Sound, "  ^ init wave buffer %d", ix);
 }
 
 void
 TWaveSoundManager::freeWaveBuffer(int ix)
 {
-	LOG KPrintf("  v free wave buffer %d\n", ix);
+	K_LOG_TRACE(Einstein::Log::Sound, "  v free wave buffer %d", ix);
 
 	WaveBuffer& b = wb[ix];
 	if (b.state != available)
 	{
-		LOG KPrintf("  ^ free wave buffer %d (buffer still in use!)\n", ix);
+		K_LOG_TRACE(Einstein::Log::Sound, "  ^ free wave buffer %d (buffer still in use!)", ix);
 	}
 	if (b.buffer)
 	{
@@ -330,13 +321,13 @@ TWaveSoundManager::freeWaveBuffer(int ix)
 		b.buffer = 0;
 	}
 
-	LOG KPrintf("  ^ free wave buffer %d\n", ix);
+	K_LOG_TRACE(Einstein::Log::Sound, "  ^ free wave buffer %d", ix);
 }
 
 void
 TWaveSoundManager::fillWaveBuffer(int ix, KUInt32 inBufferAddr, KUInt32 inSize)
 {
-	LOG KPrintf("  v fill wave buffer %d\n", ix);
+	K_LOG_TRACE(Einstein::Log::Sound, "  v fill wave buffer %d", ix);
 
 	WaveBuffer& b = wb[ix];
 
@@ -347,7 +338,7 @@ TWaveSoundManager::fillWaveBuffer(int ix, KUInt32 inBufferAddr, KUInt32 inSize)
 
 	if (inSize > kNewtonBufferSize)
 	{
-		LOG KPrintf("| truncating buffer!\n");
+		K_LOG_TRACE(Einstein::Log::Sound, "| truncating buffer!");
 		inSize = kNewtonBufferSize;
 	}
 
@@ -363,13 +354,13 @@ TWaveSoundManager::fillWaveBuffer(int ix, KUInt32 inBufferAddr, KUInt32 inSize)
 
 	b.state = pending;
 
-	LOG KPrintf("  ^ fill wave buffer %d\n", ix);
+	K_LOG_TRACE(Einstein::Log::Sound, "  ^ fill wave buffer %d", ix);
 }
 
 void
 TWaveSoundManager::sendWaveBuffer(int ix)
 {
-	LOG KPrintf("  v send wave buffer %d\n", ix);
+	K_LOG_TRACE(Einstein::Log::Sound, "  v send wave buffer %d", ix);
 
 	WaveBuffer& b = wb[ix];
 
@@ -382,14 +373,14 @@ TWaveSoundManager::sendWaveBuffer(int ix)
 	MMRESULT err = waveOutPrepareHeader(waveOut, &b.waveHdr, sizeof(b.waveHdr));
 	if (err)
 	{
-		LOG KPrintf("ERROR: Prepare sound returned %d\n", err);
+		K_LOG_TRACE(Einstein::Log::Sound, "ERROR: Prepare sound returned %d", err);
 		logError("Error preparing waveOut sound buffer", err);
 	}
 
 	err = waveOutWrite(waveOut, &b.waveHdr, sizeof(b.waveHdr));
 	if (err)
 	{
-		LOG KPrintf("ERROR: Write sound returned %d\n", err);
+		K_LOG_TRACE(Einstein::Log::Sound, "ERROR: Write sound returned %d", err);
 		logError("Error writing waveOut sound buffer", err);
 	}
 
@@ -397,7 +388,7 @@ TWaveSoundManager::sendWaveBuffer(int ix)
 	b.state = playing;
 	playNext = next(ix);
 
-	LOG KPrintf("  ^ send wave buffer %d\n", ix);
+	K_LOG_TRACE(Einstein::Log::Sound, "  ^ send wave buffer %d", ix);
 }
 
 int
@@ -412,7 +403,7 @@ TWaveSoundManager::next(int ix)
 void
 TWaveSoundManager::openWaveOut()
 {
-	LOG KPrintf("  v open wave out device\n");
+	K_LOG_TRACE(Einstein::Log::Sound, "  v open wave out device");
 	// we will play some sound, so open the sound device now
 	if (!waveOut)
 	{
@@ -431,21 +422,18 @@ TWaveSoundManager::openWaveOut()
 		}
 		updateVolume();
 	}
-	LOG KPrintf("  ^ open wave out device\n");
+	K_LOG_TRACE(Einstein::Log::Sound, "  ^ open wave out device");
 }
 
 void
 TWaveSoundManager::logError(const char* msg, MMRESULT err)
 {
-	if (!GetLog())
-		return;
 	TCHAR desc[MAXERRORLENGTH];
 	MMRESULT errText = waveOutGetErrorText(err, (LPTSTR) desc, MAXERRORLENGTH);
-	GetLog()->FLogLine("%s", msg);
 	if (errText == MMSYSERR_NOERROR)
-		GetLog()->FLogLine("  \"%s\"", desc);
+		K_LOG_ERROR(Einstein::Log::Sound, "%s: \"%s\"", msg, desc);
 	else
-		GetLog()->FLogLine("  Unknown error %d", err);
+		K_LOG_ERROR(Einstein::Log::Sound, "%s: Unknown error %d", msg, (int) err);
 }
 
 void
@@ -465,7 +453,7 @@ TWaveSoundManager::updateVolume()
 	{
 		volume = (vol - kOutputVolume_Min) / div;
 	}
-	LOG KPrintf("Newton volume = 0x%10x (%d) = PC volume 0x%04x (%d)\n", vol, vol, volume, volume);
+	K_LOG_TRACE(Einstein::Log::Sound, "Newton volume = 0x%10x (%d) = PC volume 0x%04x (%d)", vol, vol, volume, volume);
 
 	if (waveOut)
 	{

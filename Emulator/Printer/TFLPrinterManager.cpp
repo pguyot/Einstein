@@ -22,7 +22,7 @@
 // ==============================
 
 #include "TFLPrinterManager.h"
-#include "Emulator/Log/KPrintf.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 #include "Emulator/TMemory.h"
 
@@ -59,10 +59,9 @@ toBigEndian32(uint32_t v)
 // -------------------------------------------------------------------------- //
 //  * TFLPrinterManager(TLog*)
 // -------------------------------------------------------------------------- //
-TFLPrinterManager::TFLPrinterManager(TLog* inLog /* = nullptr */) :
-		TPrinterManager(inLog)
+TFLPrinterManager::TFLPrinterManager(void) :
+		TPrinterManager()
 {
-	(void) mLog;
 	//	setenv("CG_CONTEXT_SHOW_BACKTRACE", "1", 1);
 }
 
@@ -141,7 +140,7 @@ TFLPrinterManager::AsyncDelete()
 KUInt32
 TFLPrinterManager::Open(KUInt32 inDrvr)
 {
-	KPrintf("Open\n");
+	K_LOG_TRACE(Einstein::Log::Printer, "Open");
 	mDrvr = inDrvr;
 	return CallAsync(AsyncOpenCB);
 }
@@ -194,7 +193,7 @@ TFLPrinterManager::AsyncOpen()
 KUInt32
 TFLPrinterManager::Close(KUInt32 inDrvr)
 {
-	KPrintf("Close\n");
+	K_LOG_TRACE(Einstein::Log::Printer, "Close");
 	mDrvr = inDrvr;
 	return CallAsync(AsyncCloseCB);
 }
@@ -232,7 +231,7 @@ TFLPrinterManager::AsyncClose()
 KUInt32
 TFLPrinterManager::OpenPage(KUInt32 inDrvr)
 {
-	KPrintf("OpenPage\n");
+	K_LOG_TRACE(Einstein::Log::Printer, "OpenPage");
 	mDrvr = inDrvr;
 	return CallAsync(AsyncOpenPageCB);
 }
@@ -267,7 +266,7 @@ TFLPrinterManager::AsyncOpenPage()
 KUInt32
 TFLPrinterManager::ClosePage(KUInt32 inDrvr)
 {
-	KPrintf("ClosePage\n");
+	K_LOG_TRACE(Einstein::Log::Printer, "ClosePage");
 	mDrvr = inDrvr;
 	return CallAsync(AsyncClosePageCB);
 }
@@ -297,7 +296,7 @@ TFLPrinterManager::AsyncClosePage()
 KUInt32
 TFLPrinterManager::ImageBand(KUInt32 inDrvr, KUInt32 inBand, KUInt32 inRect)
 {
-	KPrintf("ImageBand\n");
+	K_LOG_TRACE(Einstein::Log::Printer, "ImageBand");
 	mDrvr = inDrvr;
 	(void) inRect;
 
@@ -420,7 +419,7 @@ TFLPrinterManager::CancelJob(KUInt32 inDrvr, KUInt32 inAsyncCancel)
 void
 TFLPrinterManager::GetPageInfo(KUInt32 inDrvr, KUInt32 inInfo)
 {
-	KPrintf("GetPageInfo\n");
+	K_LOG_TRACE(Einstein::Log::Printer, "GetPageInfo");
 	mDrvr = inDrvr;
 
 	mMemory->FastReadBuffer(inInfo, sizeof(mPageInfo), (KUInt8*) &mPageInfo);

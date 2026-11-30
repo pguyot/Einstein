@@ -199,7 +199,6 @@ public:
 	/// Constructor from the memory and the interrupt manager.
 	///
 	TDMAManager(
-		TLog* inLog,
 		TEmulator* inEmulator,
 		TMemory* inMemory,
 		TInterruptManager* inInterruptManager);
@@ -323,7 +322,6 @@ private:
 	/// \name Variables
 
 	/// Interface for logging.
-	TLog* mLog { nullptr };
 
 	/// Reference on the memory.
 	TMemory* mMemory { nullptr };

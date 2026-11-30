@@ -45,8 +45,7 @@ public:
 	///
 	/// Constructor.
 	///
-	TPtySerialPortManager(TLog* inLog,
-		TSerialPorts::EPortIndex inPortIx);
+	TPtySerialPortManager(TSerialPorts::EPortIndex inPortIx);
 
 	///
 	/// Destructor.

@@ -22,12 +22,11 @@
 // ==============================
 
 #include "Emulator/TARMProcessor.h"
-#include "Emulator/Log/KPrintf.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // POSIX
 #include <signal.h>
 #include <sys/types.h>
-
 
 // K
 #include <K/Streams/TStream.h>
@@ -47,11 +46,9 @@
 //  * TARMProcessor( TLog*, TMemory* )
 // -------------------------------------------------------------------------- //
 TARMProcessor::TARMProcessor(
-	TLog* inLog,
 	TMemory* inMemory) :
-		mLog(inLog),
 		mMemory(inMemory),
-		mNativePrimitives(inLog, inMemory)
+		mNativePrimitives(inMemory)
 {
 	mMemory->SetProcessor(this);
 	mNativePrimitives.SetProcessor(this);
@@ -160,16 +157,9 @@ TARMProcessor::SystemCoprocRegisterTransfer(KUInt32 inInstruction)
 				break;
 
 			default:
-				if (mLog)
-				{
-					mLog->FLogLine(
-						"Unimplemented CP#15 access mrc 15, %i, R%i, cr%i, cr%i, {%i}",
-						(int) CPOpc,
-						(int) Rd,
-						(int) CRn,
-						(int) CRm,
-						(int) CP);
-				}
+				K_LOG_WARN(Einstein::Log::CPU,
+					"Unimplemented CP#15 access mrc 15, %i, R%i, cr%i, cr%i, {%i}",
+					(int) CPOpc, (int) Rd, (int) CRn, (int) CRm, (int) CP);
 		}
 
 		if (Rd == kR15)
@@ -248,8 +238,7 @@ TARMProcessor::SystemCoprocRegisterTransfer(KUInt32 inInstruction)
 				if (((CRm == kR0) && (CP == 4))
 					|| ((CRm == kR8) && (CP == 2)))
 				{
-					if (mLog)
-						mLog->LogLine("Wait for Interrupt");
+					K_LOG_TRACE(Einstein::Log::CPU, "Wait for Interrupt");
 					mEmulator->BreakInMonitor();
 				} // else: cache functions.
 				break;
@@ -258,21 +247,15 @@ TARMProcessor::SystemCoprocRegisterTransfer(KUInt32 inInstruction)
 				// TLB (Translation Lookup Buffers) functions
 				// We don't have any TLB.
 				mMemory->InvalidateTLB();
-				//				if (mLog)
-				//					mLog->LogLine( "Write access to TLB functions" );
 				break;
 
 			case 9:
 				// Cache Lockdown register.
-				//				if (mLog)
-				//					mLog->LogLine( "Write access to Cache Lockdown register" );
 				break;
 
 			case 10:
 				// TLB Lockdown
 				// We don't have any TLB.
-				//				if (mLog)
-				//					mLog->LogLine( "Write access to TLB Lockdown register" );
 				break;
 
 			case 15:
@@ -286,42 +269,31 @@ TARMProcessor::SystemCoprocRegisterTransfer(KUInt32 inInstruction)
 					if (CRm == 1)
 					{
 						// Enable clock switching.
-						if (mLog)
-							mLog->LogLine("Enable clock switching");
+						K_LOG_TRACE(Einstein::Log::CPU, "Enable clock switching");
 						break;
 					} else if (CRm == 2)
 					{
 						// Disable clock switching.
-						if (mLog)
-							mLog->LogLine("Disable clock switching");
+						K_LOG_TRACE(Einstein::Log::CPU, "Disable clock switching");
 						break;
 					} else if (CRm == 4)
 					{
 						// Disable nMCLK output.
-						if (mLog)
-							mLog->LogLine("Disable nMCLK output");
+						K_LOG_TRACE(Einstein::Log::CPU, "Disable nMCLK output");
 						break;
 					} else if (CRm == 8)
 					{
 						// Wait for interrupt.
-						if (mLog)
-							mLog->LogLine("Wait for Interrupt");
+						K_LOG_TRACE(Einstein::Log::CPU, "Wait for Interrupt");
 						mEmulator->BreakInMonitor();
 						break;
 					}
 				}
 
 			default:
-				if (mLog)
-				{
-					mLog->FLogLine(
-						"Unimplemented CP#15 access mcr 15, %i, R%i, cr%i, cr%i, {%i}",
-						(int) CPOpc,
-						(int) Rd,
-						(int) CRn,
-						(int) CRm,
-						(int) CP);
-				}
+				K_LOG_WARN(Einstein::Log::CPU,
+					"Unimplemented CP#15 access mcr 15, %i, R%i, cr%i, cr%i, {%i}",
+					(int) CPOpc, (int) Rd, (int) CRn, (int) CRm, (int) CP);
 		}
 	}
 }
@@ -337,21 +309,14 @@ TARMProcessor::NativeCoprocRegisterTransfer(KUInt32 inInstruction)
 
 	if (inInstruction & 0x00100000)
 	{
-		if (mLog)
-		{
-			KUInt32 CRm = inInstruction & 0x0000000F;
-			KUInt32 CP = (inInstruction & 0x000000E0) >> 5;
-			KUInt32 CRn = (inInstruction & 0x000F0000) >> 16;
-			KUInt32 CPOpc = (inInstruction & 0x00E00000) >> 21;
+		KUInt32 CRm = inInstruction & 0x0000000F;
+		KUInt32 CP = (inInstruction & 0x000000E0) >> 5;
+		KUInt32 CRn = (inInstruction & 0x000F0000) >> 16;
+		KUInt32 CPOpc = (inInstruction & 0x00E00000) >> 21;
 
-			mLog->FLogLine(
-				"Unimplemented CP#10 access mcr 10, %i, R%i, cr%i, cr%i, {%i}",
-				(int) CPOpc,
-				(int) Rd,
-				(int) CRn,
-				(int) CRm,
-				(int) CP);
-		}
+		K_LOG_WARN(Einstein::Log::CPU,
+			"Unimplemented CP#10 access mcr 10, %i, R%i, cr%i, cr%i, {%i}",
+			(int) CPOpc, (int) Rd, (int) CRn, (int) CRm, (int) CP);
 	} else
 	{
 		// Store to co-processor.
@@ -374,8 +339,7 @@ TARMProcessor::NativeCoprocRegisterTransfer(KUInt32 inInstruction)
 void
 TARMProcessor::Reset(void)
 {
-	if (mLog)
-		mLog->LogLine("Reset");
+	K_LOG_INFO(Einstein::Log::CPU, "Reset");
 
 	BackupBankRegisters();
 	mSPSRsvc = GetCPSR();
@@ -492,7 +456,7 @@ void
 TARMProcessor::DataAbort(void)
 {
 #if 0
-	KPrintf("Data Abort at 0x%08lx, accessing 0x%08lx\n", mCurrentRegisters[kR15]-8, mMemory->GetFaultAddressRegister());
+	K_LOG_WARN(Einstein::Log::CPU, "Data Abort at 0x%08x, accessing 0x%08x", (unsigned int) (mCurrentRegisters[kR15] - 8), (unsigned int) mMemory->GetFaultAddressRegister());
 	FILE *f = fopen("/Users/matt/dev/Einstein/mmu.txt", "wb");
 	mMemory->FDump(f);
 	fclose(f);
@@ -730,11 +694,8 @@ TARMProcessor::SetCPSR(KUInt32 inNewValue)
 				break;
 
 			default:
-				if (mLog)
-				{
-					mLog->FLogLine(
-						"SetCPSR with unknown mode (%i)", (int) theMode);
-				}
+				K_LOG_WARN(Einstein::Log::CPU,
+					"SetCPSR with unknown mode (%i)", (int) theMode);
 				mEmulator->BreakInMonitor();
 		}
 	}
@@ -761,11 +722,8 @@ TARMProcessor::GetSPSR(void)
 
 		case kSystemMode:
 		default:
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Accessing SPSR in Unknown/System mode (%i)", (int) mMode);
-			}
+			K_LOG_WARN(Einstein::Log::CPU,
+				"Accessing SPSR in Unknown/System mode (%i)", (int) mMode);
 			mEmulator->BreakInMonitor();
 			return 0;
 
@@ -882,7 +840,7 @@ TARMProcessor::BackupBankRegisters(void)
 void
 TARMProcessor::ResetInterrupt(void)
 {
-	KPrintf("Reset Interrupt (Rebooting!)\n");
+	K_LOG_INFO(Einstein::Log::CPU, "Reset Interrupt (Rebooting!)");
 	mPendingInterrupts |= kResetInterrupt;
 }
 
@@ -936,15 +894,15 @@ TARMProcessor::ClearIRQInterrupt(void)
 void
 TARMProcessor::PrintRegisters(void)
 {
-	if (mLog)
+	if (K::Log::IsEnabled(Einstein::Log::CPU, K::LogLevel::Debug))
 	{
 		for (int indexRegisters = 0; indexRegisters < 16; indexRegisters++)
 		{
-			mLog->FLogLine("R%i = %.8X",
+			K_LOG_DEBUG(Einstein::Log::CPU, "R%i = %.8X",
 				indexRegisters,
 				(unsigned int) mCurrentRegisters[indexRegisters]);
 		}
-		mLog->FLogLine("CPSR = %.8X", (unsigned int) GetCPSR());
+		K_LOG_DEBUG(Einstein::Log::CPU, "CPSR = %.8X", (unsigned int) GetCPSR());
 	}
 }
 

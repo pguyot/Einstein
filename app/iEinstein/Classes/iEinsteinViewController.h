@@ -45,7 +45,6 @@ class TLog;
 	TROMImage* mROMImage;
 	TEmulator* mEmulator;
 	TPlatformManager* mPlatformManager;
-	TLog* mLog;
 	int lastKnownScreenResolution;
 }
 

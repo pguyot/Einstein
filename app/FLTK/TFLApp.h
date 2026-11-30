@@ -261,11 +261,7 @@ public:
 	// Start another Einstein that runs this machine (one machine per process).
 	void LaunchMachine(const char* inUUID);
 
-	// create a log file (used by the --log/-l command line option)
-	void CreateLog(const char* inPath);
-
 private:
-
 	// Find the card in the card list that was saved in a state file, -1 if none
 	long FindCardForState(KUInt32 inTag, const std::string& inImagePath);
 

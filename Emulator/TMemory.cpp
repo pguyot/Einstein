@@ -22,7 +22,7 @@
 // ==============================
 
 #include "Emulator/TMemory.h"
-#include "Emulator/Log/KPrintf.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // POSIX & ANSI C
 #include <bit>
@@ -31,7 +31,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
-
 
 #include <algorithm>
 #include <cstddef>
@@ -109,12 +108,10 @@ const int TMemory::kSerialNumberCRC[256] = {
 //  * TMemory( TLog*, KUInt8*, const char*, KUInt32 )
 // -------------------------------------------------------------------------- //
 TMemory::TMemory(
-	TLog* inLog,
 	KUInt8* inROMImageBuffer,
 	const char* inFlashPath,
 	KUInt32 inRAMSize /* = 4194304 */) :
-		mLog(inLog),
-		mFlash(inLog, inFlashPath, NULL),
+		mFlash(inFlashPath, NULL),
 		mROMImagePtr(inROMImageBuffer),
 		mRAMSize(inRAMSize),
 		mRAMEnd(TMemoryConsts::kRAMStart + inRAMSize),
@@ -128,12 +125,10 @@ TMemory::TMemory(
 //  * TMemory( TLog*, TROMImage*, const char*, KUInt32 )
 // -------------------------------------------------------------------------- //
 TMemory::TMemory(
-	TLog* inLog,
 	TROMImage* inROMImage,
 	const char* inFlashPath,
 	KUInt32 inRAMSize /* = 4194304 */) :
-		mLog(inLog),
-		mFlash(inLog, inFlashPath, inROMImage),
+		mFlash(inFlashPath, inROMImage),
 		mROMImagePtr(inROMImage->GetPointer()),
 		mROMImage(inROMImage),
 		mRAMSize(inRAMSize),
@@ -194,7 +189,7 @@ TMemory::SetEmulator(TEmulator* inEmulator)
 		int socketIx;
 		for (socketIx = 0; socketIx < kNbSockets; socketIx++)
 		{
-			mPCMCIACtrls[socketIx] = new TPCMCIAController(mLog, mEmulator, socketIx);
+			mPCMCIACtrls[socketIx] = new TPCMCIAController(mEmulator, socketIx);
 		}
 
 		ComputeSerialNumber(inEmulator->GetNewtonID());
@@ -228,8 +223,7 @@ TMemory::GetDirectPointerToRAM(VAddr inAddress, KUInt8** outPTR)
 	{
 		if (TranslateR(inAddress, theAddress))
 		{
-			if (mLog)
-				mLog->LogLine("MMU Translation failed");
+			K_LOG_WARN(Einstein::Log::Memory, "MMU Translation failed");
 			return true;
 		}
 	} else
@@ -242,8 +236,7 @@ TMemory::GetDirectPointerToRAM(VAddr inAddress, KUInt8** outPTR)
 		*outPTR = ((KUInt8*) (mRAMOffset + theAddress));
 	} else
 	{
-		if (mLog)
-			mLog->LogLine("Tried to load a buffer that is not in RAM");
+		K_LOG_WARN(Einstein::Log::Memory, "Tried to load a buffer that is not in RAM");
 		return true;
 	}
 
@@ -279,8 +272,7 @@ TMemory::GetDirectPointerToROMRAM(VAddr inAddress, const KUInt8** outPTR)
 		*outPTR = ((const KUInt8*) (mRAMOffset + theAddress));
 	} else
 	{
-		if (mLog)
-			mLog->LogLine("Tried to load a buffer that is not in RAM or ROM");
+		K_LOG_WARN(Einstein::Log::Memory, "Tried to load a buffer that is not in RAM or ROM");
 		return true;
 	}
 
@@ -755,7 +747,7 @@ TMemory::Read(VAddr inAddress, KUInt32& outWord)
 	{
 		if ((mWatchpoints[i].fAddress == inAddress) && (mWatchpoints[i].fMode & 1))
 		{
-			KPrintf("Watchpoint 0x%08X read around 0x%08X\n", (unsigned int) inAddress, (unsigned int) mProcessor->mCurrentRegisters[15]);
+			K_LOG_INFO(Einstein::Log::Memory, "Watchpoint 0x%08X read around 0x%08X", (unsigned int) inAddress, (unsigned int) mProcessor->mCurrentRegisters[15]);
 			mEmulator->BreakInMonitor();
 		}
 	}
@@ -798,7 +790,7 @@ TMemory::ReadAligned(VAddr inAddress, KUInt32& outWord)
 	{
 		if ((mWatchpoints[i].fAddress == inAddress) && (mWatchpoints[i].fMode & 1))
 		{
-			KPrintf("Watchpoint 0x%08X read around 0x%08X\n", (unsigned int) inAddress, (unsigned int) mProcessor->mCurrentRegisters[15]);
+			K_LOG_INFO(Einstein::Log::Memory, "Watchpoint 0x%08X read around 0x%08X", (unsigned int) inAddress, (unsigned int) mProcessor->mCurrentRegisters[15]);
 			mEmulator->BreakInMonitor();
 		}
 	}
@@ -852,13 +844,9 @@ TMemory::ReadP(PAddr inAddress, bool& outFault)
 	{
 		if (inAddress < TMemoryConsts::kFlashBank1)
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read word: Bus error at P0x%.8X",
-					(unsigned int) inAddress);
-				// mEmulator->BreakInMonitor();
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Read word: Bus error at P0x%.8X",
+				(unsigned int) inAddress);
+			// mEmulator->BreakInMonitor();
 			outFault = true;
 			return false;
 		} else if (inAddress < TMemoryConsts::kFlashBank1End)
@@ -867,23 +855,15 @@ TMemory::ReadP(PAddr inAddress, bool& outFault)
 				inAddress - TMemoryConsts::kFlashBank1,
 				0);
 #if debugFlash
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read flash (bank#1) at P0x%.8X = %.8X",
-					(unsigned int) inAddress,
-					(unsigned int) theResult);
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "Read flash (bank#1) at P0x%.8X = %.8X",
+				(unsigned int) inAddress,
+				(unsigned int) theResult);
 #endif
 			return theResult;
 		} else
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read word access to unknown bank #1 at P0x%.8X",
-					(unsigned int) inAddress);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Read word access to unknown bank #1 at P0x%.8X",
+				(unsigned int) inAddress);
 			// mEmulator->BreakInMonitor();
 			return 0;
 		}
@@ -904,12 +884,8 @@ TMemory::ReadP(PAddr inAddress, bool& outFault)
 	} else if (inAddress < TMemoryConsts::kHardwareBase)
 	{
 		// Bank #2
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read word access to unknown bank #2 at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read word access to unknown bank #2 at P0x%.8X",
+			(unsigned int) inAddress);
 		// mEmulator->BreakInMonitor();
 		return 0;
 	} else if (inAddress < TMemoryConsts::kExternalSerialBase)
@@ -999,24 +975,16 @@ TMemory::ReadP(PAddr inAddress, bool& outFault)
 			return mEmulator->GetPlatformManager()->GetVersion();
 		} else
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read word access to unknown bank #3 at P0x%.8X",
-					(unsigned int) inAddress);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Read word access to unknown bank #3 at P0x%.8X",
+				(unsigned int) inAddress);
 			// mEmulator->BreakInMonitor();
 			return 0;
 		}
 	} else if (inAddress < TMemoryConsts::kSerialEnd)
 	{
 		// Serial bank
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read word access to serial bank at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Read word access to serial bank at P0x%.8X",
+			(unsigned int) inAddress);
 		// mEmulator->BreakInMonitor();
 		return 0;
 	} else if (inAddress < TMemoryConsts::kFlashBank2)
@@ -1049,12 +1017,8 @@ TMemory::ReadP(PAddr inAddress, bool& outFault)
 			return (bit << 1);
 		} else
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read word access to unknown bank #4 at P0x%.8X",
-					(unsigned int) inAddress);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Read word access to unknown bank #4 at P0x%.8X",
+				(unsigned int) inAddress);
 			// mEmulator->BreakInMonitor();
 			return 0;
 		}
@@ -1064,23 +1028,15 @@ TMemory::ReadP(PAddr inAddress, bool& outFault)
 			inAddress - TMemoryConsts::kFlashBank2,
 			1);
 #if debugFlash
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read flash (bank#2) at P0x%.8X = %.8X",
-				(unsigned int) inAddress,
-				(unsigned int) theResult);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Read flash (bank#2) at P0x%.8X = %.8X",
+			(unsigned int) inAddress,
+			(unsigned int) theResult);
 #endif
 		return theResult;
 	} else if (inAddress < TMemoryConsts::kPCMCIA0Base)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read word access to unknown bank #5 at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read word access to unknown bank #5 at P0x%.8X",
+			(unsigned int) inAddress);
 		return 0;
 	} else if (inAddress < TMemoryConsts::kPCMCIA1Base)
 	{
@@ -1112,13 +1068,9 @@ TMemory::ReadP(PAddr inAddress, bool& outFault)
 #endif
 	} else
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read word: Bus error at P0x%.8X",
-				(unsigned int) inAddress);
-			// mEmulator->BreakInMonitor();
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read word: Bus error at P0x%.8X",
+			(unsigned int) inAddress);
+		// mEmulator->BreakInMonitor();
 		outFault = true;
 		return 0;
 	}
@@ -1137,13 +1089,9 @@ TMemory::ReadPAligned(PAddr inAddress, bool& outFault)
 	{
 		if (inAddress < TMemoryConsts::kFlashBank1)
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read word: Bus error at P0x%.8X",
-					(unsigned int) inAddress);
-				// mEmulator->BreakInMonitor();
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Read word: Bus error at P0x%.8X",
+				(unsigned int) inAddress);
+			// mEmulator->BreakInMonitor();
 			outFault = true;
 			return false;
 		} else if (inAddress < TMemoryConsts::kFlashBank1End)
@@ -1152,23 +1100,15 @@ TMemory::ReadPAligned(PAddr inAddress, bool& outFault)
 				inAddress - TMemoryConsts::kFlashBank1,
 				0);
 #if debugFlash
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read flash (bank#1) at P0x%.8X = %.8X",
-					(unsigned int) inAddress,
-					(unsigned int) theResult);
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "Read flash (bank#1) at P0x%.8X = %.8X",
+				(unsigned int) inAddress,
+				(unsigned int) theResult);
 #endif
 			return theResult;
 		} else
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read word access to unknown bank #1 at P0x%.8X",
-					(unsigned int) inAddress);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Read word access to unknown bank #1 at P0x%.8X",
+				(unsigned int) inAddress);
 			// mEmulator->BreakInMonitor();
 			return 0;
 		}
@@ -1179,12 +1119,8 @@ TMemory::ReadPAligned(PAddr inAddress, bool& outFault)
 	} else if (inAddress < TMemoryConsts::kHardwareBase)
 	{
 		// Bank #2
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read word access to unknown bank #2 at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read word access to unknown bank #2 at P0x%.8X",
+			(unsigned int) inAddress);
 		// mEmulator->BreakInMonitor();
 		return 0;
 	} else if (inAddress < TMemoryConsts::kExternalSerialBase)
@@ -1261,24 +1197,16 @@ TMemory::ReadPAligned(PAddr inAddress, bool& outFault)
 			return mEmulator->GetPlatformManager()->GetVersion();
 		} else
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read word access to unknown bank #3 at P0x%.8X",
-					(unsigned int) inAddress);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Read word access to unknown bank #3 at P0x%.8X",
+				(unsigned int) inAddress);
 			// mEmulator->BreakInMonitor();
 			return 0;
 		}
 	} else if (inAddress < TMemoryConsts::kSerialEnd)
 	{
 		// Serial bank
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read word access to serial bank at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Read word access to serial bank at P0x%.8X",
+			(unsigned int) inAddress);
 		// mEmulator->BreakInMonitor();
 		return 0;
 	} else if (inAddress < TMemoryConsts::kFlashBank2)
@@ -1311,12 +1239,8 @@ TMemory::ReadPAligned(PAddr inAddress, bool& outFault)
 			return (bit << 1);
 		} else
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read word access to unknown bank #4 at P0x%.8X",
-					(unsigned int) inAddress);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Read word access to unknown bank #4 at P0x%.8X",
+				(unsigned int) inAddress);
 			// mEmulator->BreakInMonitor();
 			return 0;
 		}
@@ -1326,23 +1250,15 @@ TMemory::ReadPAligned(PAddr inAddress, bool& outFault)
 			inAddress - TMemoryConsts::kFlashBank2,
 			1);
 #if debugFlash
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read flash (bank#2) at P0x%.8X = %.8X",
-				(unsigned int) inAddress,
-				(unsigned int) theResult);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Read flash (bank#2) at P0x%.8X = %.8X",
+			(unsigned int) inAddress,
+			(unsigned int) theResult);
 #endif
 		return theResult;
 	} else if (inAddress < TMemoryConsts::kPCMCIA0Base)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read word access to unknown bank #5 at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read word access to unknown bank #5 at P0x%.8X",
+			(unsigned int) inAddress);
 		return 0;
 	} else if (inAddress < TMemoryConsts::kPCMCIA1Base)
 	{
@@ -1374,13 +1290,9 @@ TMemory::ReadPAligned(PAddr inAddress, bool& outFault)
 #endif
 	} else
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read word: Bus error at P0x%.8X",
-				(unsigned int) inAddress);
-			// mEmulator->BreakInMonitor();
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read word: Bus error at P0x%.8X",
+			(unsigned int) inAddress);
+		// mEmulator->BreakInMonitor();
 		outFault = true;
 		return 0;
 	}
@@ -1407,12 +1319,8 @@ TMemory::ReadROMRAMP(PAddr inAddress, bool& outFault)
 		}
 	} else if (inAddress < TMemoryConsts::kRAMStart)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"ReadROMRAM between ROM & RAM at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "ReadROMRAM between ROM & RAM at P0x%.8X",
+			(unsigned int) inAddress);
 		mMMU.SetHardwareFault(inAddress);
 		outFault = true;
 		return 0;
@@ -1432,12 +1340,8 @@ TMemory::ReadROMRAMP(PAddr inAddress, bool& outFault)
 		}
 	} else
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"ReadROMRAM after mRAMEnd at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "ReadROMRAM after mRAMEnd at P0x%.8X",
+			(unsigned int) inAddress);
 		mMMU.SetHardwareFault(inAddress);
 		outFault = true;
 		return 0;
@@ -1456,7 +1360,7 @@ TMemory::ReadB(VAddr inAddress, KUInt8& outByte)
 	{
 		if ((mWatchpoints[i].fAddress == inAddress) && (mWatchpoints[i].fMode & 1))
 		{
-			KPrintf("Watchpoint 0x%08X read around 0x%08X\n", (unsigned int) inAddress, (unsigned int) mProcessor->mCurrentRegisters[15]);
+			K_LOG_INFO(Einstein::Log::Memory, "Watchpoint 0x%08X read around 0x%08X", (unsigned int) inAddress, (unsigned int) mProcessor->mCurrentRegisters[15]);
 			mEmulator->BreakInMonitor();
 		}
 	}
@@ -1506,33 +1410,21 @@ TMemory::ReadBP(PAddr inAddress, KUInt8& outByte)
 		}
 	} else if (inAddress < TMemoryConsts::kFlashBank1)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read byte: Bus error at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read byte: Bus error at P0x%.8X",
+			(unsigned int) inAddress);
 		return true;
 	} else if (inAddress < TMemoryConsts::kFlashBank1End)
 	{
 		outByte = mFlash.ReadB(inAddress - TMemoryConsts::kFlashBank1, 0);
 #if debugFlash
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read flash (bank#1) at P0x%.8X = %.2X",
-				(unsigned int) inAddress,
-				(unsigned int) outByte);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Read flash (bank#1) at P0x%.8X = %.2X",
+			(unsigned int) inAddress,
+			(unsigned int) outByte);
 #endif
 	} else if (inAddress < TMemoryConsts::kRAMStart)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read byte access to unknown bank #1 at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read byte access to unknown bank #1 at P0x%.8X",
+			(unsigned int) inAddress);
 		// mEmulator->BreakInMonitor();
 		outByte = 0;
 	} else if (inAddress < mRAMEnd)
@@ -1548,22 +1440,14 @@ TMemory::ReadBP(PAddr inAddress, KUInt8& outByte)
 		}
 	} else if (inAddress < TMemoryConsts::kHardwareBase)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read byte access to unknown bank #2 at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read byte access to unknown bank #2 at P0x%.8X",
+			(unsigned int) inAddress);
 		// mEmulator->BreakInMonitor();
 		outByte = 0;
 	} else if (inAddress < TMemoryConsts::kExternalSerialBase)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read byte access to unknown bank #3 at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read byte access to unknown bank #3 at P0x%.8X",
+			(unsigned int) inAddress);
 		// mEmulator->BreakInMonitor();
 		outByte = 0;
 	} else if (inAddress < TMemoryConsts::kSerialEnd)
@@ -1592,34 +1476,22 @@ TMemory::ReadBP(PAddr inAddress, KUInt8& outByte)
 		}
 	} else if (inAddress < TMemoryConsts::kFlashBank2)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read byte access to unknown bank #4 at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read byte access to unknown bank #4 at P0x%.8X",
+			(unsigned int) inAddress);
 		// mEmulator->BreakInMonitor();
 		outByte = 0;
 	} else if (inAddress < TMemoryConsts::kFlashBank2End)
 	{
 		outByte = mFlash.ReadB(inAddress - TMemoryConsts::kFlashBank2, 1);
 #if debugFlash
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read flash (bank#2) at P0x%.8X = %.2X",
-				(unsigned int) inAddress,
-				(unsigned int) outByte);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Read flash (bank#2) at P0x%.8X = %.2X",
+			(unsigned int) inAddress,
+			(unsigned int) outByte);
 #endif
 	} else if (inAddress < TMemoryConsts::kPCMCIA0Base)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read byte access to unknown bank #5 at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read byte access to unknown bank #5 at P0x%.8X",
+			(unsigned int) inAddress);
 		// mEmulator->BreakInMonitor();
 		outByte = 0;
 	} else if (inAddress < TMemoryConsts::kPCMCIA1Base)
@@ -1627,12 +1499,8 @@ TMemory::ReadBP(PAddr inAddress, KUInt8& outByte)
 #if kNbSockets > 0
 		if (mPCMCIACtrls[0] == NULL)
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read byte access to PCMCIA with missing controller, at P0x%.8X",
-					(unsigned int) inAddress);
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "Read byte access to PCMCIA with missing controller, at P0x%.8X",
+				(unsigned int) inAddress);
 			outByte = 0;
 		} else
 		{
@@ -1646,12 +1514,8 @@ TMemory::ReadBP(PAddr inAddress, KUInt8& outByte)
 #if kNbSockets > 1
 		if (mPCMCIACtrls[1] == NULL)
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read byte access to PCMCIA with missing controller, at P0x%.8X",
-					(unsigned int) inAddress);
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "Read byte access to PCMCIA with missing controller, at P0x%.8X",
+				(unsigned int) inAddress);
 			outByte = 0;
 		} else
 		{
@@ -1665,12 +1529,8 @@ TMemory::ReadBP(PAddr inAddress, KUInt8& outByte)
 #if kNbSockets > 2
 		if (mPCMCIACtrls[2] == NULL)
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read byte access to PCMCIA with missing controller, at P0x%.8X",
-					(unsigned int) inAddress);
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "Read byte access to PCMCIA with missing controller, at P0x%.8X",
+				(unsigned int) inAddress);
 			outByte = 0;
 		} else
 		{
@@ -1684,12 +1544,8 @@ TMemory::ReadBP(PAddr inAddress, KUInt8& outByte)
 #if kNbSockets > 3
 		if (mPCMCIACtrls[3] == NULL)
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Read byte access to PCMCIA with missing controller, at P0x%.8X",
-					(unsigned int) inAddress);
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "Read byte access to PCMCIA with missing controller, at P0x%.8X",
+				(unsigned int) inAddress);
 			outByte = 0;
 		} else
 		{
@@ -1700,12 +1556,8 @@ TMemory::ReadBP(PAddr inAddress, KUInt8& outByte)
 #endif
 	} else
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Read byte: Bus error at P0x%.8X",
-				(unsigned int) inAddress);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Read byte: Bus error at P0x%.8X",
+			(unsigned int) inAddress);
 		return true;
 	}
 
@@ -1729,7 +1581,7 @@ TMemory::Write(VAddr inAddress, KUInt32 inWord)
 	{
 		if ((mWatchpoints[i].fAddress == inAddress) && (mWatchpoints[i].fMode & 2))
 		{
-			KPrintf("Watchpoint 0x%08X written around 0x%08X\n", (unsigned int) inAddress, (unsigned int) mProcessor->mCurrentRegisters[15]);
+			K_LOG_INFO(Einstein::Log::Memory, "Watchpoint 0x%08X written around 0x%08X", (unsigned int) inAddress, (unsigned int) mProcessor->mCurrentRegisters[15]);
 			mEmulator->BreakInMonitor();
 		}
 	}
@@ -1769,7 +1621,7 @@ TMemory::WriteAligned(VAddr inAddress, KUInt32 inWord)
 	{
 		if ((mWatchpoints[i].fAddress == inAddress) && (mWatchpoints[i].fMode & 2))
 		{
-			KPrintf("Watchpoint 0x%08X written around 0x%08X\n", (unsigned int) inAddress, (unsigned int) mProcessor->mCurrentRegisters[15]);
+			K_LOG_INFO(Einstein::Log::Memory, "Watchpoint 0x%08X written around 0x%08X", (unsigned int) inAddress, (unsigned int) mProcessor->mCurrentRegisters[15]);
 			mEmulator->BreakInMonitor();
 		}
 	}
@@ -1807,44 +1659,28 @@ TMemory::WriteP(PAddr inAddress, KUInt32 inWord)
 	{
 		if (inAddress < TMemoryConsts::kHighROMEnd)
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Ignored write word access to ROM at P0x%.8X (%.8X)",
-					(unsigned int) inAddress,
-					(unsigned int) inWord);
-				// mEmulator->BreakInMonitor();
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "Ignored write word access to ROM at P0x%.8X (%.8X)",
+				(unsigned int) inAddress,
+				(unsigned int) inWord);
+			// mEmulator->BreakInMonitor();
 		} else if (inAddress < TMemoryConsts::kFlashBank1)
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Write word: Bus error at P0x%.8X (%.8X)",
-					(unsigned int) inAddress,
-					(unsigned int) inWord);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Write word: Bus error at P0x%.8X (%.8X)",
+				(unsigned int) inAddress,
+				(unsigned int) inWord);
 			return true;
 		} else if (inAddress < TMemoryConsts::kFlashBank1End)
 		{
 #if debugFlash
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Write word to flash (bank#1) (ignored) at P0x%.8X = %.8X",
-					(unsigned int) inAddress,
-					(unsigned int) inWord);
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "Write word to flash (bank#1) (ignored) at P0x%.8X = %.8X",
+				(unsigned int) inAddress,
+				(unsigned int) inWord);
 #endif
 		} else
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Write word access to unknown bank #1 at P0x%.8X (%.8X)",
-					(unsigned int) inAddress,
-					(unsigned int) inWord);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Write word access to unknown bank #1 at P0x%.8X (%.8X)",
+				(unsigned int) inAddress,
+				(unsigned int) inWord);
 			// mEmulator->BreakInMonitor();
 		}
 	} else if (inAddress < mRAMEnd)
@@ -1870,13 +1706,9 @@ TMemory::WriteP(PAddr inAddress, KUInt32 inWord)
 		mJIT.Invalidate(inAddress);
 	} else if (inAddress < TMemoryConsts::kHardwareBase)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write word access to unknown bank #2 at P0x%.8X (%.8X)",
-				(unsigned int) inAddress,
-				(unsigned int) inWord);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write word access to unknown bank #2 at P0x%.8X (%.8X)",
+			(unsigned int) inAddress,
+			(unsigned int) inWord);
 		//		if (inWord == 0x00000411)
 		//			mEmulator->BreakInMonitor();
 	} else if (inAddress < TMemoryConsts::kExternalSerialBase)
@@ -1920,13 +1752,6 @@ TMemory::WriteP(PAddr inAddress, KUInt32 inWord)
 		} else if (inAddress == TMemoryConsts::kHdWr_MatchReg3)
 		{
 			mInterruptManager->SetTimerMatchRegister(3, inWord);
-			//			if (mLog)
-			//			{
-			//				mLog->FLogLine(
-			//					"Set scheduler timer to %.8X (now = %.8X)",
-			//					(unsigned int) inWord,
-			//					(unsigned int) mInterruptManager->GetTimer() );
-			//			}
 		} else if (inAddress == TMemoryConsts::kHdWr_IntCtrlReg)
 		{
 			mInterruptManager->SetIntCtrlReg(inWord);
@@ -1953,25 +1778,17 @@ TMemory::WriteP(PAddr inAddress, KUInt32 inWord)
 			mInterruptManager->ClearGPIO(inWord);
 		} else
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Write word access to unknown bank #3 at P0x%.8X (%.8X)",
-					(unsigned int) inAddress,
-					(unsigned int) inWord);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Write word access to unknown bank #3 at P0x%.8X (%.8X)",
+				(unsigned int) inAddress,
+				(unsigned int) inWord);
 			// mEmulator->BreakInMonitor();
 		}
 	} else if (inAddress < TMemoryConsts::kSerialEnd)
 	{
 		// Serial bank
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write word access to serial bank at P0x%.8X (%.8X)",
-				(unsigned int) inAddress,
-				(unsigned int) inWord);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Write word access to serial bank at P0x%.8X (%.8X)",
+			(unsigned int) inAddress,
+			(unsigned int) inWord);
 		// mEmulator->BreakInMonitor();
 	} else if (inAddress < TMemoryConsts::kFlashBank2)
 	{
@@ -1981,47 +1798,28 @@ TMemory::WriteP(PAddr inAddress, KUInt32 inWord)
 		} else if (inAddress == TMemoryConsts::kHdWr_BankCtrlReg)
 		{
 			mBankCtrlRegister = inWord;
-			//			if (mLog)
-			//			{
-			//				mLog->FLogLine(
-			//					"Changed bank control register to %.8X",
-			//					(unsigned int) inWord );
-			//				mEmulator->BreakInMonitor();
-			//			}
 		} else if (inAddress == TMemoryConsts::kROMSerialChip)
 		{
 			// Ignore it.
 		} else
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Write word access to unknown bank #4 at P0x%.8X (%.8X)",
-					(unsigned int) inAddress,
-					(unsigned int) inWord);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Write word access to unknown bank #4 at P0x%.8X (%.8X)",
+				(unsigned int) inAddress,
+				(unsigned int) inWord);
 			// mEmulator->BreakInMonitor();
 		}
 	} else if (inAddress < TMemoryConsts::kFlashBank2End)
 	{
 #if debugFlash
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write word to flash (bank#2) (ignored) at P0x%.8X = %.8X",
-				(unsigned int) inAddress,
-				(unsigned int) inWord);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Write word to flash (bank#2) (ignored) at P0x%.8X = %.8X",
+			(unsigned int) inAddress,
+			(unsigned int) inWord);
 #endif
 	} else if (inAddress < TMemoryConsts::kPCMCIA0Base)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write word access to unknown bank #5 at P0x%.8X (%.8X)",
-				(unsigned int) inAddress,
-				(unsigned int) inWord);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write word access to unknown bank #5 at P0x%.8X (%.8X)",
+			(unsigned int) inAddress,
+			(unsigned int) inWord);
 		// mEmulator->BreakInMonitor();
 	} else if (inAddress < TMemoryConsts::kPCMCIA1Base)
 	{
@@ -2045,13 +1843,9 @@ TMemory::WriteP(PAddr inAddress, KUInt32 inWord)
 #endif
 	} else
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write word: Bus error at P0x%.8X (%.8X)",
-				(unsigned int) inAddress,
-				(unsigned int) inWord);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write word: Bus error at P0x%.8X (%.8X)",
+			(unsigned int) inAddress,
+			(unsigned int) inWord);
 		return true;
 	}
 
@@ -2068,44 +1862,28 @@ TMemory::WritePAligned(PAddr inAddress, KUInt32 inWord)
 	{
 		if (inAddress < TMemoryConsts::kHighROMEnd)
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Ignored write word access to ROM at P0x%.8X (%.8X)",
-					(unsigned int) inAddress,
-					(unsigned int) inWord);
-				// mEmulator->BreakInMonitor();
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "Ignored write word access to ROM at P0x%.8X (%.8X)",
+				(unsigned int) inAddress,
+				(unsigned int) inWord);
+			// mEmulator->BreakInMonitor();
 		} else if (inAddress < TMemoryConsts::kFlashBank1)
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Write word: Bus error at P0x%.8X (%.8X)",
-					(unsigned int) inAddress,
-					(unsigned int) inWord);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Write word: Bus error at P0x%.8X (%.8X)",
+				(unsigned int) inAddress,
+				(unsigned int) inWord);
 			return true;
 		} else if (inAddress < TMemoryConsts::kFlashBank1End)
 		{
 #if debugFlash
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Write word to flash (bank#1) (ignored) at P0x%.8X = %.8X",
-					(unsigned int) inAddress,
-					(unsigned int) inWord);
-			}
+			K_LOG_TRACE(Einstein::Log::Memory, "Write word to flash (bank#1) (ignored) at P0x%.8X = %.8X",
+				(unsigned int) inAddress,
+				(unsigned int) inWord);
 #endif
 		} else
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Write word access to unknown bank #1 at P0x%.8X (%.8X)",
-					(unsigned int) inAddress,
-					(unsigned int) inWord);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Write word access to unknown bank #1 at P0x%.8X (%.8X)",
+				(unsigned int) inAddress,
+				(unsigned int) inWord);
 			// mEmulator->BreakInMonitor();
 		}
 	} else if (inAddress < mRAMEnd)
@@ -2121,13 +1899,9 @@ TMemory::WritePAligned(PAddr inAddress, KUInt32 inWord)
 		mJIT.Invalidate(inAddress);
 	} else if (inAddress < TMemoryConsts::kHardwareBase)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write word access to unknown bank #2 at P0x%.8X (%.8X)",
-				(unsigned int) inAddress,
-				(unsigned int) inWord);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write word access to unknown bank #2 at P0x%.8X (%.8X)",
+			(unsigned int) inAddress,
+			(unsigned int) inWord);
 		//		if (inWord == 0x00000411)
 		//			mEmulator->BreakInMonitor();
 	} else if (inAddress < TMemoryConsts::kExternalSerialBase)
@@ -2171,13 +1945,6 @@ TMemory::WritePAligned(PAddr inAddress, KUInt32 inWord)
 		} else if (inAddress == TMemoryConsts::kHdWr_MatchReg3)
 		{
 			mInterruptManager->SetTimerMatchRegister(3, inWord);
-			//			if (mLog)
-			//			{
-			//				mLog->FLogLine(
-			//					"Set scheduler timer to %.8X (now = %.8X)",
-			//					(unsigned int) inWord,
-			//					(unsigned int) mInterruptManager->GetTimer() );
-			//			}
 		} else if (inAddress == TMemoryConsts::kHdWr_IntCtrlReg)
 		{
 			mInterruptManager->SetIntCtrlReg(inWord);
@@ -2204,25 +1971,17 @@ TMemory::WritePAligned(PAddr inAddress, KUInt32 inWord)
 			mInterruptManager->ClearGPIO(inWord);
 		} else
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Write word access to unknown bank #3 at P0x%.8X (%.8X)",
-					(unsigned int) inAddress,
-					(unsigned int) inWord);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Write word access to unknown bank #3 at P0x%.8X (%.8X)",
+				(unsigned int) inAddress,
+				(unsigned int) inWord);
 			// mEmulator->BreakInMonitor();
 		}
 	} else if (inAddress < TMemoryConsts::kSerialEnd)
 	{
 		// Serial bank
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write word access to serial bank at P0x%.8X (%.8X)",
-				(unsigned int) inAddress,
-				(unsigned int) inWord);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Write word access to serial bank at P0x%.8X (%.8X)",
+			(unsigned int) inAddress,
+			(unsigned int) inWord);
 		// mEmulator->BreakInMonitor();
 	} else if (inAddress < TMemoryConsts::kFlashBank2)
 	{
@@ -2232,47 +1991,28 @@ TMemory::WritePAligned(PAddr inAddress, KUInt32 inWord)
 		} else if (inAddress == TMemoryConsts::kHdWr_BankCtrlReg)
 		{
 			mBankCtrlRegister = inWord;
-			//			if (mLog)
-			//			{
-			//				mLog->FLogLine(
-			//					"Changed bank control register to %.8X",
-			//					(unsigned int) inWord );
-			//				mEmulator->BreakInMonitor();
-			//			}
 		} else if (inAddress == TMemoryConsts::kROMSerialChip)
 		{
 			// Ignore it.
 		} else
 		{
-			if (mLog)
-			{
-				mLog->FLogLine(
-					"Write word access to unknown bank #4 at P0x%.8X (%.8X)",
-					(unsigned int) inAddress,
-					(unsigned int) inWord);
-			}
+			K_LOG_WARN(Einstein::Log::Memory, "Write word access to unknown bank #4 at P0x%.8X (%.8X)",
+				(unsigned int) inAddress,
+				(unsigned int) inWord);
 			// mEmulator->BreakInMonitor();
 		}
 	} else if (inAddress < TMemoryConsts::kFlashBank2End)
 	{
 #if debugFlash
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write word to flash (bank#2) (ignored) at P0x%.8X = %.8X",
-				(unsigned int) inAddress,
-				(unsigned int) inWord);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Write word to flash (bank#2) (ignored) at P0x%.8X = %.8X",
+			(unsigned int) inAddress,
+			(unsigned int) inWord);
 #endif
 	} else if (inAddress < TMemoryConsts::kPCMCIA0Base)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write word access to unknown bank #5 at P0x%.8X (%.8X)",
-				(unsigned int) inAddress,
-				(unsigned int) inWord);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write word access to unknown bank #5 at P0x%.8X (%.8X)",
+			(unsigned int) inAddress,
+			(unsigned int) inWord);
 		// mEmulator->BreakInMonitor();
 	} else if (inAddress < TMemoryConsts::kPCMCIA1Base)
 	{
@@ -2296,13 +2036,9 @@ TMemory::WritePAligned(PAddr inAddress, KUInt32 inWord)
 #endif
 	} else
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write word: Bus error at P0x%.8X (%.8X)",
-				(unsigned int) inAddress,
-				(unsigned int) inWord);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write word: Bus error at P0x%.8X (%.8X)",
+			(unsigned int) inAddress,
+			(unsigned int) inWord);
 		return true;
 	}
 
@@ -2317,13 +2053,9 @@ TMemory::WriteRAMP(PAddr inAddress, KUInt32 inWord)
 {
 	if (inAddress < TMemoryConsts::kRAMStart)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"WriteRAM before TMemoryConsts::kRAMStart at P0x%.8X (%.8X)",
-				(unsigned int) inAddress,
-				(unsigned int) inWord);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "WriteRAM before TMemoryConsts::kRAMStart at P0x%.8X (%.8X)",
+			(unsigned int) inAddress,
+			(unsigned int) inWord);
 		return true;
 	} else if (inAddress < mRAMEnd)
 	{
@@ -2345,13 +2077,9 @@ TMemory::WriteRAMP(PAddr inAddress, KUInt32 inWord)
 		return false;
 	} else
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"WriteRAM after mRAMEnd at P0x%.8X (%.8X)",
-				(unsigned int) inAddress,
-				(unsigned int) inWord);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "WriteRAM after mRAMEnd at P0x%.8X (%.8X)",
+			(unsigned int) inAddress,
+			(unsigned int) inWord);
 		return true;
 	}
 }
@@ -2368,7 +2096,7 @@ TMemory::WriteB(VAddr inAddress, KUInt8 inByte)
 	{
 		if ((mWatchpoints[i].fAddress == inAddress) && (mWatchpoints[i].fMode & 2))
 		{
-			KPrintf("Watchpoint 0x%08X written around 0x%08X\n", (unsigned int) inAddress, (unsigned int) mProcessor->mCurrentRegisters[15]);
+			K_LOG_INFO(Einstein::Log::Memory, "Watchpoint 0x%08X written around 0x%08X", (unsigned int) inAddress, (unsigned int) mProcessor->mCurrentRegisters[15]);
 			mEmulator->BreakInMonitor();
 		}
 	}
@@ -2408,43 +2136,27 @@ TMemory::WriteBP(PAddr inAddress, KUInt8 inByte)
 {
 	if (inAddress < TMemoryConsts::kHighROMEnd)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Ignored write byte access to ROM at P0x%.8X (%.2X)",
-				(unsigned int) inAddress,
-				(unsigned int) inByte);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Ignored write byte access to ROM at P0x%.8X (%.2X)",
+			(unsigned int) inAddress,
+			(unsigned int) inByte);
 	} else if (inAddress < TMemoryConsts::kFlashBank1)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write byte: Bus error at P0x%.8X (%.2X)",
-				(unsigned int) inAddress,
-				(unsigned int) inByte);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write byte: Bus error at P0x%.8X (%.2X)",
+			(unsigned int) inAddress,
+			(unsigned int) inByte);
 		return true;
 	} else if (inAddress < TMemoryConsts::kFlashBank1End)
 	{
 #if debugFlash
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write byte to flash (bank#1) (ignored) at P0x%.8X = %.2X",
-				(unsigned int) inAddress,
-				(unsigned int) inByte);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Write byte to flash (bank#1) (ignored) at P0x%.8X = %.2X",
+			(unsigned int) inAddress,
+			(unsigned int) inByte);
 #endif
 	} else if (inAddress < TMemoryConsts::kRAMStart)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write byte access to unknown bank #1 at P0x%.8X (%.2X)",
-				(unsigned int) inAddress,
-				(unsigned int) inByte);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write byte access to unknown bank #1 at P0x%.8X (%.2X)",
+			(unsigned int) inAddress,
+			(unsigned int) inByte);
 		// mEmulator->BreakInMonitor();
 	} else if (inAddress < mRAMEnd)
 	{
@@ -2467,23 +2179,15 @@ TMemory::WriteBP(PAddr inAddress, KUInt8 inByte)
 		mJIT.Invalidate(inAddress);
 	} else if (inAddress < TMemoryConsts::kHardwareBase)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write byte access to unknown bank #2 at P0x%.8X (%.2X)",
-				(unsigned int) inAddress,
-				(unsigned int) inByte);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write byte access to unknown bank #2 at P0x%.8X (%.2X)",
+			(unsigned int) inAddress,
+			(unsigned int) inByte);
 		// mEmulator->BreakInMonitor();
 	} else if (inAddress < TMemoryConsts::kExternalSerialBase)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write byte access to unknown bank #3 at P0x%.8X = %.2X",
-				(unsigned int) inAddress,
-				(unsigned int) inByte);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write byte access to unknown bank #3 at P0x%.8X = %.2X",
+			(unsigned int) inAddress,
+			(unsigned int) inByte);
 		// mEmulator->BreakInMonitor();
 	} else if (inAddress < TMemoryConsts::kSerialEnd)
 	{
@@ -2510,34 +2214,22 @@ TMemory::WriteBP(PAddr inAddress, KUInt8 inByte)
 		}
 	} else if (inAddress < TMemoryConsts::kFlashBank2)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write byte access to unknown bank #4 at P0x%.8X = %.2X",
-				(unsigned int) inAddress,
-				(unsigned int) inByte);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write byte access to unknown bank #4 at P0x%.8X = %.2X",
+			(unsigned int) inAddress,
+			(unsigned int) inByte);
 		// mEmulator->BreakInMonitor();
 	} else if (inAddress < TMemoryConsts::kFlashBank2End)
 	{
 #if debugFlash
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write byte to flash (bank#2) (ignored) at P0x%.8X = %.2X",
-				(unsigned int) inAddress,
-				(unsigned int) inByte);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Write byte to flash (bank#2) (ignored) at P0x%.8X = %.2X",
+			(unsigned int) inAddress,
+			(unsigned int) inByte);
 #endif
 	} else if (inAddress < TMemoryConsts::kPCMCIA0Base)
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write byte access to unknown bank #5 at P0x%.8X (%.2X)",
-				(unsigned int) inAddress,
-				(unsigned int) inByte);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write byte access to unknown bank #5 at P0x%.8X (%.2X)",
+			(unsigned int) inAddress,
+			(unsigned int) inByte);
 		// mEmulator->BreakInMonitor();
 	} else if (inAddress < TMemoryConsts::kPCMCIA1Base)
 	{
@@ -2561,13 +2253,9 @@ TMemory::WriteBP(PAddr inAddress, KUInt8 inByte)
 #endif
 	} else
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Write byte: Bus error at P0x%.8X (%.2X)",
-				(unsigned int) inAddress,
-				(unsigned int) inByte);
-		}
+		K_LOG_WARN(Einstein::Log::Memory, "Write byte: Bus error at P0x%.8X (%.2X)",
+			(unsigned int) inAddress,
+			(unsigned int) inByte);
 		return true;
 	}
 
@@ -2623,26 +2311,18 @@ TMemory::WriteToFlash32Bits(KUInt32 inWord, KUInt32 inMask, KUInt32 inAddress)
 
 	if (TranslateAndCheckFlashAddress(inAddress, &theAddress))
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Out of bounds flash access at P0x%.8X (V0x%.8X)",
-				(unsigned int) theAddress,
-				(unsigned int) inAddress);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Out of bounds flash access at P0x%.8X (V0x%.8X)",
+			(unsigned int) theAddress,
+			(unsigned int) inAddress);
 		return true;
 	}
 
 #if debugFlash
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"WriteToFlash32Bits (word = %.8X, mask = %.8X, addr = V0x%.8X : P0x%.8X)",
-			(unsigned int) inWord,
-			(unsigned int) inMask,
-			(unsigned int) inAddress,
-			(unsigned int) theAddress);
-	}
+	K_LOG_TRACE(Einstein::Log::Memory, "WriteToFlash32Bits (word = %.8X, mask = %.8X, addr = V0x%.8X : P0x%.8X)",
+		(unsigned int) inWord,
+		(unsigned int) inMask,
+		(unsigned int) inAddress,
+		(unsigned int) theAddress);
 #endif
 
 	KUInt32 theOffset;
@@ -2672,26 +2352,18 @@ TMemory::WriteToFlash16Bits(KUInt32 inWord, KUInt32 inMask, KUInt32 inAddress)
 
 	if (TranslateAndCheckFlashAddress(inAddress, &theAddress))
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Out of bounds flash access at P0x%.8X (V0x%.8X)",
-				(unsigned int) theAddress,
-				(unsigned int) inAddress);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Out of bounds flash access at P0x%.8X (V0x%.8X)",
+			(unsigned int) theAddress,
+			(unsigned int) inAddress);
 		return true;
 	}
 
 #if debugFlash
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"WriteToFlash16Bits (word = %.8X, mask = %.8X, addr = V0x%.8X : P0x%.8X)",
-			(unsigned int) inWord,
-			(unsigned int) inMask,
-			(unsigned int) inAddress,
-			(unsigned int) theAddress);
-	}
+	K_LOG_TRACE(Einstein::Log::Memory, "WriteToFlash16Bits (word = %.8X, mask = %.8X, addr = V0x%.8X : P0x%.8X)",
+		(unsigned int) inWord,
+		(unsigned int) inMask,
+		(unsigned int) inAddress,
+		(unsigned int) theAddress);
 #endif
 
 	KUInt32 theOffset;
@@ -2729,25 +2401,17 @@ TMemory::EraseFlash(KUInt32 inAddress, KUInt32 inBlockSize)
 
 	if (TranslateAndCheckFlashAddress(inAddress, &theAddress))
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"Out of bounds flash access at P0x%.8X (V0x%.8X)",
-				(unsigned int) theAddress,
-				(unsigned int) inAddress);
-		}
+		K_LOG_TRACE(Einstein::Log::Memory, "Out of bounds flash access at P0x%.8X (V0x%.8X)",
+			(unsigned int) theAddress,
+			(unsigned int) inAddress);
 		return true;
 	}
 
 #if debugFlash
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"EraseFlash (addr = V0x%.8X : P0x%.8X, size = %.8X)",
-			(unsigned int) inAddress,
-			(unsigned int) theAddress,
-			(unsigned int) inBlockSize);
-	}
+	K_LOG_TRACE(Einstein::Log::Memory, "EraseFlash (addr = V0x%.8X : P0x%.8X, size = %.8X)",
+		(unsigned int) inAddress,
+		(unsigned int) theAddress,
+		(unsigned int) inBlockSize);
 #endif
 
 	// We assume that the whole block is within a single bank.

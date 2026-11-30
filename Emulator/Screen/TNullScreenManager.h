@@ -45,12 +45,11 @@ public:
 	/// \param inScreenIsLandscape	whether the physical screen is in landscape.
 	///
 	TNullScreenManager(
-		TLog* inLog = nullptr,
 		KUInt32 inPortraitWidth = kDefaultPortraitWidth,
 		KUInt32 inPortraitHeight = kDefaultPortraitHeight,
 		bool inFullScreen = false,
 		bool inScreenIsLandscape = true) :
-			TScreenManager(inLog, inPortraitWidth, inPortraitHeight, inFullScreen, inScreenIsLandscape) { };
+			TScreenManager(inPortraitWidth, inPortraitHeight, inFullScreen, inScreenIsLandscape) { };
 
 	///
 	/// Destructeur.

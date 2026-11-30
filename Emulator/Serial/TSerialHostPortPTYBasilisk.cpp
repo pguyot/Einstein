@@ -25,14 +25,14 @@ extern "C" {
 }
 
 #include "TSerialHostPortPTYBasilisk.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/TLog.h"
 
 TSerialHostPortPTYBasilisk::TSerialHostPortPTYBasilisk(
-	TLog* inLog,
 	KUInt32 inLocation,
 	const std::string& inPath,
 	TEmulator* inEmulator) :
-		TSerialHostPortPTY(inLog, inLocation, inPath, inEmulator, /* inStartWorker = */ false)
+		TSerialHostPortPTY(inLocation, inPath, inEmulator, /* inStartWorker = */ false)
 {
 	// ConfigureMaster() called from TSerialHostPortPTY constructor resolves to
 	// base method; re-run derived configuration now that object is fully constructed.
@@ -49,8 +49,8 @@ TSerialHostPortPTYBasilisk::ConfigureMaster()
 {
 	int packetMode = 1;
 	mPacketMode = (ioctl(mMain, TIOCPKT, &packetMode) == 0);
-	if (mLog && !mPacketMode)
-		mLog->FLogLine("TSerialHostPortPTYBasilisk: TIOCPKT unavailable on %s; Basilisk workaround disabled", mPath.c_str());
+	if (!mPacketMode)
+		K_LOG_WARN(Einstein::Log::Serial, "TSerialHostPortPTYBasilisk: TIOCPKT unavailable on %s; Basilisk workaround disabled", mPath.c_str());
 	mFlushDetectArmed = false;
 	mSawSetupFlush = false;
 }

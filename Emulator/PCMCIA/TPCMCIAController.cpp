@@ -22,7 +22,6 @@
 // ==============================
 
 #include "TPCMCIAController.h"
-#include "Emulator/Log/KPrintf.h"
 
 // ANSI C & POSIX
 #include <assert.h>
@@ -31,8 +30,9 @@
 #include "Emulator/TARMProcessor.h"
 #include "Emulator/TEmulator.h"
 #include "Emulator/TInterruptManager.h"
-#include "Emulator/Log/TLog.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/PCMCIA/TPCMCIACard.h"
+#include "K/Log/KLog.h"
 #include <K/Streams/TMemoryStream.h>
 #include <K/Streams/TStream.h>
 
@@ -51,10 +51,8 @@ static const KUInt32 kMaxCardStateSize = 64 * 1024 * 1024 + 4096;
 //  * TPCMCIAController( TLog*, TEmulator*, int )
 // -------------------------------------------------------------------------- //
 TPCMCIAController::TPCMCIAController(
-	TLog* inLog,
 	TEmulator* inEmulator,
 	int inSocketIx) :
-		mLog(inLog),
 		mIntManager(inEmulator->GetInterruptManager()),
 		mEmulator(inEmulator),
 		mSocketIx(inSocketIx)
@@ -74,17 +72,6 @@ TPCMCIAController::~TPCMCIAController(void)
 KUInt32
 TPCMCIAController::Read(KUInt32 inOffset)
 {
-#if DEBUGPCMCIA
-	if (mLog)
-	{
-		TARMProcessor* cpu = mEmulator->GetProcessor();
-		mLog->FLogLine(
-			"TPCMCIAController(pc=0x%08x): Read word access to PCMCIA #%i at +0x%.8X",
-			(unsigned int) cpu->mCurrentRegisters[15],
-			mSocketIx,
-			(unsigned int) inOffset);
-	}
-#endif
 	KUInt32 theResult = 0;
 	if (!(inOffset & ~kAttrEndMask))
 	{
@@ -149,19 +136,11 @@ TPCMCIAController::Read(KUInt32 inOffset)
 #if DEBUGPCMCIA
 	} else
 	{
-		if (mLog)
-		{
-			mLog->LogLine("TPCMCIAController: Unknown PCMCIA word register read access");
-			mEmulator->BreakInMonitor();
-		}
+
 #endif
 	}
 #if DEBUGPCMCIA
-	if (mLog)
-	{
-		if (inOffset >= kHdWr_Reg0000 && inOffset <= kHdWr_Reg4400)
-			LogRegister(inOffset, theResult);
-	}
+
 #endif
 
 	return theResult;
@@ -173,18 +152,12 @@ TPCMCIAController::Read(KUInt32 inOffset)
 void
 TPCMCIAController::Write(KUInt32 inOffset, KUInt32 inValue)
 {
-#if DEBUGPCMCIA
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"TPCMCIAController: Write word access to PCMCIA #%i at +0x%.8X (%.8X)",
-			mSocketIx,
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-		if (inOffset >= kHdWr_Reg0000 && inOffset <= kHdWr_Reg4400)
-			LogRegister(inOffset, inValue);
-	}
-#endif
+	K_LOG_TRACE(Einstein::Log::PCMCIA, "TPCMCIAController: Write word access to PCMCIA #%i at +0x%.8X (%.8X)",
+		mSocketIx,
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
+	if (inOffset >= kHdWr_Reg0000 && inOffset <= kHdWr_Reg4400)
+		LogRegister(inOffset, inValue);
 	if (!(inOffset & ~kAttrEndMask))
 	{
 		if (mCard)
@@ -260,15 +233,6 @@ TPCMCIAController::Write(KUInt32 inOffset, KUInt32 inValue)
 	} else if (inOffset == kHdWr_Reg4000)
 	{
 		mReg_4000 = inValue;
-#if DEBUGPCMCIA
-	} else
-	{
-		if (mLog)
-		{
-			mLog->LogLine("TPCMCIAController: Unknown PCMCIA word register write access");
-			mEmulator->BreakInMonitor();
-		}
-#endif
 	}
 }
 
@@ -278,15 +242,10 @@ TPCMCIAController::Write(KUInt32 inOffset, KUInt32 inValue)
 KUInt8
 TPCMCIAController::ReadB(KUInt32 inOffset)
 {
-#if DEBUGPCMCIA
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"TPCMCIAController: Read byte access to PCMCIA #%i at +0x%.8X",
-			mSocketIx,
-			(unsigned int) inOffset);
-	}
-#endif
+	K_LOG_TRACE(Einstein::Log::PCMCIA,
+		"TPCMCIAController: Read byte access to PCMCIA #%i at +0x%.8X",
+		mSocketIx,
+		(unsigned int) inOffset);
 	KUInt8 theResult = 0;
 	if (!(inOffset & ~kAttrEndMask))
 	{
@@ -306,15 +265,6 @@ TPCMCIAController::ReadB(KUInt32 inOffset)
 		{
 			theResult = mCard->ReadMemB(inOffset - kMemSpace);
 		}
-#if DEBUGPCMCIA
-	} else
-	{
-		if (mLog)
-		{
-			mLog->LogLine("TPCMCIAController: Unknown PCMCIA byte register read access");
-			mEmulator->BreakInMonitor();
-		}
-#endif
 	}
 
 	return theResult;
@@ -326,16 +276,11 @@ TPCMCIAController::ReadB(KUInt32 inOffset)
 void
 TPCMCIAController::WriteB(KUInt32 inOffset, KUInt8 inValue)
 {
-#if DEBUGPCMCIA
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"TPCMCIAController: Write byte access to PCMCIA #%i at +0x%.8X (%.8X)",
-			mSocketIx,
-			(unsigned int) inOffset,
-			(unsigned int) inValue);
-	}
-#endif
+	K_LOG_TRACE(Einstein::Log::PCMCIA,
+		"TPCMCIAController: Write byte access to PCMCIA #%i at +0x%.8X (%.8X)",
+		mSocketIx,
+		(unsigned int) inOffset,
+		(unsigned int) inValue);
 	if (!(inOffset & ~kAttrEndMask))
 	{
 		if (mCard)
@@ -354,15 +299,6 @@ TPCMCIAController::WriteB(KUInt32 inOffset, KUInt8 inValue)
 		{
 			mCard->WriteMemB(inOffset - kMemSpace, inValue);
 		}
-#if DEBUGPCMCIA
-	} else
-	{
-		if (mLog)
-		{
-			mLog->LogLine("TPCMCIAController: Unknown PCMCIA byte register write access");
-			mEmulator->BreakInMonitor();
-		}
-#endif
 	}
 }
 
@@ -443,8 +379,9 @@ TPCMCIAController::TransferState(TStream* inStream)
 			inStream->Transfer(theData.data(), &theSize);
 		if (theSavedTag != theCardTag)
 		{
-			KPrintf("PCMCIA socket %d: the state was saved with a different card (or none). "
-					"The card state is not loaded.\n",
+			K_LOG_WARN(Einstein::Log::PCMCIA,
+				"PCMCIA socket %d: the state was saved with a different card (or none). "
+				"The card state is not loaded.",
 				mSocketIx);
 		} else if (mCard && theSize > 0)
 		{
@@ -507,12 +444,6 @@ TPCMCIAController::RemoveCard(void)
 void
 TPCMCIAController::RaiseInterrupt(int inVector)
 {
-	if (mLog)
-	{
-		mLog->FLogLine("TPCMCIAController: mReg_0000 = %.4X", (unsigned int) mReg_0000);
-		mLog->FLogLine("                   mIntCtrlReg = %.4X", (unsigned int) mIntCtrlReg);
-		mLog->FLogLine("                   mReg_0C00 = %.4X", (unsigned int) mReg_0C00);
-	}
 
 	mReg_0000 |= inVector;
 
@@ -578,267 +509,265 @@ TPCMCIAController::LatchPinChanges(KUInt32 inOldPins, KUInt32 inNewPins)
 void
 TPCMCIAController::LogRegister(KUInt32 reg, KUInt32 v)
 {
+	if (!K::Log::IsEnabled(Einstein::Log::PCMCIA, K::LogLevel::Trace))
+		return;
 	(void) reg;
 	(void) v;
-#if 0
-	if (!mLog)
-		return;
-
 	char logInterrupts = 0;
-	switch (reg) {
+	switch (reg)
+	{
 		case kHdWr_Reg0000:
-			mLog->FLogLine("---- PCMCIA Register 0000 (0x%04x) - active interrupts", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 0000 (0x%04x) - active interrupts", v);
 			logInterrupts = 1;
 			break;
 		case kHdWr_IntCtrlReg:
-			mLog->FLogLine("---- PCMCIA Register 0400 (0x%04x) - enabled interrupts", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 0400 (0x%04x) - enabled interrupts", v);
 			logInterrupts = 1;
 			break;
 		case kHdWr_Reg0800:
-			mLog->FLogLine("---- PCMCIA Register 0800 (0x%04x) - interrupts ?", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 0800 (0x%04x) - interrupts ?", v);
 			logInterrupts = 1;
 			break;
 		case kHdWr_Reg0C00:
-			mLog->FLogLine("---- PCMCIA Register 0C00 (0x%04x) - promote interrupts to FIQ", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 0C00 (0x%04x) - promote interrupts to FIQ", v);
 			logInterrupts = 1;
 			break;
 		case kHdWr_Reg1000:
-			mLog->FLogLine("---- PCMCIA Register 1000 (0x%04x) - interrupt on rising edge", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 1000 (0x%04x) - interrupt on rising edge", v);
 			logInterrupts = 1;
 			break;
 		case kHdWr_Reg1400:
-			mLog->FLogLine("---- PCMCIA Register 1400 (0x%04x) - interrupt on falling edge", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 1400 (0x%04x) - interrupt on falling edge", v);
 			logInterrupts = 1;
 			break;
 		case kHdWr_Reg1800:
-			mLog->FLogLine("---- PCMCIA Register 1800 (0x%04x) - interrupt causes wakeup", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 1800 (0x%04x) - interrupt causes wakeup", v);
 			logInterrupts = 1;
 			break;
 		case kHdWr_Reg1C00:
-			mLog->FLogLine("---- PCMCIA Register 1c00 (0x%04x) - Pin access", v);
-			mLog->FLogLine("  63/BVD1/-STSCHG/-PDTAG = %d", (v&k1C00_Pin63_46)!=0);
-			mLog->FLogLine("     62/BVD2/-SPKR/-DASP = %d", (v&k1C00_Pin62_45)!=0);
-			mLog->FLogLine("                 36/-CD1 = %d", (v&k1C00_Pin36_26)!=0);
-			mLog->FLogLine("                 67/-CD2 = %d", (v&k1C00_Pin67_25)!=0);
-			mLog->FLogLine("                  43/VS1 = %d", (v&k1C00_Pin43_33)!=0);
-			mLog->FLogLine("                  57/VS2 = %d", (v&k1C00_Pin57_40)!=0);
-			mLog->FLogLine("            61/REG/VDREQ = %d", (v&k1C00_Pin61_44)!=0);
-			mLog->FLogLine("          07/-CE1/VPCTL1 = %d", (v&k1C00_Pin07_07)!=0);
-			mLog->FLogLine("          42/-CE2/VPCTL2 = %d", (v&k1C00_Pin42_32)!=0);
-			mLog->FLogLine("           33/WP/-IOIS16 = %d", (v&k1C00_Pin33_24)!=0);
-			mLog->FLogLine("        16/RDY/-BSY/IREQ = %d", (v&k1C00_Pin16_37)!=0);
-			mLog->FLogLine("           FIFOThreshold = %d", (v&k1C00_VWrFIFOThreshld)!=0);
-			mLog->FLogLine("               FIFOEmpty = %d", (v&k1C00_VWrFIFOEmpty)!=0);
-			mLog->FLogLine("              Write Fail = %d", (v&k1C00_VWriteFailure)!=0);
-			mLog->FLogLine("               Read Fail = %d", (v&k1C00_VReadFailure)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x8000)!=0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 1c00 (0x%04x) - Pin access", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "  63/BVD1/-STSCHG/-PDTAG = %d", (v & k1C00_Pin63_46) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "     62/BVD2/-SPKR/-DASP = %d", (v & k1C00_Pin62_45) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                 36/-CD1 = %d", (v & k1C00_Pin36_26) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                 67/-CD2 = %d", (v & k1C00_Pin67_25) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                  43/VS1 = %d", (v & k1C00_Pin43_33) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                  57/VS2 = %d", (v & k1C00_Pin57_40) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "            61/REG/VDREQ = %d", (v & k1C00_Pin61_44) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "          07/-CE1/VPCTL1 = %d", (v & k1C00_Pin07_07) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "          42/-CE2/VPCTL2 = %d", (v & k1C00_Pin42_32) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "           33/WP/-IOIS16 = %d", (v & k1C00_Pin33_24) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "        16/RDY/-BSY/IREQ = %d", (v & k1C00_Pin16_37) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "           FIFOThreshold = %d", (v & k1C00_VWrFIFOThreshld) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "               FIFOEmpty = %d", (v & k1C00_VWrFIFOEmpty) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "              Write Fail = %d", (v & k1C00_VWriteFailure) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "               Read Fail = %d", (v & k1C00_VReadFailure) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x8000) != 0);
 			break;
 		case kHdWr_Reg2000:
-			mLog->FLogLine("---- PCMCIA Register 2000 (0x%04x) - FIFO", v);
-			mLog->FLogLine("                      ?? = %d", (v&0x0001)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0002)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0004)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0008)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0008)!=0);
-			mLog->FLogLine("  k2000_RdWrQueueCtrl = 0x%02x", (v&0x001f));
-			mLog->FLogLine("     k2000_EndianConvert = %d", (v&0x0020)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0040)!=0);
-			mLog->FLogLine("    k2000_HandshakeReady = %d", (v&0x0080)!=0);
-			mLog->FLogLine("        k2000_Assembly32 = %d", (v&0x0100)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0200)!=0);
-			mLog->FLogLine("          k2000_SwapSize = %d", (v&0x0400)!=0);
-			mLog->FLogLine("       k2000_DynamicSwap = %d", (v&0x0800)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x1000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x2000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x4000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x8000)!=0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 2000 (0x%04x) - FIFO", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0001) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0002) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0004) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0008) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0008) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "  k2000_RdWrQueueCtrl = 0x%02x", (v & 0x001f));
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "     k2000_EndianConvert = %d", (v & 0x0020) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0040) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    k2000_HandshakeReady = %d", (v & 0x0080) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "        k2000_Assembly32 = %d", (v & 0x0100) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0200) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "          k2000_SwapSize = %d", (v & 0x0400) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "       k2000_DynamicSwap = %d", (v & 0x0800) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x1000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x2000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x4000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x8000) != 0);
 			break;
 		case kHdWr_Reg2400:
-			mLog->FLogLine("---- PCMCIA Register 2400 (0x%04x) - pin access and direction", v);
-			mLog->FLogLine("                      ?? = %d", (v&0x0001)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0002)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0004)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0008)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0010)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0020)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0040)!=0);
-			mLog->FLogLine("      k2400_NoByteAccess = %d", (v&0x0080)!=0);
-			mLog->FLogLine("          k2400_SelectIO = %d", (v&0x0100)!=0);
-			mLog->FLogLine("    k2400_SWWriteProtect = %d", (v&0x0200)!=0);
-			mLog->FLogLine("         k2400_EnableBus = %d", (v&0x0400)!=0);
-			mLog->FLogLine("    k2400_EnableResetOut = %d", (v&0x0800)!=0);
-			mLog->FLogLine("       k2400_ResetPCMCIA = %d", (v&0x1000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x2000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x4000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x8000)!=0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 2400 (0x%04x) - pin access and direction", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0001) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0002) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0004) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0008) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0010) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0020) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0040) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "      k2400_NoByteAccess = %d", (v & 0x0080) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "          k2400_SelectIO = %d", (v & 0x0100) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    k2400_SWWriteProtect = %d", (v & 0x0200) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "         k2400_EnableBus = %d", (v & 0x0400) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    k2400_EnableResetOut = %d", (v & 0x0800) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "       k2400_ResetPCMCIA = %d", (v & 0x1000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x2000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x4000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x8000) != 0);
 			break;
 		case kHdWr_Reg2800:
-			mLog->FLogLine("---- PCMCIA Register 2800 (0x%04x) - pullups and power", v);
-			mLog->FLogLine("                      ?? = %d", (v&0x0001)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0002)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0004)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0008)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0010)!=0);
-			mLog->FLogLine("             k2800_VccOn = %d", (v&0x0020)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0040)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0080)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0100)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0200)!=0);
-			mLog->FLogLine("   SetPullupControl = 0x%04x", (v&0x7C00));
-			mLog->FLogLine("                      ?? = %d", (v&0x8000)!=0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 2800 (0x%04x) - pullups and power", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0001) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0002) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0004) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0008) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0010) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "             k2800_VccOn = %d", (v & 0x0020) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0040) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0080) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0100) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0200) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "   SetPullupControl = 0x%04x", (v & 0x7C00));
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x8000) != 0);
 			break;
 		case kHdWr_Reg2C00:
-			mLog->FLogLine("---- PCMCIA Register 2C00 (0x%04x) - power, pin access", v);
-			mLog->FLogLine("                      ?? = %d", (v&0x0001)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0002)!=0);
-			mLog->FLogLine("                 k2C00_VppOn = %d", (v&0x0004)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0008)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0010)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0020)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0040)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0080)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0100)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0200)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0400)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0800)!=0);
-			mLog->FLogLine("            k2C00_VS1Out = %d", (v&0x1000)!=0);
-			mLog->FLogLine("            k2C00_VS2Out = %d", (v&0x2000)!=0);
-			mLog->FLogLine("            k2C00_VS1Dir = %d", (v&0x4000)!=0);
-			mLog->FLogLine("            k2C00_VS2Dir = %d", (v&0x8000)!=0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 2C00 (0x%04x) - power, pin access", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0001) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0002) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                 k2C00_VppOn = %d", (v & 0x0004) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0008) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0010) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0020) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0040) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0080) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0100) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0200) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0400) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0800) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "            k2C00_VS1Out = %d", (v & 0x1000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "            k2C00_VS2Out = %d", (v & 0x2000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "            k2C00_VS1Dir = %d", (v & 0x4000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "            k2C00_VS2Dir = %d", (v & 0x8000) != 0);
 			break;
 		case kHdWr_Reg3000:
-			mLog->FLogLine("---- PCMCIA Register 3000 (0x%04x) - memory speed", v);
-			mLog->FLogLine("       Memory Speed = 0x%04x", (v&0x003f));
-			mLog->FLogLine("                      ?? = %d", (v&0x0040)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0080)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0100)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0200)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0400)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0800)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x1000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x2000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x4000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x8000)!=0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 3000 (0x%04x) - memory speed", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "       Memory Speed = 0x%04x", (v & 0x003f));
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0040) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0080) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0100) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0200) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0400) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0800) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x1000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x2000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x4000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x8000) != 0);
 			break;
 		case kHdWr_Reg3400:
-			mLog->FLogLine("---- PCMCIA Register 3400 (0x%04x) - ??", v);
-			mLog->FLogLine("                      ?? = %d", (v&0x0001)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0002)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0004)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0008)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0010)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0020)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0040)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0080)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0100)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0200)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0400)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0800)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x1000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x2000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x4000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x8000)!=0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 3400 (0x%04x) - ??", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0001) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0002) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0004) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0008) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0010) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0020) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0040) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0080) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0100) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0200) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0400) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0800) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x1000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x2000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x4000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x8000) != 0);
 			break;
 		case kHdWr_Reg3800:
-			mLog->FLogLine("---- PCMCIA Register 3800 (0x%04x) - I/O speed", v);
-			mLog->FLogLine("          I/O Speed = 0x%04x", (v&0x003f));
-			mLog->FLogLine("                      ?? = %d", (v&0x0040)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0080)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0100)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0200)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0400)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0800)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x1000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x2000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x4000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x8000)!=0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 3800 (0x%04x) - I/O speed", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "          I/O Speed = 0x%04x", (v & 0x003f));
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0040) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0080) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0100) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0200) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0400) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0800) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x1000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x2000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x4000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x8000) != 0);
 			break;
 		case kHdWr_Reg3C00:
-			mLog->FLogLine("---- PCMCIA Register 3C00 (0x%04x) - ??", v);
-			mLog->FLogLine("                      ?? = %d", (v&0x0001)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0002)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0004)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0008)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0010)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0020)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0040)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0080)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0100)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0200)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0400)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0800)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x1000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x2000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x4000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x8000)!=0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 3C00 (0x%04x) - ??", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0001) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0002) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0004) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0008) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0010) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0020) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0040) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0080) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0100) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0200) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0400) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0800) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x1000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x2000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x4000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x8000) != 0);
 			break;
 		case kHdWr_Reg4000:
-			mLog->FLogLine("---- PCMCIA Register 4000 (0x%04x) - ??", v);
-			mLog->FLogLine("                      ?? = %d", (v&0x0001)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0002)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0004)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0008)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0010)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0020)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0040)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0080)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0100)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0200)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0400)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0800)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x1000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x2000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x4000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x8000)!=0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 4000 (0x%04x) - ??", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0001) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0002) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0004) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0008) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0010) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0020) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0040) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0080) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0100) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0200) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0400) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0800) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x1000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x2000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x4000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x8000) != 0);
 			break;
 		case kHdWr_Reg4400:
-			mLog->FLogLine("---- PCMCIA Register 4400 (0x%04x) - ??", v);
-			mLog->FLogLine("                      ?? = %d", (v&0x0001)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0002)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0004)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0008)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0010)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0020)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0040)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0080)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0100)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0200)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0400)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x0800)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x1000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x2000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x4000)!=0);
-			mLog->FLogLine("                      ?? = %d", (v&0x8000)!=0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "---- PCMCIA Register 4400 (0x%04x) - ??", v);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0001) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0002) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0004) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0008) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0010) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0020) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0040) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0080) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0100) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0200) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0400) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x0800) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x1000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x2000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x4000) != 0);
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "                      ?? = %d", (v & 0x8000) != 0);
 			break;
 	}
-	if (logInterrupts) {
+	if (logInterrupts)
+	{
 		if (v & kSocketBusyIntVector)
-			mLog->FLogLine("    kSocketBusyIntVector = 1");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    kSocketBusyIntVector = 1");
 		if (v & kSocketStatusChangedIntVector)
-			mLog->FLogLine("    kSocketStatusChangedIntVector = 1");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    kSocketStatusChangedIntVector = 1");
 		if (v & kSocketCardDetectedIntVector)
-			mLog->FLogLine("    kSocketCardDetectedIntVector = 1");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    kSocketCardDetectedIntVector = 1");
 		if (v & kSocketCardLockIntVector)
-			mLog->FLogLine("    kSocketCardLockIntVector = 1");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    kSocketCardLockIntVector = 1");
 		if (v & kSocketCardIREQIntVector)
-			mLog->FLogLine("    kSocketCardIREQIntVector = 1");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    kSocketCardIREQIntVector = 1");
 		if (v & kSocketSpeakerIntVector)
-			mLog->FLogLine("    kSocketSpeakerIntVector = 1");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    kSocketSpeakerIntVector = 1");
 		if (v & kSocketDREQIntVector)
-			mLog->FLogLine("    kSocketDREQIntVector = 1");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    kSocketDREQIntVector = 1");
 		if (v & kSocketWPIntVector)
-			mLog->FLogLine("    kSocketWPIntVector = 1");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    kSocketWPIntVector = 1");
 		if (v & kSocketReadFailureIntVector)
-			mLog->FLogLine("    kSocketReadFailureIntVector = 1");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    kSocketReadFailureIntVector = 1");
 		if (v & kSocketWriteFailureIntVector)
-			mLog->FLogLine("    kSocketWriteFailureIntVector = 1");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    kSocketWriteFailureIntVector = 1");
 		if (v & kSocketWrFIFOEmptyIntVector)
-			mLog->FLogLine("    kSocketWrFIFOEmptyIntVector = 1");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    kSocketWrFIFOEmptyIntVector = 1");
 		if (v & kSocketWrFIFOThreshldIntVector)
-			mLog->FLogLine("    kSocketWrFIFOThreshldIntVector = 1");
+			K_LOG_TRACE(Einstein::Log::PCMCIA, "    kSocketWrFIFOThreshldIntVector = 1");
 	}
-	mLog->FLogLine("");
-#endif
 }
 
 // ============================================================= //

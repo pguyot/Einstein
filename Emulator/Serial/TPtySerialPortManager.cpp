@@ -29,8 +29,8 @@ static constexpr int kTxMicrosecondsPerByte = 90; // Newton to pseudo terminal
 static constexpr int kRxMicrosecondsPerByte = 90; // pseudo terminal to Newton
 
 #include "TPtySerialPortManager.h"
-#include "Emulator/Log/KPrintf.h"
 #include "app/TPathHelper.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // POSIX
 #include <signal.h>
@@ -68,9 +68,8 @@ static constexpr std::chrono::milliseconds kReadErrorDelay { 100 };
 // For example, opening /dev/ptyp0 as a local will give access to the
 // corresponding remote port /dev/ttyp0.
 // -------------------------------------------------------------------------- //
-TPtySerialPortManager::TPtySerialPortManager(TLog* inLog,
-	TSerialPorts::EPortIndex inPortIx) :
-		TBasicSerialPortManager(inLog, inPortIx),
+TPtySerialPortManager::TPtySerialPortManager(TSerialPorts::EPortIndex inPortIx) :
+		TBasicSerialPortManager(inPortIx),
 		mTxThrottle(kTxMicrosecondsPerByte),
 		mRxThrottle(kRxMicrosecondsPerByte)
 {
@@ -180,7 +179,7 @@ TPtySerialPortManager::RunDMA()
 	mPtyPort = open(mPtyName, O_RDWR | O_NOCTTY | O_NONBLOCK);
 	if (mPtyPort == -1)
 	{
-		KPrintf("***** Error opening pseudo terminal %s - %s (%d).\n", mPtyName, strerror(errno), errno);
+		K_LOG_ERROR(Einstein::Log::Serial, "Error opening pseudo terminal %s - %s (%d)", mPtyName, strerror(errno), errno);
 		return;
 	}
 	tcflush(mPtyPort, TCIOFLUSH);
@@ -189,7 +188,7 @@ TPtySerialPortManager::RunDMA()
 	int err = pipe(mPipe);
 	if (err == -1)
 	{
-		KPrintf("***** Error opening pipe - %s (%d).\n", strerror(errno), errno);
+		K_LOG_ERROR(Einstein::Log::Serial, "Error opening pipe - %s (%d)", strerror(errno), errno);
 		return;
 	}
 	// Neither end blocks: the emulator thread must never wait for the worker
@@ -201,7 +200,7 @@ TPtySerialPortManager::RunDMA()
 	int ptErr = ::pthread_create(&mDMAThread, nullptr, &SHandleDMA, this);
 	if (ptErr != 0)
 	{
-		KPrintf("***** Error creating pthread - %s (%d).\n", strerror(ptErr), ptErr);
+		K_LOG_ERROR(Einstein::Log::Serial, "Error creating pthread - %s (%d)", strerror(ptErr), ptErr);
 		return;
 	}
 	mDMAIsRunning = true;
@@ -263,7 +262,8 @@ TPtySerialPortManager::HandleDMA()
 			FD_SET(mPtyPort, &writeFDs);
 		int maxFD = (mPtyPort > mPipe[0]) ? mPtyPort : mPipe[0];
 
-		struct timeval tv { };
+		struct timeval tv {
+		};
 		if (timeout >= 0)
 		{
 			tv.tv_sec = (time_t) (timeout / 1000000);
@@ -273,7 +273,7 @@ TPtySerialPortManager::HandleDMA()
 		if (ret == -1)
 		{
 			if (errno != EINTR)
-				KPrintf("***** Error waiting for pseudo terminal %s - %s (%d).\n", mPtyName, strerror(errno), errno);
+				K_LOG_ERROR(Einstein::Log::Serial, "Error waiting for pseudo terminal %s - %s (%d)", mPtyName, strerror(errno), errno);
 			continue;
 		}
 		bool canRead = watchRead && FD_ISSET(mPtyPort, &readFDs);
@@ -399,7 +399,7 @@ TPtySerialPortManager::HandleDMAReceive()
 		// the error only once.
 		if (n == -1 && !mReadErrorReported)
 		{
-			KPrintf("***** Error reading from serial port %s - %s (%d).\n", mPtyName, strerror(errno), errno);
+			K_LOG_ERROR(Einstein::Log::Serial, "Error reading from serial port %s - %s (%d)", mPtyName, strerror(errno), errno);
 			mReadErrorReported = true;
 		}
 		mReadRetryTime = Clock::now() + kReadErrorDelay;

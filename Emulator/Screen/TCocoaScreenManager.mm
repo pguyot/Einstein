@@ -35,13 +35,12 @@
 // -------------------------------------------------------------------------- //
 TCocoaScreenManager::TCocoaScreenManager(
 	CocoaScreenProxy* inProxy,
-	id inEmulatorApp,
-	TLog* inLog /* = nil */,
+	id inEmulatorApp/* = nil */,
 	KUInt32 inPortraitWidth /* = kDefaultPortraitWidth */,
 	KUInt32 inPortraitHeight /* = kDefaultPortraitHeight */,
 	bool inFullScreen /* = false */,
 	bool inScreenIsLandscape /* = false */) :
-		TScreenManager(inLog, inPortraitWidth, inPortraitHeight, inFullScreen, inScreenIsLandscape),
+		TScreenManager(inPortraitWidth, inPortraitHeight, inFullScreen, inScreenIsLandscape),
 		mProxy(inProxy),
 		mEmulatorApp(inEmulatorApp),
 		mEmulatorWindow(NULL),

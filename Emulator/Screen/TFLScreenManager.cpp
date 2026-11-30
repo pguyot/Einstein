@@ -620,16 +620,13 @@ TFLScreenManager::GetScreenSize(
 //  * TFLScreenManager( TLog* )
 // -------------------------------------------------------------------------- //
 TFLScreenManager::TFLScreenManager(
-	TFLApp* inApp,
-	TLog* inLog /* = nullptr */,
+	TFLApp* inApp/* = nullptr */,
 	KUInt32 inPortraitWidth /* = kDefaultPortraitWidth */,
 	KUInt32 inPortraitHeight /* = kDefaultPortraitHeight */,
 	bool inFullScreen /* = false */,
 	bool inScreenIsLandscape /* = true */,
 	EOrientation inOrientation /* = kOrientation_Default */) :
-		TScreenManager(
-			inLog,
-			inPortraitWidth,
+		TScreenManager(inPortraitWidth,
 			inPortraitHeight,
 			inFullScreen,
 			inScreenIsLandscape),

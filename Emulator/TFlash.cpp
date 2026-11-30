@@ -35,6 +35,7 @@
 #include <K/Streams/TStream.h>
 
 // Einstein
+#include "Log/EinsteinLog.h"
 #include "Log/TLog.h"
 #include "ROM/TROMImage.h"
 
@@ -60,10 +61,8 @@
 //  * TFlash( TLog*, const char* )
 // -------------------------------------------------------------------------- //
 TFlash::TFlash(
-	TLog* inLog,
 	const char* inFlashPath,
 	TROMImage* inROMImage) :
-		mLog(inLog),
 		mFlashFile(
 			inFlashPath,
 			kFlashBank1Size + kFlashBank2Size,
@@ -117,14 +116,12 @@ TFlash::TFlash(
 					nullChecksums = true;
 				}
 
-				if (mLog)
-				{
-					mLog->FLogLine(
-						"Checksum mismatch %i:%.8X-%.8X",
-						(int) indexChecksum,
-						(unsigned int) theWord,
-						(unsigned int) checksums[indexChecksum]);
-				}
+				K_LOG_WARN(
+					Einstein::Log::Memory,
+					"Flash checksum mismatch %i:%.8X-%.8X",
+					(int) indexChecksum,
+					(unsigned int) theWord,
+					(unsigned int) checksums[indexChecksum]);
 
 				Write(
 					checksums[indexChecksum],
@@ -137,10 +134,7 @@ TFlash::TFlash(
 
 	if (nullChecksums || mFlashFile.GetCreated())
 	{
-		if (mLog)
-		{
-			mLog->LogLine("Starting from an empty flash");
-		}
+		K_LOG_INFO(Einstein::Log::Memory, "Starting from an empty flash");
 
 		// Fill the empty flash with proper data on block 0.
 		Write(0x444C4453, 0xFFFFFFFF, 0x00000000, 0); // "DLDS", sig?

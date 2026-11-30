@@ -23,6 +23,8 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include "Emulator/Log/EinsteinLog.h"
+
 // -------------------------------------------------------------------------- //
 // Constantes
 // -------------------------------------------------------------------------- //
@@ -33,6 +35,12 @@
 int
 main(int argc, const char* argv[])
 {
+	Einstein::Log::Init();
+	for (int i = 1; i < argc;)
+	{
+		int consumed = Einstein::Log::HandleArg(argc, argv, i);
+		i += (consumed > 0) ? consumed : 1;
+	}
 	return NSApplicationMain(argc, argv);
 }
 

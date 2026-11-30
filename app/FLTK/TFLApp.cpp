@@ -176,7 +176,6 @@ Developer's Documentation: Basic Ideas, Basic Features, Detailed Class Reference
  */
 
 #include <K/Defines/KDefinitions.h>
-#include "Emulator/Log/KPrintf.h"
 
 #include "TFLApp.h"
 #include "TFLAppUI.h"
@@ -196,7 +195,6 @@ Developer's Documentation: Basic Ideas, Basic Features, Detailed Class Reference
 #include <time.h>
 
 // C++17
-#include <algorithm>
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -240,8 +238,8 @@ Developer's Documentation: Basic Ideas, Basic Features, Detailed Class Reference
 #include "Emulator/EinsteinConfig.h"
 #include "Emulator/TEmulator.h"
 #include "Emulator/TMemory.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/TBufferLog.h"
-#include "Emulator/Log/TFileLog.h"
 #include "Emulator/Log/TLog.h"
 #include "Emulator/Log/TStdOutLog.h"
 #include "Emulator/Network/TNetworkManager.h"
@@ -255,13 +253,13 @@ Developer's Documentation: Basic Ideas, Basic Features, Detailed Class Reference
 #include "Emulator/ROM/TAIFROMImageWithREXes.h"
 #include "Emulator/ROM/TFlatROMImageWithREX.h"
 #include "Emulator/ROM/TROMImage.h"
-#include "app/FLTK/TFLFileLock.h"
-#include "app/FLTK/TFLSpecialKeys.h"
 #include "Emulator/Screen/TFLScreenManager.h"
 #include "Emulator/Serial/TSerialPortDriver.h"
 #include "Emulator/Serial/TSerialPortDriverTcpClient.h"
 #include "Emulator/Serial/TSerialPorts.h"
 #include "Emulator/Sound/TNullSoundManager.h"
+#include "app/FLTK/TFLFileLock.h"
+#include "app/FLTK/TFLSpecialKeys.h"
 
 // Http Client GET
 #undef min
@@ -319,10 +317,10 @@ TFLApp::~TFLApp(void)
 	delete mScreenManager;
 	delete mSoundManager;
 	delete mNetworkManager;
+	delete mMonitor;
 	delete mLog;
 	delete mMonitorLog;
 	delete mROMImage;
-	delete mMonitor;
 	delete mSymbolList;
 	delete mFLSettings;
 }
@@ -344,12 +342,10 @@ TFLApp::Run(int argc, char* argv[])
 
 	InitSettings();
 
-	// mLog = new TStdOutLog();
-
 	bool hidemouse = (bool) mFLSettings->hideMouse;
 
-	KPrintf("Welcome to Einstein console.\n");
-	KPrintf("This is %s.\n", VERSION_STRING);
+	K_LOG_INFO(Einstein::Log::App, "Welcome to Einstein console.");
+	K_LOG_INFO(Einstein::Log::App, "This is %s.", VERSION_STRING);
 
 	static char theROMImagePath[FL_PATH_MAX + 1];
 
@@ -371,7 +367,7 @@ TFLApp::Run(int argc, char* argv[])
 		{
 			// Don't run another machine instead: a script would change the
 			// wrong flash without noticing.
-			KPrintf("There is no machine \"%s\".\n", sRequestedMachine.c_str());
+			K_LOG_ERROR(Einstein::Log::App, "There is no machine \"%s\".", sRequestedMachine.c_str());
 			fl_alert("There is no machine \"%s\".", sRequestedMachine.c_str());
 			::exit(1);
 		}
@@ -450,7 +446,7 @@ TFLApp::Run(int argc, char* argv[])
 
 	InitNetwork();
 
-	TFLPrinterManager* printerManager = new TFLPrinterManager(mLog);
+	TFLPrinterManager* printerManager = new TFLPrinterManager();
 
 	// MP2000: 1MB Dynamic RAM, 4MB Flash RAM
 	// MP2100: 4MB Dynamic RAM, 4MB Flash RAM
@@ -462,9 +458,9 @@ TFLApp::Run(int argc, char* argv[])
 	int ramPages = std::clamp(mFLSettings->mMachine->RAMSize, 16, 253);
 	ramPages -= (ramPages + 2) % 3;
 	if (ramPages != mFLSettings->mMachine->RAMSize)
-		KPrintf("RAM size changed from %d to %d pages of 64 KB, so the ROM's RAM test passes.\n",
+		K_LOG_WARN(Einstein::Log::App, "RAM size changed from %d to %d pages of 64 KB, so the ROM's RAM test passes.",
 			mFLSettings->mMachine->RAMSize, ramPages);
-	mEmulator = new TEmulator(mLog, mROMImage, theFlashPath,
+	mEmulator = new TEmulator(mROMImage, theFlashPath,
 		mSoundManager, mScreenManager, mNetworkManager,
 		ramPages << 16, printerManager);
 
@@ -826,7 +822,6 @@ TFLApp::UserActionToggleBacklight()
 {
 	mPlatformManager->SendBacklightEvent();
 }
-
 
 /**
  Install a package from a file.
@@ -1801,17 +1796,10 @@ HandleArgument(int argc, char** argv, int& i)
 		i += 2;
 		return 2;
 	}
-	if (strncmp(argv[i], "--log=", 6) == 0)
+	if (int consumed = Einstein::Log::HandleArg(argc, argv, i); consumed > 0)
 	{
-		gApp->CreateLog(&argv[i][6]);
-		i += 1;
-		return 1;
-	}
-	if ((strcmp(argv[i], "--log") == 0 || strcmp(argv[i], "-l") == 0) && i + 1 < argc && argv[i + 1][0] != '-')
-	{
-		gApp->CreateLog(argv[i + 1]);
-		i += 2;
-		return 2;
+		i += consumed;
+		return consumed;
 	}
 	return 0;
 }
@@ -1819,10 +1807,11 @@ HandleArgument(int argc, char** argv, int& i)
 void
 TFLApp::InitFLTK(int argc, char** argv)
 {
+	Einstein::Log::Init();
 	Fl::scheme("gtk+");
 	int i = 1;
 	if (Fl::args(argc, argv, i, HandleArgument) < argc)
-		Fl::error("Options are:\n --machine <uuid or name>\n --log=<path>, --log <path>, or -l <path>\n%s", Fl::help);
+		Fl::error("Options are:\n --machine <uuid or name>\n --log-level=<spec> or --log-level <spec>\n --log=<path>, --log <path>, or -l <path> (default: stderr)\n%s", Fl::help);
 	Fl::get_system_colors();
 	Fl::use_high_res_GL(1);
 	Fl::visual(FL_RGB);
@@ -1845,13 +1834,13 @@ void
 TFLApp::InitSound()
 {
 #if HAVE_WAVEOUT
-	mSoundManager = new TWaveSoundManager(mLog);
+	mSoundManager = new TWaveSoundManager();
 #elif HAVE_PULSEAUDIO
-	mSoundManager = new TPulseAudioSoundManager(mLog);
+	mSoundManager = new TPulseAudioSoundManager();
 #elif HAVE_COREAUDIO
-	mSoundManager = new TCoreAudioSoundManager(mLog);
+	mSoundManager = new TCoreAudioSoundManager();
 #else
-	mSoundManager = new TNullSoundManager(mLog);
+	mSoundManager = new TNullSoundManager();
 #endif
 }
 
@@ -1859,9 +1848,9 @@ void
 TFLApp::InitNetwork()
 {
 #if HAVE_SOCKETS
-	mNetworkManager = new TUsermodeNetwork(mLog);
+	mNetworkManager = new TUsermodeNetwork();
 #else
-	mNetworkManager = new TNullNetworkManager(mLog);
+	mNetworkManager = new TNullNetworkManager();
 #endif
 }
 
@@ -1953,7 +1942,7 @@ TFLApp::InitScreen()
 		wMenuItemFullscreen->deactivate();
 
 	wAppWindow->begin();
-	TFLScreenManager* flScreenManager = new TFLScreenManager(this, mLog, portraitWidth, portraitHeight, false, false, orientation);
+	TFLScreenManager* flScreenManager = new TFLScreenManager(this, portraitWidth, portraitHeight, false, false, orientation);
 	mNewtonScreen = flScreenManager->GetWidget();
 	mScreenManager = flScreenManager;
 	mNewtonScreen->resize(0, emulatorScreenY, windowWidth, windowHeight);
@@ -2118,7 +2107,7 @@ TFLApp::LoadFastStartState()
 	std::vector<TEmulator::SStateCard> cards;
 	if (!TEmulator::ReadStateCards(path.c_str(), cards))
 	{
-		KPrintf("Fast start: %s is damaged or from another Einstein version.\n", path.c_str());
+		K_LOG_WARN(Einstein::Log::App, "Fast start: %s is damaged or from another Einstein version.", path.c_str());
 		(void) ::remove(path.c_str());
 		return kFastStartNone;
 	}
@@ -2131,7 +2120,7 @@ TFLApp::LoadFastStartState()
 			continue;
 		long index = FindCardForState(cards[slot].fTag, cards[slot].fImagePath);
 		if (index == -1)
-			KPrintf("Fast start: the card %s is not in the card list.\n", cards[slot].fImagePath.c_str());
+			K_LOG_WARN(Einstein::Log::App, "Fast start: the card %s is not in the card list.", cards[slot].fImagePath.c_str());
 		else
 			UserActionPCCard((int) slot, index);
 	}
@@ -2140,13 +2129,13 @@ TFLApp::LoadFastStartState()
 	(void) ::remove(path.c_str());
 	if (loaded)
 	{
-		KPrintf("Fast start: continuing where Einstein was quit.\n");
+		K_LOG_INFO(Einstein::Log::App, "Fast start: continuing where Einstein was quit.");
 		return kFastStartLoaded;
 	}
 
 	// Start over as after a normal launch, in case part of the state was
 	// loaded before an error.
-	KPrintf("Fast start: the saved state was not loaded, booting normally.\n");
+	K_LOG_INFO(Einstein::Log::App, "Fast start: the saved state was not loaded, booting normally.");
 	mEmulator->GetMemory()->ClearRAM();
 	mEmulator->ResetState();
 	return kFastStartFailed;
@@ -2209,7 +2198,7 @@ TFLApp::SaveFastStartStateTimer(void* inData)
 				}
 			} else if (elapsed > 10.0)
 			{
-				KPrintf("Quit: the Newton did not fall asleep, quitting anyway.\n");
+				K_LOG_WARN(Einstein::Log::App, "Quit: the Newton did not fall asleep, quitting anyway.");
 				done = true;
 			}
 			break;
@@ -2223,7 +2212,7 @@ TFLApp::SaveFastStartStateTimer(void* inData)
 				app->mFastStartSaveStepStart = SecondsNow();
 			} else if (elapsed > 5.0)
 			{
-				KPrintf("Fast start: the monitor is busy, no state saved.\n");
+				K_LOG_WARN(Einstein::Log::App, "Fast start: the monitor is busy, no state saved.");
 				done = true;
 			}
 			break;
@@ -2231,11 +2220,11 @@ TFLApp::SaveFastStartStateTimer(void* inData)
 			if (app->mMonitor->IsHalted() && !app->mMonitor->IsStateRequestPending())
 			{
 				if (!TFileStream::Exists(FastStartFilePath().c_str()))
-					KPrintf("Fast start: could not save the state.\n");
+					K_LOG_WARN(Einstein::Log::App, "Fast start: could not save the state.");
 				done = true;
 			} else if (elapsed > 10.0)
 			{
-				KPrintf("Fast start: saving did not finish, quitting anyway.\n");
+				K_LOG_WARN(Einstein::Log::App, "Fast start: saving did not finish, quitting anyway.");
 				done = true;
 			}
 			break;
@@ -2262,13 +2251,6 @@ void
 TFLApp::InitMonitor(const char* theROMImagePath)
 {
 	mMonitorLog = new TBufferLog();
-#if !NDEBUG
-#ifdef _WIN32
-	mMonitorLog->OpenLog("C:/user/micro/Einstein_log.txt");
-#else
-	mMonitorLog->OpenLog("/tmp/Einstein_log.txt");
-#endif
-#endif
 
 	char theSymbolListOrMonitorRcPath[FL_PATH_MAX + 1];
 	strncpy(theSymbolListOrMonitorRcPath, theROMImagePath, FL_PATH_MAX);
@@ -2280,7 +2262,7 @@ TFLApp::InitMonitor(const char* theROMImagePath)
 	theMonitor->SetWindowTitle(std::string("Einstein Monitor \xE2\x80\x93 ") + mFLSettings->mMachine->GetName());
 	mMonitor = theMonitor;
 
-	KPrintf("Booting... (Monitor enabled)\n");
+	K_LOG_INFO(Einstein::Log::App, "Booting... (Monitor enabled)");
 }
 
 /**
@@ -2303,20 +2285,6 @@ TFLApp::EmulatorThreadEntry()
 		if (!gApp->mEmulationEnded)
 			gApp->UserActionQuit();
 	});
-}
-
-/**
- Create a file for logging all important events at runtime.
- */
-void
-TFLApp::CreateLog(const char* inFilePath)
-{
-	if (mLog)
-	{
-		KPrintf("A log already exists (--monitor & --log are exclusive)\n");
-		::exit(1);
-	}
-	mLog = new TFileLog(inFilePath);
 }
 
 /**
@@ -2366,7 +2334,6 @@ TFLApp::CreateScreenManager(
 #endif
 
 		mScreenManager = new TFLScreenManager(this,
-			mLog,
 			theWidth,
 			theHeight,
 			inFullScreen,
@@ -2418,7 +2385,7 @@ TFLApp::DeferredOnPowerRestored()
 T_ROM_INJECTION(0x00146938, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "Log Exception")
 {
 	KSInt32 ex = (KSInt32) ioCPU->GetRegister(0);
-	KPrintf("Exception %d\n", ex);
+	K_LOG_ERROR(Einstein::Log::App, "Exception %d", ex);
 	if (gToolkit)
 		gToolkit->printErrNo(ex);
 	return ioUnit;
@@ -2583,7 +2550,7 @@ clip_callback(int source, void* data)
 	(void) data;
 	if (source == 1)
 	{
-		KPrintf("Clipboard: \"%s\"\n", (char*) data);
+		K_LOG_DEBUG(Einstein::Log::App, "Clipboard: \"%s\"", (char*) data);
 	}
 }
 

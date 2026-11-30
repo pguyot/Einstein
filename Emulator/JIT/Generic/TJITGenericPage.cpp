@@ -22,8 +22,8 @@
 // ==============================
 
 #include <K/Defines/KDefinitions.h>
-#include "Emulator/Log/KPrintf.h"
 #include "Emulator/JIT/JIT.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 #ifdef JITTARGET_GENERIC
 
@@ -105,7 +105,7 @@ TJITGenericPage::Init(
 	if (unitCrsr > gMaxUnitsCount)
 	{
 		gMaxUnitsCount = unitCrsr;
-		KPrintf("Max units count = %i\n", unitCrsr);
+		K_LOG_TRACE(Einstein::Log::CPU, "Max units count = %i", unitCrsr);
 	}
 #endif
 }
@@ -229,18 +229,18 @@ TJITGenericPage::Translate(
 
 // NOTICE: maximum number of units for an instruction is set to 6.....
 
-#define __PutTest_packet(func)           \
-	switch (inDelta)                     \
-	{                                    \
-		__PutTest_line(func, 2);         \
-		__PutTest_line(func, 3);         \
-		__PutTest_line(func, 4);         \
-		__PutTest_line(func, 5);         \
-		__PutTest_line(func, 6);         \
-		__PutTest_line(func, 7);         \
-		default:                         \
-			KPrintf("Test overflow!\n"); \
-			abort();                     \
+#define __PutTest_packet(func)                                 \
+	switch (inDelta)                                           \
+	{                                                          \
+		__PutTest_line(func, 2);                               \
+		__PutTest_line(func, 3);                               \
+		__PutTest_line(func, 4);                               \
+		__PutTest_line(func, 5);                               \
+		__PutTest_line(func, 6);                               \
+		__PutTest_line(func, 7);                               \
+		default:                                               \
+			K_LOG_FATAL(Einstein::Log::CPU, "Test overflow!"); \
+			abort();                                           \
 	}
 
 inline void

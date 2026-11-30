@@ -62,7 +62,7 @@ public:
 	/// \param inLog				log interface (can be null)
 	/// \param inScreenManager		screen interface (can be null)
 	///
-	TPlatformManager(TLog* inLog = nullptr, TScreenManager* inScreenManager = nullptr);
+	TPlatformManager(TScreenManager* inScreenManager = nullptr);
 
 	///
 	/// Destructor.
@@ -195,7 +195,11 @@ public:
 	/// How often NewtonOS has started booting since launch (counted by
 	/// ResetEventQueueLocks(), which the REx calls once per boot).
 	///
-	KUInt32 GetBootCount() const { return mBootCount; }
+	KUInt32
+	GetBootCount() const
+	{
+		return mBootCount;
+	}
 
 	///
 	/// Is the event queue still locked because NewtonOS is booting?
@@ -368,7 +372,6 @@ private:
 	// \name Variables
 
 	/// Reference to the log.
-	TLog* mLog { nullptr };
 
 	/// Reference to the emulator
 	TEmulator* mEmulator { nullptr };

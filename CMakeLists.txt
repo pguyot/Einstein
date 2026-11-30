@@ -187,7 +187,7 @@ endif ()
 FetchContent_Declare(
 	cDCL
 	GIT_REPOSITORY https://github.com/ekoeppen/cDCL.git
-	GIT_TAG        3.2.5
+	GIT_TAG        3.3.1
 	${_cdcl_exclude}
 )
 FetchContent_MakeAvailable(cDCL)

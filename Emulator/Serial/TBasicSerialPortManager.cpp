@@ -22,8 +22,8 @@
 // ==============================
 
 #include "TBasicSerialPortManager.h"
-#include "Emulator/Log/KPrintf.h"
 #include "app/TPathHelper.h"
+#include "Emulator/Log/EinsteinLog.h"
 #include <K/Streams/TStream.h>
 
 // POSIX
@@ -499,9 +499,8 @@ int main() {
 //		port, especially for mobile devices over the USB tether.
 // -------------------------------------------------------------------------- //
 TBasicSerialPortManager::TBasicSerialPortManager(
-	TLog* inLog,
 	TSerialPorts::EPortIndex inPortIx) :
-		TSerialPortDriver(inLog, inPortIx)
+		TSerialPortDriver(inPortIx)
 {
 }
 
@@ -692,16 +691,14 @@ TBasicSerialPortManager::TransferState(TStream* inStream)
 void
 TBasicSerialPortManager::WriteRegister(KUInt32 inOffset, KUInt8 inValue)
 {
-	//	KPrintf("***** 'extr' serial, writing unknown register 0x%08X = 0x%08X\n", inOffset, inValue);
+	//	K_LOG_WARN(Einstein::Log::Serial, "***** 'extr' serial, writing unknown register 0x%08X = 0x%08X", inOffset, inValue);
 
-	if (mLog)
-	{
-		mLog->FLogLine(
-			"[%d] - Write %.2X to serial register %.4X",
-			mNewtPortIndex,
-			(unsigned int) inValue,
-			(unsigned int) inOffset);
-	}
+	K_LOG_TRACE(
+		Einstein::Log::Serial,
+		"[%d] - Write %.2X to serial register %.4X",
+		mNewtPortIndex,
+		(unsigned int) inValue,
+		(unsigned int) inOffset);
 	switch (inOffset)
 	{
 		case 0x2400:
@@ -719,7 +716,7 @@ TBasicSerialPortManager::WriteRegister(KUInt32 inOffset, KUInt8 inValue)
 KUInt8
 TBasicSerialPortManager::ReadRegister(KUInt32 inOffset)
 {
-	//	KPrintf("***** 'extr' serial, reading unknown register 0x%08X\n", inOffset);
+	//	K_LOG_WARN(Einstein::Log::Serial, "***** 'extr' serial, reading unknown register 0x%08X", inOffset);
 
 	KUInt8 theResult = 0;
 
@@ -738,14 +735,12 @@ TBasicSerialPortManager::ReadRegister(KUInt32 inOffset)
 		theResult = 0x01;
 	} else
 	{
-		if (mLog)
-		{
-			mLog->FLogLine(
-				"[%d] - Read unknown serial register %.4X : %.2X",
-				mNewtPortIndex,
-				(unsigned int) inOffset,
-				(unsigned int) theResult);
-		}
+		K_LOG_WARN(
+			Einstein::Log::Serial,
+			"[%d] - Read unknown serial register %.4X : %.2X",
+			mNewtPortIndex,
+			(unsigned int) inOffset,
+			(unsigned int) theResult);
 	}
 
 	return theResult;
@@ -825,7 +820,7 @@ TBasicSerialPortManager::ReadRxDMARegister(KUInt32 inBank, KUInt32 inRegister)
 				break;
 			case 2:
 			default:
-				KPrintf("***** 'extr' serial Rx, reading unknown DMA register %d %d %d\n", inBank, 0, inRegister);
+				K_LOG_WARN(Einstein::Log::Serial, "***** 'extr' serial Rx, reading unknown DMA register %d %d %d", inBank, 0, inRegister);
 				break;
 		}
 	} else if (inBank == 2)
@@ -836,7 +831,7 @@ TBasicSerialPortManager::ReadRxDMARegister(KUInt32 inBank, KUInt32 inRegister)
 				result = mRxDMAIntEnable;
 				break;
 			case 1: // TSerialDMAEngine::StartRxDMA reading
-				// KPrintf("----- 'extr' serial Rx DMA, reading interrupt reason (?) %d %d %d (0x%08X)\n", inBank, 0, inRegister, mRxDMAEvent);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Rx DMA, reading interrupt reason (?) %d %d %d (0x%08X)", inBank, 0, inRegister, mRxDMAEvent);
 				result = mRxDMAEvent;
 				break; // FIXME: additional action needed?
 			case 2:
@@ -844,7 +839,7 @@ TBasicSerialPortManager::ReadRxDMARegister(KUInt32 inBank, KUInt32 inRegister)
 				result = 0;
 				break;
 			default:
-				KPrintf("***** 'extr' serial Rx, reading unknown DMA register %d %d %d\n", inBank, 0, inRegister);
+				K_LOG_WARN(Einstein::Log::Serial, "***** 'extr' serial Rx, reading unknown DMA register %d %d %d", inBank, 0, inRegister);
 				break;
 		}
 	}
@@ -863,34 +858,34 @@ TBasicSerialPortManager::WriteRxDMARegister(KUInt32 inBank, KUInt32 inRegister, 
 		switch (inRegister)
 		{
 			case 0: // TSerialDMAEngine::BindToBuffer buffer start
-				// KPrintf("----- 'extr' serial Rx DMA, set buffer start %d %d %d = 0x%08X\n", inBank, 0, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Rx DMA, set buffer start %d %d %d = 0x%08X", inBank, 0, inRegister, inValue);
 				mRxDMAPhysicalBufferStart = inValue;
 				break;
 			case 1: // TSerialDMAEngine::StartRxDMA data start
-				// KPrintf("----- 'extr' serial Rx DMA, set data start %d %d %d = 0x%08X\n", inBank, 0, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Rx DMA, set data start %d %d %d = 0x%08X", inBank, 0, inRegister, inValue);
 				mRxDMAPhysicalData = inValue;
 				break;
 			case 3: // Control: TSerialDMAEngine::StartRxDMA writes 00000080
-				// KPrintf("----- 'extr' serial Rx DMA, set control register %d %d %d = 0x%08X\n", inBank, 0, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Rx DMA, set control register %d %d %d = 0x%08X", inBank, 0, inRegister, inValue);
 				break; // FIXME: will other values be written here? What do they do?
 			case 4: // TSerialDMAEngine::StartRxDMA buffer max count
-				// KPrintf("----- 'extr' serial Rx DMA, set data count %d %d %d = 0x%08X\n", inBank, 0, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Rx DMA, set data count %d %d %d = 0x%08X", inBank, 0, inRegister, inValue);
 				mRxDMADataCountdown = inValue;
 				// room to receive again: the worker thread reads what waits
 				TriggerEvent(kSerCmd_RxCtrlChanged);
 				break;
 			case 5: // Size: TSerialDMAEngine::StartRxDMA writes the bytes to end of buffer
-				// KPrintf("----- 'extr' serial Rx DMA, set bytes to end of buffer %d %d %d = 0x%08X\n", inBank, 0, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Rx DMA, set bytes to end of buffer %d %d %d = 0x%08X", inBank, 0, inRegister, inValue);
 				mRxDMABytesToBufferEnd = inValue;
 				break;
 			case 6:
 				// TSerialDMAEngine::BindToBuffer writing 00000000
 				// TSerialDMAEngine::StartRxDMA writing 000000FF
-				// KPrintf("----- 'extr' serial Rx DMA, set ??? %d %d %d = 0x%08X\n", inBank, 0, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Rx DMA, set ??? %d %d %d = 0x%08X", inBank, 0, inRegister, inValue);
 				break; // FIXME: additional action needed?
 			case 2:
 			default:
-				KPrintf("***** 'extr' serial Rx, writing unknown DMA register %d %d %d = 0x%08X\n", inBank, 0, inRegister, inValue);
+				K_LOG_WARN(Einstein::Log::Serial, "***** 'extr' serial Rx, writing unknown DMA register %d %d %d = 0x%08X", inBank, 0, inRegister, inValue);
 				break;
 		}
 	} else if (inBank == 2)
@@ -898,23 +893,23 @@ TBasicSerialPortManager::WriteRxDMARegister(KUInt32 inBank, KUInt32 inRegister, 
 		switch (inRegister)
 		{
 			case 0: // Interrupt enable: TSerialDMAEngine::Init writing 00000000, TSerialDMAEngine::StartRxDMA writing 00000006
-				// KPrintf("----- 'extr' serial Rx DMA, set interrupt enable %d %d %d = 0x%08X\n", inBank, 0, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Rx DMA, set interrupt enable %d %d %d = 0x%08X", inBank, 0, inRegister, inValue);
 				mRxDMAIntEnable = inValue;
 				break;
 			case 1:
-				// KPrintf("----- 'extr' serial Rx DMA, set interrupt reason %d %d %d = 0x%08X\n", inBank, 0, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Rx DMA, set interrupt reason %d %d %d = 0x%08X", inBank, 0, inRegister, inValue);
 				mRxDMAEvent = inValue;
 				break;
 			case 2: // TSerialDMAEngine::StartRxDMA writing 00000000
 				// in all likelyhodd, this clears the events that were triggered and read from mRxDMAEvent
-				// KPrintf("----- 'extr' serial Rx DMA, clear event mask %d %d %d = 0x%08X\n", inBank, 0, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Rx DMA, clear event mask %d %d %d = 0x%08X", inBank, 0, inRegister, inValue);
 				mRxDMAEvent &= ~inValue;
 				break; // FIXME: additional action needed?
 			case 3: // TSerialDMAEngine::ConfigureInterrupts writing 00000006
-				// KPrintf("----- 'extr' serial Rx DMA, set interrupt select (?) %d %d %d = 0x%08X\n", inBank, 0, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Rx DMA, set interrupt select (?) %d %d %d = 0x%08X", inBank, 0, inRegister, inValue);
 				break; // FIXME: additional action needed?
 			default:
-				KPrintf("***** 'extr' serial Rx, writing unknown DMA register %d %d %d = 0x%08X\n", inBank, 0, inRegister, inValue);
+				K_LOG_WARN(Einstein::Log::Serial, "***** 'extr' serial Rx, writing unknown DMA register %d %d %d = 0x%08X", inBank, 0, inRegister, inValue);
 				break;
 		}
 	}
@@ -952,7 +947,7 @@ TBasicSerialPortManager::ReadTxDMARegister(KUInt32 inBank, KUInt32 inRegister)
 				break;
 			case 2:
 			default:
-				KPrintf("***** 'extr' serial Tx, reading unknown DMA register %d %d %d\n", inBank, 1, inRegister);
+				K_LOG_WARN(Einstein::Log::Serial, "***** 'extr' serial Tx, reading unknown DMA register %d %d %d", inBank, 1, inRegister);
 				break;
 		}
 	} else if (inBank == 2)
@@ -965,7 +960,7 @@ TBasicSerialPortManager::ReadTxDMARegister(KUInt32 inBank, KUInt32 inRegister)
 			case 1:
 				// TSerialDMAEngine::StartTxDMA reads this register
 				// TSerialDMAEngine::DMAInterrupt reads this register as a very first step!
-				// KPrintf("----- 'extr' serial Tx DMA, reading interrupt reason (?) %d %d %d (0x%08X)\n", inBank, 1, inRegister, mTxDMAEvent);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Tx DMA, reading interrupt reason (?) %d %d %d (0x%08X)", inBank, 1, inRegister, mTxDMAEvent);
 				result = mTxDMAEvent;
 				break; // FIXME: additional action needed?
 			case 2:
@@ -973,7 +968,7 @@ TBasicSerialPortManager::ReadTxDMARegister(KUInt32 inBank, KUInt32 inRegister)
 				result = 0;
 				break;
 			default:
-				KPrintf("***** 'extr' serial Tx, reading unknown DMA register %d %d %d\n", inBank, 1, inRegister);
+				K_LOG_WARN(Einstein::Log::Serial, "***** 'extr' serial Tx, reading unknown DMA register %d %d %d", inBank, 1, inRegister);
 				break;
 		}
 	}
@@ -992,30 +987,30 @@ TBasicSerialPortManager::WriteTxDMARegister(KUInt32 inBank, KUInt32 inRegister, 
 		switch (inRegister)
 		{
 			case 0: // TSerialDMAEngine::BindToBuffer writing the start address of the buffer
-				// KPrintf("----- 'extr' serial Tx DMA, set buffer start %d %d %d = 0x%08X\n", inBank, 1, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Tx DMA, set buffer start %d %d %d = 0x%08X", inBank, 1, inRegister, inValue);
 				mTxDMAPhysicalBufferStart = inValue;
 				break;
 			case 1: // TSerialDMAEngine::StartTxDMA writes the start address of the transfer
-				// KPrintf("----- 'extr' serial Tx DMA, set data start %d %d %d = 0x%08X\n", inBank, 1, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Tx DMA, set data start %d %d %d = 0x%08X", inBank, 1, inRegister, inValue);
 				mTxDMAPhysicalData = inValue;
 				break;
 			case 3: // Control: TSerialDMAEngine::StartTxDMA writes 000000C0
-				// KPrintf("----- 'extr' serial Tx DMA, set control register %d %d %d = 0x%08X\n", inBank, 1, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Tx DMA, set control register %d %d %d = 0x%08X", inBank, 1, inRegister, inValue);
 				break; // FIXME: will other values be written here? What do they do?
 			case 4: // TSerialDMAEngine::StartTxDMA writes the number of bytes to be sent
-				// KPrintf("----- 'extr' serial Tx DMA, set data count %d %d %d = 0x%08X\n", inBank, 1, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Tx DMA, set data count %d %d %d = 0x%08X", inBank, 1, inRegister, inValue);
 				mTxDMADataCountdown = inValue;
 				break;
 			case 5: // Size: TSerialDMAEngine::StartTxDMA writes the bytes to end of buffer
-				// KPrintf("----- 'extr' serial Tx DMA, set bytes to end of buffer %d %d %d = 0x%08X\n", inBank, 1, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Tx DMA, set bytes to end of buffer %d %d %d = 0x%08X", inBank, 1, inRegister, inValue);
 				mTxDMABytesToBufferEnd = inValue;
 				break;
 			case 6: // TSerialDMAEngine::BindToBuffer writing 0
-				// KPrintf("----- 'extr' serial Tx DMA, set ??? %d %d %d = 0x%08X\n", inBank, 1, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Tx DMA, set ??? %d %d %d = 0x%08X", inBank, 1, inRegister, inValue);
 				break; // FIXME: additional action needed?
 			case 2:
 			default:
-				KPrintf("***** 'extr' serial Tx, writing unknown DMA register %d %d %d = 0x%08X\n", inBank, 1, inRegister, inValue);
+				K_LOG_WARN(Einstein::Log::Serial, "***** 'extr' serial Tx, writing unknown DMA register %d %d %d = 0x%08X", inBank, 1, inRegister, inValue);
 				break;
 		}
 	} else if (inBank == 2)
@@ -1027,25 +1022,25 @@ TBasicSerialPortManager::WriteTxDMARegister(KUInt32 inBank, KUInt32 inRegister, 
 				// TSerialDMAEngine::Init writes 0 (disables the channel interrupts)
 				// TSerialDMAEngine::StartTxDMA writes 00000002 (transfer done interrupt), then starts the channel
 				// TSerialDMAEngine::StopTxDMA writes 0
-				// KPrintf("----- 'extr' serial Tx DMA, set interrupt enable %d %d %d = 0x%08X\n", inBank, 1, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Tx DMA, set interrupt enable %d %d %d = 0x%08X", inBank, 1, inRegister, inValue);
 				mTxDMAIntEnable = inValue;
 				break;
 			case 1:
-				// KPrintf("----- 'extr' serial Tx DMA, set interrupt reason %d %d %d = 0x%08X\n", inBank, 1, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Tx DMA, set interrupt reason %d %d %d = 0x%08X", inBank, 1, inRegister, inValue);
 				mTxDMAEvent = inValue;
 				break;
 			case 2:
 				// TSerialDMAEngine::StartTxDMA writes whatever it reads in 2.1.1
 				// TSerialDMAEngine::DMAInterrupt set this to 0 after reading 2.1.1
 				// in all likelyhodd, this clears the events that were triggered and read from mTxDMAEvent
-				// KPrintf("----- 'extr' serial Tx DMA, clear event mask %d %d %d = 0x%08X\n", inBank, 1, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Tx DMA, clear event mask %d %d %d = 0x%08X", inBank, 1, inRegister, inValue);
 				mTxDMAEvent &= ~inValue;
 				break; // FIXME: additional action needed?
 			case 3: // TSerialDMAEngine::ConfigureInterrupts writes 00000002
-				// KPrintf("----- 'extr' serial Tx DMA, set interrupt select (?) %d %d %d = 0x%08X\n", inBank, 1, inRegister, inValue);
+				// K_LOG_TRACE(Einstein::Log::Serial, "----- 'extr' serial Tx DMA, set interrupt select (?) %d %d %d = 0x%08X", inBank, 1, inRegister, inValue);
 				break; // FIXME: additional action needed?
 			default:
-				KPrintf("***** 'extr' serial Tx, writing unknown DMA register %d %d %d = 0x%08X\n", inBank, 1, inRegister, inValue);
+				K_LOG_WARN(Einstein::Log::Serial, "***** 'extr' serial Tx, writing unknown DMA register %d %d %d = 0x%08X", inBank, 1, inRegister, inValue);
 				break;
 		}
 	}
@@ -1060,139 +1055,139 @@ TBasicSerialPortManager::WriteTxDMARegister(KUInt32 inBank, KUInt32 inRegister, 
 #if 0
 
 T_ROM_INJECTION(0x001D6780, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "Init__18TSerialChipVoyagerFP11TCardSocketP12TCardHandlerPUc") {
-	KPrintf("0x001D6780: TSerialChipVoyager::Init(TCardSocket *, TCardHandler *, unsigned char *)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6780: TSerialChipVoyager::Init(TCardSocket *, TCardHandler *, unsigned char *)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D678C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "InitByOption__18TSerialChipVoyagerFP7TOption") {
-	KPrintf("0x001D678C: TSerialChipVoyager::InitByOption(TOption *)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D678C: TSerialChipVoyager::InitByOption(TOption *)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6A14, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "InstallChipHandler__18TSerialChipVoyagerFPvP14SCCChannelInts") {
-	KPrintf("0x001D6A14: TSerialChipVoyager::InstallChipHandler(void *, SCCChannelInts *)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6A14: TSerialChipVoyager::InstallChipHandler(void *, SCCChannelInts *)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6A5C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "RemoveChipHandler__18TSerialChipVoyagerFPv") {
-	KPrintf("0x001D6A5C: TSerialChipVoyager::RemoveChipHandler(void *)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6A5C: TSerialChipVoyager::RemoveChipHandler(void *)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6A88, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "InitializeForNextHandler__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6A88: TSerialChipVoyager::InitializeForNextHandler(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6A88: TSerialChipVoyager::InitializeForNextHandler(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6AF0, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "PutByte__18TSerialChipVoyagerFUc") {
-	KPrintf("0x001D6AF0: TSerialChipVoyager::PutByte(unsigned char)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6AF0: TSerialChipVoyager::PutByte(unsigned char)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6B3C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ResetTxBEmpty__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6B3C: TSerialChipVoyager::ResetTxBEmpty(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6B3C: TSerialChipVoyager::ResetTxBEmpty(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6B60, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "GetByte__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6B60: TSerialChipVoyager::GetByte(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6B60: TSerialChipVoyager::GetByte(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6B70, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "TxBufEmpty__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6B70: TSerialChipVoyager::TxBufEmpty(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6B70: TSerialChipVoyager::TxBufEmpty(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6B84, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "RxBufFull__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6B84: TSerialChipVoyager::RxBufFull(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6B84: TSerialChipVoyager::RxBufFull(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6BAC, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "GetRxErrorStatus__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6BAC: TSerialChipVoyager::GetRxErrorStatus(void)\n");
+	K_LOG_WARN(Einstein::Log::Serial, "0x001D6BAC: TSerialChipVoyager::GetRxErrorStatus(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6BD8, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "GetSerialStatus__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6BD8: TSerialChipVoyager::GetSerialStatus(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6BD8: TSerialChipVoyager::GetSerialStatus(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6C6C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ResetSerialStatus__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6C6C: TSerialChipVoyager::ResetSerialStatus(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6C6C: TSerialChipVoyager::ResetSerialStatus(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6C70, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SetSerialOutputs__18TSerialChipVoyagerFUl") {
-	KPrintf("0x001D6C70: TSerialChipVoyager::SetSerialOutputs(unsigned long)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6C70: TSerialChipVoyager::SetSerialOutputs(unsigned long)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6CA0, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ClearSerialOutputs__18TSerialChipVoyagerFUl") {
-	KPrintf("0x001D6CA0: TSerialChipVoyager::ClearSerialOutputs(unsigned long)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6CA0: TSerialChipVoyager::ClearSerialOutputs(unsigned long)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6CCC, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "GetSerialOutputs__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6CCC: TSerialChipVoyager::GetSerialOutputs(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6CCC: TSerialChipVoyager::GetSerialOutputs(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6CFC, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "PowerOff__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6CFC: TSerialChipVoyager::PowerOff(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6CFC: TSerialChipVoyager::PowerOff(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6E58, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "PowerOn__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6E58: TSerialChipVoyager::PowerOn(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6E58: TSerialChipVoyager::PowerOn(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6F70, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "PowerIsOn__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6F70: TSerialChipVoyager::PowerIsOn(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6F70: TSerialChipVoyager::PowerIsOn(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6F78, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SetInterruptEnable__18TSerialChipVoyagerFUc") {
 	KUInt32 r1 = ioCPU->GetRegister(1);
-	KPrintf("0x001D6F78: TSerialChipVoyager::SetInterruptEnable(%d)\n", (unsigned)r1);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6F78: TSerialChipVoyager::SetInterruptEnable(%d)", (unsigned)r1);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6FA8, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "Reset__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D6FA8: TSerialChipVoyager::Reset(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6FA8: TSerialChipVoyager::Reset(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6FAC, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SetBreak__18TSerialChipVoyagerFUc") {
-	KPrintf("0x001D6FAC: TSerialChipVoyager::SetBreak(unsigned char)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6FAC: TSerialChipVoyager::SetBreak(unsigned char)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D6FD4, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SetSpeed__18TSerialChipVoyagerFUl") {
 	KUInt32 r1 = ioCPU->GetRegister(1);
-	KPrintf("0x001D6FD4: TSerialChipVoyager::SetSpeed(%d)\n", (unsigned)r1);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D6FD4: TSerialChipVoyager::SetSpeed(%d)", (unsigned)r1);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D7148, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SetIOParms__18TSerialChipVoyagerFP17TCMOSerialIOParms") {
-	KPrintf("0x001D7148: TSerialChipVoyager::SetIOParms(TCMOSerialIOParms *)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7148: TSerialChipVoyager::SetIOParms(TCMOSerialIOParms *)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D7204, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "Reconfigure__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D7204: TSerialChipVoyager::Reconfigure(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7204: TSerialChipVoyager::Reconfigure(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D7364, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "GetFeatures__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D7364: TSerialChipVoyager::GetFeatures(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7364: TSerialChipVoyager::GetFeatures(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D73DC, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ProcessOption__18TSerialChipVoyagerFP7TOption") {
-	KPrintf("0x001D73DC: TSerialChipVoyager::ProcessOption(TOption *)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D73DC: TSerialChipVoyager::ProcessOption(TOption *)");
 	return ioUnit;
 }
 
@@ -1211,23 +1206,23 @@ T_ROM_INJECTION(0x001D7808, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SetSer
 	if (r1&0x08) {
 		strcat(buf, " | kSerModePolled");
 	}
-	KPrintf("0x001D7808: TSerialChipVoyager::SetSerialMode(0x%08X=\"%s\")\n", (unsigned)r1, buf);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7808: TSerialChipVoyager::SetSerialMode(0x%08X=\"%s\")", (unsigned)r1, buf);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D7920, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SysEventNotify__18TSerialChipVoyagerFUl") {
-	KPrintf("0x001D7920: TSerialChipVoyager::SysEventNotify(unsigned long)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7920: TSerialChipVoyager::SysEventNotify(unsigned long)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D793C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SetTxDTransceiverEnable__18TSerialChipVoyagerFUc") {
 	KUInt32 r1 = ioCPU->GetRegister(1);
-	KPrintf("0x001D793C: TSerialChipVoyager::SetTxDTransceiverEnable(%d)\n", (unsigned)r1);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D793C: TSerialChipVoyager::SetTxDTransceiverEnable(%d)", (unsigned)r1);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D799C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "GetByteAndStatus__18TSerialChipVoyagerFPUc") {
-	KPrintf("0x001D799C: TSerialChipVoyager::GetByteAndStatus(unsigned char *)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D799C: TSerialChipVoyager::GetByteAndStatus(unsigned char *)");
 	return ioUnit;
 }
 
@@ -1245,38 +1240,38 @@ T_ROM_INJECTION(0x001D79DC, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SetInt
 	if (r1&0x040) strcat(buf, "RxOnAllChars ");
 	if (r1&0x080) strcat(buf, "TxBufEmpty ");
 	if (r1&0x100) strcat(buf, "RxOnFirstChar ");
-	KPrintf("0x001D79DC: TSerialChipVoyager::SetIntSourceEnable(0x%08X=\"%s\", enable=%d)\n", (unsigned)r1, buf, (unsigned)r2);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D79DC: TSerialChipVoyager::SetIntSourceEnable(0x%08X=\"%s\", enable=%d)", (unsigned)r1, buf, (unsigned)r2);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D7A5C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "AllSent__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D7A5C: TSerialChipVoyager::AllSent(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7A5C: TSerialChipVoyager::AllSent(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D7A78, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "WaitForAllSent__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D7A78: TSerialChipVoyager::WaitForAllSent(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7A78: TSerialChipVoyager::WaitForAllSent(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D7ABC, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ConfigureForOutput__18TSerialChipVoyagerFUc") {
-	KPrintf("0x001D7ABC: TSerialChipVoyager::ConfigureForOutput(unsigned char)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7ABC: TSerialChipVoyager::ConfigureForOutput(unsigned char)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D7BCC, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SetSDLCAddress__18TSerialChipVoyagerFUc") {
-	KPrintf("0x001D7BCC: TSerialChipVoyager::SetSDLCAddress(unsigned char)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7BCC: TSerialChipVoyager::SetSDLCAddress(unsigned char)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D7C00, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ReEnableReceiver__18TSerialChipVoyagerFUc") {
-	KPrintf("0x001D7C00: TSerialChipVoyager::ReEnableReceiver(unsigned char)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7C00: TSerialChipVoyager::ReEnableReceiver(unsigned char)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D7CC4, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "InitTxDMA__18TSerialChipVoyagerFP10TCircleBufPFPv_v") {
 	KUInt32 r2 = ioCPU->GetRegister(2);
-	KPrintf("0x001D7CC4: TSerialChipVoyager::InitTxDMA(TCircleBuf *, void (*)(void *)=0x%08X)\n", unsigned(r2));
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7CC4: TSerialChipVoyager::InitTxDMA(TCircleBuf *, void (*)(void *)=0x%08X)", unsigned(r2));
 	// For the external serial port and the Docking app, this is:
 	// TxDMAInterrupt__13TAsyncSerToolFv:
 	// @ 0x0003A7C4: TAsyncSerTool::TxDMAInterrupt(void)
@@ -1286,7 +1281,7 @@ T_ROM_INJECTION(0x001D7CC4, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "InitTx
 T_ROM_INJECTION(0x001D7D70, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "InitRxDMA__18TSerialChipVoyagerFP10TCircleBufUlPFPvUl_v") {
 	KUInt32 r2 = ioCPU->GetRegister(2);
 	KUInt32 r3 = ioCPU->GetRegister(3);
-	KPrintf("0x001D7D70: TSerialChipVoyager::InitRxDMA(TCircleBuf *, notifyLevel=0x%08X, void (*)(void *, unsigned long)=0x%08X)\n", unsigned(r2), unsigned(r3));
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7D70: TSerialChipVoyager::InitRxDMA(TCircleBuf *, notifyLevel=0x%08X, void (*)(void *, unsigned long)=0x%08X)", unsigned(r2), unsigned(r3));
 	// For the external serial port and the Docking app, this is:
 	// RxMultiByteInterrupt__13TAsyncSerToolFUl:
 	// @ 0x0003ABC8: TAsyncSerTool::RxMultiByteInterrupt(unsigned long)
@@ -1308,7 +1303,7 @@ T_ROM_INJECTION(0x001D7DF0, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "TxDMAC
 	if (r1&0x10) {
 		strcat(buf, " | kDMANotifyOnNext");
 	}
-	KPrintf("0x001D7DF0: TSerialChipVoyager::TxDMAControl(0x%02X=\"%s\")\n", (unsigned)r1, buf);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7DF0: TSerialChipVoyager::TxDMAControl(0x%02X=\"%s\")", (unsigned)r1, buf);
 
 	return ioUnit;
 }
@@ -1328,192 +1323,192 @@ T_ROM_INJECTION(0x001D7F28, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "RxDMAC
 	if (r1&0x10) {
 		strcat(buf, " | kDMANotifyOnNext");
 	}
-	KPrintf("0x001D7F28: TSerialChipVoyager::RxDMAControl(0x%02X=\"%s\")\n", (unsigned)r1, buf);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D7F28: TSerialChipVoyager::RxDMAControl(0x%02X=\"%s\")", (unsigned)r1, buf);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8088, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "LinkIsFree__18TSerialChipVoyagerFUc") {
-	KPrintf("0x001D8088: TSerialChipVoyager::LinkIsFree(unsigned char)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8088: TSerialChipVoyager::LinkIsFree(unsigned char)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D80B4, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SendControlPacket__18TSerialChipVoyagerFUcN21") {
-	KPrintf("0x001D80B4: TSerialChipVoyager::SendControlPacket(unsigned char, unsigned char, unsigned char)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D80B4: TSerialChipVoyager::SendControlPacket(unsigned char, unsigned char, unsigned char)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8180, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "WaitForPacket__18TSerialChipVoyagerFUl") {
-	KPrintf("0x001D8180: TSerialChipVoyager::WaitForPacket(unsigned long)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8180: TSerialChipVoyager::WaitForPacket(unsigned long)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D81C8, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "RegisterPrimaryInterrupt__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D81C8: TSerialChipVoyager::RegisterPrimaryInterrupt(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D81C8: TSerialChipVoyager::RegisterPrimaryInterrupt(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8238, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ReconfigureIOParms__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D8238: TSerialChipVoyager::ReconfigureIOParms(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8238: TSerialChipVoyager::ReconfigureIOParms(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D82D4, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ReconfigureAll__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D82D4: TSerialChipVoyager::ReconfigureAll(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D82D4: TSerialChipVoyager::ReconfigureAll(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8380, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "IRCmdTxInterrupt__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D8380: TSerialChipVoyager::IRCmdTxInterrupt(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8380: TSerialChipVoyager::IRCmdTxInterrupt(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D83E0, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "IRCmdOtherInterrupt__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D83E0: TSerialChipVoyager::IRCmdOtherInterrupt(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D83E0: TSerialChipVoyager::IRCmdOtherInterrupt(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8420, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ConfigureIRChip__18TSerialChipVoyagerFUc") {
-	KPrintf("0x001D8420: TSerialChipVoyager::ConfigureIRChip(unsigned char)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8420: TSerialChipVoyager::ConfigureIRChip(unsigned char)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D885C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "Sizeof__18TSerialChipVoyagerSFv") {
-	KPrintf("0x001D885C: static TSerialChipVoyager::Sizeof(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D885C: static TSerialChipVoyager::Sizeof(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8864, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "EnableTVModeIR__18TSerialChipVoyagerFP17TCMOSlowIRBitBang") {
-	KPrintf("0x001D8864: TSerialChipVoyager::EnableTVModeIR(TCMOSlowIRBitBang *)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8864: TSerialChipVoyager::EnableTVModeIR(TCMOSlowIRBitBang *)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8914, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "WriteNextByteWithTimeOut__18TSerialChipVoyagerFUc") {
-	KPrintf("0x001D8914: TSerialChipVoyager::WriteNextByteWithTimeOut(unsigned char)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8914: TSerialChipVoyager::WriteNextByteWithTimeOut(unsigned char)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8964, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ReadNextByteWithTimeOut__18TSerialChipVoyagerFPUc") {
-	KPrintf("0x001D8964: TSerialChipVoyager::ReadNextByteWithTimeOut(unsigned char *)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8964: TSerialChipVoyager::ReadNextByteWithTimeOut(unsigned char *)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D89BC, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "WaitNextByteWithTimeOut__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D89BC: TSerialChipVoyager::WaitNextByteWithTimeOut(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D89BC: TSerialChipVoyager::WaitNextByteWithTimeOut(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8A00, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "EnableRxDMA__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D8A00: TSerialChipVoyager::EnableRxDMA(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8A00: TSerialChipVoyager::EnableRxDMA(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8A24, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "DisableRxDMA__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D8A24: TSerialChipVoyager::DisableRxDMA(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8A24: TSerialChipVoyager::DisableRxDMA(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8A48, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "TxDMAEnable__18TSerialChipVoyagerFi") {
 	KUInt32 r1 = ioCPU->GetRegister(1);
-	KPrintf("0x001D8A48: TSerialChipVoyager::TxDMAEnable(%d)\n", (unsigned)r1);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8A48: TSerialChipVoyager::TxDMAEnable(%d)", (unsigned)r1);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8A84, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "StartSendDMAPacket__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D8A84: TSerialChipVoyager::StartSendDMAPacket(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8A84: TSerialChipVoyager::StartSendDMAPacket(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8BB8, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ReceivePacket__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D8BB8: TSerialChipVoyager::ReceivePacket(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8BB8: TSerialChipVoyager::ReceivePacket(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8D84, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "DCDInterrupt__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D8D84: TSerialChipVoyager::DCDInterrupt(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8D84: TSerialChipVoyager::DCDInterrupt(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8D90, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "New__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D8D90: TSerialChipVoyager::New(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8D90: TSerialChipVoyager::New(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8E10, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SetModemDCDIntEnable__18TSerialChipVoyagerFUc") {
 	KUInt32 r1 = ioCPU->GetRegister(1);
-	KPrintf("0x001D8E10: TSerialChipVoyager::SetModemDCDIntEnable(%d)\n", (unsigned)r1);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8E10: TSerialChipVoyager::SetModemDCDIntEnable(%d)", (unsigned)r1);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8E48, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "SerialInterrupt__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D8E48: TSerialChipVoyager::SerialInterrupt(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8E48: TSerialChipVoyager::SerialInterrupt(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8F8C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "AsyncDMAOutInt__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D8F8C: TSerialChipVoyager::AsyncDMAOutInt(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8F8C: TSerialChipVoyager::AsyncDMAOutInt(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D8FC4, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "AsyncDMAInInt__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D8FC4: TSerialChipVoyager::AsyncDMAInInt(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D8FC4: TSerialChipVoyager::AsyncDMAInInt(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D9020, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "LocalTalkInterrupt__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D9020: TSerialChipVoyager::LocalTalkInterrupt(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D9020: TSerialChipVoyager::LocalTalkInterrupt(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D90EC, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "LocalTalkDMAOutInt__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D90EC: TSerialChipVoyager::LocalTalkDMAOutInt(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D90EC: TSerialChipVoyager::LocalTalkDMAOutInt(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D916C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "LTReceiveTimer__18TSerialChipVoyagerFUl") {
-	KPrintf("0x001D916C: TSerialChipVoyager::LTReceiveTimer(unsigned long)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D916C: TSerialChipVoyager::LTReceiveTimer(unsigned long)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D917C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "LocalTalkDMAInInt__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D917C: TSerialChipVoyager::LocalTalkDMAInInt(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D917C: TSerialChipVoyager::LocalTalkDMAInInt(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D91B0, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "StopRcvDataPacket__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D91B0: TSerialChipVoyager::StopRcvDataPacket(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D91B0: TSerialChipVoyager::StopRcvDataPacket(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D920C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "Delete__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D920C: TSerialChipVoyager::Delete(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D920C: TSerialChipVoyager::Delete(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D9278, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "CardRemoved__18TSerialChipVoyagerFv") {
-	KPrintf("0x001D9278: TSerialChipVoyager::CardRemoved(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D9278: TSerialChipVoyager::CardRemoved(void)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x00384A00, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ClassInfo__18TSerialChipVoyagerSFv") {
-	KPrintf("0x00384A00: static TSerialChipVoyager::ClassInfo(void)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x00384A00: static TSerialChipVoyager::ClassInfo(void)");
 	return ioUnit;
 }
 
 
 
 T_ROM_INJECTION(0x001B975C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "PutBytes__8TSerToolFP11CBufferList") {
-	KPrintf("0x001B975C: TSerTool::PutBytes(CBufferList *)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001B975C: TSerTool::PutBytes(CBufferList *)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001B9778, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "PutFramedBytes__8TSerToolFP11CBufferListUc") {
-	KPrintf("0x001B9778: TSerTool::PutFramedBytes(CBufferList *, unsigned char)\n");
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001B9778: TSerTool::PutFramedBytes(CBufferList *, unsigned char)");
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001B9794, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "StartOutput__8TSerToolFP11CBufferList") {
 	KUInt32 r1 = ioCPU->GetRegister(1);
-	KPrintf("0x001B9794: TSerTool::StartOutput(CBufferList *0x%08X)\n", (unsigned int)r1);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001B9794: TSerTool::StartOutput(CBufferList *0x%08X)", (unsigned int)r1);
 	return ioUnit;
 }
 
@@ -1522,13 +1517,13 @@ T_ROM_INJECTION(0x001B9794, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "StartO
 
 T_ROM_INJECTION(0x001D9304, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "StopRxDMA__16TSerialDMAEngineFv") {
 	KUInt32 r0 = ioCPU->GetRegister(0);
-	KPrintf("0x001D9304: (0x%08X) TSerialDMAEngine::StopRxDMA(void)\n", (unsigned int)r0);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D9304: (0x%08X) TSerialDMAEngine::StopRxDMA(void)", (unsigned int)r0);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D9440, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "StartTxDMA__16TSerialDMAEngineFv") {
 	KUInt32 r0 = ioCPU->GetRegister(0);
-	KPrintf("0x001D9440: (0x%08X) TSerialDMAEngine::StartTxDMA(void)\n", (unsigned int)r0);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D9440: (0x%08X) TSerialDMAEngine::StartTxDMA(void)", (unsigned int)r0);
 	return ioUnit;
 }
 
@@ -1541,12 +1536,12 @@ T_ROM_INJECTION(0x001D94D0, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "StartT
 	KUInt32 dataStart = dma->ReadChannel1Register(1, 1);
 	KUInt32 dataSize = dma->ReadChannel1Register(1, 4);
 	KUInt32 bytesToEndOfBuffer = dma->ReadChannel1Register(1, 5);
-	KPrintf("Sending %d bytes:\n", (unsigned)dataSize);
+	K_LOG_TRACE(Einstein::Log::Serial, "Sending %d bytes:", (unsigned)dataSize);
 	for (int i=0;;++i) {
 		KUInt8 data;
 		if (dataSize==0) break;
 		mem->ReadBP(dataStart, data);
-		KPrintf("  0x%08X (%.3d): 0x%02X\n", dataStart, i, data);
+		K_LOG_TRACE(Einstein::Log::Serial, "  0x%08X (%.3d): 0x%02X", dataStart, i, data);
 		dataSize--;
 		dataStart++;
 		bytesToEndOfBuffer--;
@@ -1559,61 +1554,61 @@ T_ROM_INJECTION(0x001D94D0, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "StartT
 
 T_ROM_INJECTION(0x001D94D4, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "StopTxDMA__16TSerialDMAEngineFUc") {
 	KUInt32 r0 = ioCPU->GetRegister(0);
-	KPrintf("0x001D94D4: (0x%08X) TSerialDMAEngine::StopTxDMA(unsigned char)\n", (unsigned int)r0);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D94D4: (0x%08X) TSerialDMAEngine::StopTxDMA(unsigned char)", (unsigned int)r0);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D9550, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "DMAInterrupt__16TSerialDMAEngineFv") {
 	KUInt32 r0 = ioCPU->GetRegister(0);
-	KPrintf("0x001D9550: (0x%08X) TSerialDMAEngine::DMAInterrupt(void)\n", (unsigned int)r0);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D9550: (0x%08X) TSerialDMAEngine::DMAInterrupt(void)", (unsigned int)r0);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D9594, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "Init__16TSerialDMAEngineFP21TDMAChannelDiscriptorPvUc") {
 	KUInt32 r0 = ioCPU->GetRegister(0);
-	KPrintf("0x001D9594: (0x%08X) TSerialDMAEngine::Init(TDMAChannelDiscriptor *, void *, unsig\n", (unsigned int)r0);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D9594: (0x%08X) TSerialDMAEngine::Init(TDMAChannelDiscriptor *, void *, unsig", (unsigned int)r0);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D966C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "BindToBuffer__16TSerialDMAEngineFP10TCircleBufUc") {
 	KUInt32 r0 = ioCPU->GetRegister(0);
-	KPrintf("0x001D966C: (0x%08X) TSerialDMAEngine::BindToBuffer(TCircleBuf *, unsigned char)\n", (unsigned int)r0);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D966C: (0x%08X) TSerialDMAEngine::BindToBuffer(TCircleBuf *, unsigned char)", (unsigned int)r0);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D96F8, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ConfigureInterrupts__16TSerialDMAEngineFUlPFPv_l") {
 	KUInt32 r0 = ioCPU->GetRegister(0);
-	KPrintf("0x001D96F8: (0x%08X) TSerialDMAEngine::ConfigureInterrupts(unsigned long, long (*)(void *))\n", (unsigned int)r0);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D96F8: (0x%08X) TSerialDMAEngine::ConfigureInterrupts(unsigned long, long (*)(void *))", (unsigned int)r0);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D970C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "PauseDMA__16TSerialDMAEngineFUc") {
 	KUInt32 r0 = ioCPU->GetRegister(0);
-	KPrintf("0x001D970C: (0x%08X) TSerialDMAEngine::PauseDMA(unsigned char)\n", (unsigned int)r0);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D970C: (0x%08X) TSerialDMAEngine::PauseDMA(unsigned char)", (unsigned int)r0);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D972C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "ShareEngine__16TSerialDMAEngineFPv") {
 	KUInt32 r0 = ioCPU->GetRegister(0);
-	KPrintf("0x001D972C: (0x%08X) TSerialDMAEngine::ShareEngine(void *)\n", (unsigned int)r0);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D972C: (0x%08X) TSerialDMAEngine::ShareEngine(void *)", (unsigned int)r0);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D9734, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "StartIn__16TSerialDMAEngineFv") {
 	KUInt32 r0 = ioCPU->GetRegister(0);
-	KPrintf("0x001D9734: (0x%08X) TSerialDMAEngine::StartIn(void)\n", (unsigned int)r0);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D9734: (0x%08X) TSerialDMAEngine::StartIn(void)", (unsigned int)r0);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D97E0, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "StopIn__16TSerialDMAEngineFi") {
 	KUInt32 r0 = ioCPU->GetRegister(0);
-	KPrintf("0x001D97E0: (0x%08X) TSerialDMAEngine::StopIn(int)\n", (unsigned int)r0);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D97E0: (0x%08X) TSerialDMAEngine::StopIn(int)", (unsigned int)r0);
 	return ioUnit;
 }
 
 T_ROM_INJECTION(0x001D987C, kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, "StartRxDMA__16TSerialDMAEngineFUl") {
 	KUInt32 r0 = ioCPU->GetRegister(0);
-	KPrintf("0x001D987C: (0x%08X) TSerialDMAEngine::StartRxDMA(unsigned long)\n", (unsigned int)r0);
+	K_LOG_TRACE(Einstein::Log::Serial, "0x001D987C: (0x%08X) TSerialDMAEngine::StartRxDMA(unsigned long)", (unsigned int)r0);
 	return ioUnit;
 }
 

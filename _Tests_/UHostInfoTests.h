@@ -33,7 +33,7 @@ public:
 	///
 	/// Test THostInfo
 	///
-	static void HostInfoTest(TLog* inLog);
+	static void HostInfoTest(void);
 };
 
 #endif

@@ -33,10 +33,9 @@
 - (KUInt32)renderImageBand:(const KUInt8*)imageBits bytesPerRow:(KUInt16)rowBytes inRect:(CGRect)rect;
 @end
 
-TIOSPrinterManager::TIOSPrinterManager(TLog* inLog) :
-		TPrinterManager(inLog)
+TIOSPrinterManager::TIOSPrinterManager(void) :
+		TPrinterManager()
 {
-	(void) mLog;
 }
 
 /**

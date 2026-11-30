@@ -30,7 +30,6 @@
 #include <limits.h>
 #include <stdio.h>
 
-
 // Einstein
 #include "TFlash.h"
 #include "TMemoryConsts.h"
@@ -76,7 +75,6 @@ public:
 	/// \param inEmulator			interface to hardware.
 	///
 	TMemory(
-		TLog* inLog,
 		KUInt8* inROMImageBuffer,
 		const char* inFlashPath,
 		KUInt32 inRAMSize = 0x00400000);
@@ -91,7 +89,6 @@ public:
 	/// \param inEmulator			interface to hardware.
 	///
 	TMemory(
-		TLog* inLog,
 		TROMImage* inROMImage,
 		const char* inFlashPath,
 		KUInt32 inRAMSize = 0x00400000);
@@ -918,7 +915,6 @@ private:
 	TARMProcessor* mProcessor { nullptr };
 
 	/// Interface for logging.
-	TLog* mLog { nullptr };
 
 	/// Flash memory.
 	TFlash mFlash;
@@ -959,13 +955,13 @@ private:
 	TDMAManager* mDMAManager { nullptr };
 
 	/// PCMCIA Socket List
-	TPCMCIAController* mPCMCIACtrls[kNbSockets] { };
+	TPCMCIAController* mPCMCIACtrls[kNbSockets] {};
 
 	/// Index to serial number.
 	KUInt32 mSerialNumberIx { 64 };
 
 	/// Serial number.
-	KUInt32 mSerialNumber[2] { };
+	KUInt32 mSerialNumber[2] {};
 
 	/// Emulator (interface to hardware).
 	TEmulator* mEmulator { nullptr };

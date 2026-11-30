@@ -22,7 +22,7 @@
 // ==============================
 
 #include "TPlatformManager.h"
-#include "Emulator/Log/KPrintf.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // ANSI C & POSIX
 #include <stdio.h>
@@ -79,9 +79,7 @@ static const KUInt32 kMaxBufferSize = 64 * 1024 * 1024;
 //  * TPlatformManager( TLog*, TScreenManager* )
 // -------------------------------------------------------------------------- //
 TPlatformManager::TPlatformManager(
-	TLog* inLog,
 	TScreenManager* inScreenManager) :
-		mLog(inLog),
 		mScreenManager(inScreenManager)
 {
 	mEventQueue = (SEvent*) ::malloc(sizeof(SEvent) * mEventQueueSize);
@@ -850,8 +848,7 @@ TPlatformManager::InstallPackage(const KUInt8* inPackageData, KUInt32 inPackageS
 void
 TPlatformManager::InstallPackage(const char* inPackagePath)
 {
-	if (mLog)
-		mLog->FLogLine("Installing package '%s'", inPackagePath);
+	K_LOG_INFO(Einstein::Log::Platform, "Installing package '%s'", inPackagePath);
 	// Open the package.
 	FILE* thePackageFile = ::fopen(inPackagePath, "rb");
 	if (thePackageFile != NULL)
@@ -864,8 +861,7 @@ TPlatformManager::InstallPackage(const char* inPackagePath)
 		KUInt8* theBuffer = (KUInt8*) ::malloc(theSize);
 		if (((long) ::fread(theBuffer, sizeof(KUInt8), theSize, thePackageFile)) != theSize)
 		{
-			if (mLog)
-				mLog->FLogLine("Problem while reading '%s'", inPackagePath);
+			K_LOG_ERROR(Einstein::Log::Platform, "Problem while reading '%s'", inPackagePath);
 		} else
 		{
 			InstallPackage(theBuffer, (KUInt32) theSize);
@@ -875,8 +871,7 @@ TPlatformManager::InstallPackage(const char* inPackagePath)
 		::free(theBuffer);
 	} else
 	{
-		if (mLog)
-			mLog->FLogLine("Cannot open package '%s'", inPackagePath);
+		K_LOG_ERROR(Einstein::Log::Platform, "Cannot open package '%s'", inPackagePath);
 	}
 }
 
@@ -893,8 +888,7 @@ TPlatformManager::InstallNewPackages(const char* inPackageDir)
 
 	if (!inPackageDir)
 	{
-		if (mLog)
-			mLog->FLogLine("TPlatformManager::InstallNewPackages: No package directory specified, skipping.");
+		K_LOG_DEBUG(Einstein::Log::Platform, "TPlatformManager::InstallNewPackages: No package directory specified, skipping.");
 		return;
 	}
 
@@ -902,8 +896,7 @@ TPlatformManager::InstallNewPackages(const char* inPackageDir)
 
 	if (!dir)
 	{
-		if (mLog)
-			mLog->FLogLine("TPlatformManager::InstallNewPackages: Can't open package directory: '%s'", inPackageDir);
+		K_LOG_WARN(Einstein::Log::Platform, "TPlatformManager::InstallNewPackages: Can't open package directory: '%s'", inPackageDir);
 		return;
 	}
 
@@ -912,8 +905,7 @@ TPlatformManager::InstallNewPackages(const char* inPackageDir)
 	snprintf(buf, 2047, "%s/.lastInstall", inPackageDir);
 	struct stat lastInstall;
 	int statErr = ::stat(buf, &lastInstall);
-	if (mLog)
-		mLog->FLogLine("TPlatformManager: checking for new packages");
+	K_LOG_DEBUG(Einstein::Log::Platform, "TPlatformManager: checking for new packages");
 
 	// -- run the directory and install every file that is newer than lastInstall
 	struct dirent* de;
@@ -924,8 +916,7 @@ TPlatformManager::InstallNewPackages(const char* inPackageDir)
 			const char* dot = strrchr(de->d_name, '.');
 			if (dot && strcasecmp(dot, ".pkg") == 0 && strncmp(de->d_name, "._", 2) != 0)
 			{
-				if (mLog)
-					mLog->FLogLine("TPlatformManager: Checking '%s'", de->d_name);
+				K_LOG_TRACE(Einstein::Log::Platform, "TPlatformManager: Checking '%s'", de->d_name);
 				struct stat pkgStat;
 				snprintf(buf, 2047, "%s/%s", inPackageDir, de->d_name);
 				if (::stat(buf, &pkgStat) < 0)
@@ -934,8 +925,7 @@ TPlatformManager::InstallNewPackages(const char* inPackageDir)
 					&& pkgStat.st_mtime < lastInstall.st_mtime
 					&& pkgStat.st_ctime < lastInstall.st_mtime)
 					continue;
-				if (mLog)
-					mLog->FLogLine("TPlatformManager: Installing '%s'", de->d_name);
+				K_LOG_INFO(Einstein::Log::Platform, "TPlatformManager: Installing '%s'", de->d_name);
 				InstallPackage(buf);
 			}
 		}
@@ -943,8 +933,7 @@ TPlatformManager::InstallNewPackages(const char* inPackageDir)
 	closedir(dir);
 
 	// -- update the modification data
-	if (mLog)
-		mLog->FLogLine("TPlatformManager: updating last package installation date");
+	K_LOG_DEBUG(Einstein::Log::Platform, "TPlatformManager: updating last package installation date");
 	snprintf(buf, 2047, "%s/.lastInstall", inPackageDir);
 	FILE* f = fopen(buf, "wb");
 	if (f)
@@ -1010,13 +999,13 @@ TPlatformManager::NewtonScriptCall(TNewt::RefArg inRcvr, TNewt::RefArg inArg0, T
 			} else
 			{
 				TNewt::SymbolToCString(arg0, sym, 64);
-				KPrintf("WARNING: TPlatformManager::NewtonScriptCall: Unknown command: %s\n", sym);
+				K_LOG_WARN(Einstein::Log::Platform, "WARNING: TPlatformManager::NewtonScriptCall: Unknown command: %s", sym);
 				return TNewt::MakeInt(kNSErrUndefinedMethod);
 			}
 		}
 	} else
 	{
-		KPrintf("WARNING: TPlatformManager::NewtonScriptCall: First argument must be a symbol: 0x%08x\n", arg0);
+		K_LOG_WARN(Einstein::Log::Platform, "WARNING: TPlatformManager::NewtonScriptCall: First argument must be a symbol: 0x%08x", arg0);
 	}
 	return TNewt::MakeInt(kNSErrNotASymbol);
 }

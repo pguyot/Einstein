@@ -34,8 +34,8 @@
 // -------------------------------------------------------------------------- //
 //  * TNullSoundManager( TLog* )
 // -------------------------------------------------------------------------- //
-TNullSoundManager::TNullSoundManager(TLog* inLog /* = nullptr */) :
-		TSoundManager(inLog)
+TNullSoundManager::TNullSoundManager(void/* = nullptr */) :
+		TSoundManager()
 {
 }
 

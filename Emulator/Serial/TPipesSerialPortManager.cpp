@@ -29,8 +29,8 @@ static constexpr int kTxMicrosecondsPerByte = 90; // Newton to sending pipe
 static constexpr int kRxMicrosecondsPerByte = 90; // receiving pipe to Newton
 
 #include "TPipesSerialPortManager.h"
-#include "Emulator/Log/KPrintf.h"
 #include "app/TPathHelper.h"
+#include "Emulator/Log/EinsteinLog.h"
 
 // POSIX
 #include <signal.h>
@@ -65,9 +65,8 @@ static constexpr std::chrono::milliseconds kReadErrorDelay { 100 };
 // and
 //  $(HOME)/Library/Application Support/Einstein Emulator/ExtrSerPortRecv")
 // -------------------------------------------------------------------------- //
-TPipesSerialPortManager::TPipesSerialPortManager(TLog* inLog,
-	TSerialPorts::EPortIndex inPortIx) :
-		TBasicSerialPortManager(inLog, inPortIx),
+TPipesSerialPortManager::TPipesSerialPortManager(TSerialPorts::EPortIndex inPortIx) :
+		TBasicSerialPortManager(inPortIx),
 		mTxThrottle(kTxMicrosecondsPerByte),
 		mRxThrottle(kRxMicrosecondsPerByte)
 {
@@ -147,7 +146,7 @@ TPipesSerialPortManager::FindPipeNames()
 	{
 		if (mkdir(path.c_str(), S_IRUSR | S_IWUSR | S_IXUSR) == -1)
 		{
-			KPrintf("***** Error creating named pipe directory %s - %s (%d).\n", path.c_str(), strerror(errno), errno);
+			K_LOG_ERROR(Einstein::Log::Serial, "Error creating named pipe directory %s - %s (%d)", path.c_str(), strerror(errno), errno);
 		}
 	}
 
@@ -170,7 +169,7 @@ TPipesSerialPortManager::CreateNamedPipes()
 	{
 		if (mkfifo(mTxPortName.c_str(), S_IRUSR | S_IWUSR) == -1)
 		{
-			KPrintf("***** Error creating named pipe %s - %s (%d).\n", mTxPortName.c_str(), strerror(errno), errno);
+			K_LOG_ERROR(Einstein::Log::Serial, "Error creating named pipe %s - %s (%d)", mTxPortName.c_str(), strerror(errno), errno);
 			return false;
 		}
 	}
@@ -180,7 +179,7 @@ TPipesSerialPortManager::CreateNamedPipes()
 	{
 		if (mkfifo(mRxPortName.c_str(), S_IRUSR | S_IWUSR) == -1)
 		{
-			KPrintf("***** Error creating named pipe %s - %s (%d).\n", mRxPortName.c_str(), strerror(errno), errno);
+			K_LOG_ERROR(Einstein::Log::Serial, "Error creating named pipe %s - %s (%d)", mRxPortName.c_str(), strerror(errno), errno);
 			return false;
 		}
 	}
@@ -213,13 +212,13 @@ TPipesSerialPortManager::RunDMA()
 	mTxPort = open(mTxPortName.c_str(), O_RDWR | O_NOCTTY | O_NONBLOCK);
 	if (mTxPort == -1)
 	{
-		KPrintf("***** Error opening named sending pipe %s - %s (%d).\n", mTxPortName.c_str(), strerror(errno), errno);
+		K_LOG_ERROR(Einstein::Log::Serial, "Error opening named sending pipe %s - %s (%d)", mTxPortName.c_str(), strerror(errno), errno);
 		return;
 	}
 	mRxPort = open(mRxPortName.c_str(), O_RDWR | O_NOCTTY | O_NONBLOCK);
 	if (mRxPort == -1)
 	{
-		KPrintf("***** Error opening named receiving pipe %s - %s (%d).\n", mRxPortName.c_str(), strerror(errno), errno);
+		K_LOG_ERROR(Einstein::Log::Serial, "Error opening named receiving pipe %s - %s (%d)", mRxPortName.c_str(), strerror(errno), errno);
 		return;
 	}
 	tcflush(mTxPort, TCIOFLUSH);
@@ -229,7 +228,7 @@ TPipesSerialPortManager::RunDMA()
 	int err = pipe(mPipe);
 	if (err == -1)
 	{
-		KPrintf("***** Error opening pipe - %s (%d).\n", strerror(errno), errno);
+		K_LOG_ERROR(Einstein::Log::Serial, "Error opening pipe - %s (%d)", strerror(errno), errno);
 		return;
 	}
 	// Neither end blocks: the emulator thread must never wait for the worker
@@ -241,7 +240,7 @@ TPipesSerialPortManager::RunDMA()
 	int ptErr = ::pthread_create(&mDMAThread, nullptr, &SHandleDMA, this);
 	if (ptErr != 0)
 	{
-		KPrintf("***** Error creating pthread - %s (%d).\n", strerror(ptErr), ptErr);
+		K_LOG_ERROR(Einstein::Log::Serial, "Error creating pthread - %s (%d)", strerror(ptErr), ptErr);
 		return;
 	}
 	mDMAIsRunning = true;
@@ -307,7 +306,8 @@ TPipesSerialPortManager::HandleDMA()
 		if (mTxPort > maxFD)
 			maxFD = mTxPort;
 
-		struct timeval tv { };
+		struct timeval tv {
+		};
 		if (timeout >= 0)
 		{
 			tv.tv_sec = (time_t) (timeout / 1000000);
@@ -317,7 +317,7 @@ TPipesSerialPortManager::HandleDMA()
 		if (ret == -1)
 		{
 			if (errno != EINTR)
-				KPrintf("***** Error waiting for named pipes - %s (%d).\n", strerror(errno), errno);
+				K_LOG_ERROR(Einstein::Log::Serial, "Error waiting for named pipes - %s (%d)", strerror(errno), errno);
 			continue;
 		}
 		bool canRead = watchRead && FD_ISSET(mRxPort, &readFDs);
@@ -446,7 +446,7 @@ TPipesSerialPortManager::HandleDMAReceive()
 		// Don't spin on a broken pipe, and report the error only once.
 		if (n == -1 && !mReadErrorReported)
 		{
-			KPrintf("***** Error reading from serial port %s - %s (%d).\n", mRxPortName.c_str(), strerror(errno), errno);
+			K_LOG_ERROR(Einstein::Log::Serial, "Error reading from serial port %s - %s (%d)", mRxPortName.c_str(), strerror(errno), errno);
 			mReadErrorReported = true;
 		}
 		mReadRetryTime = Clock::now() + kReadErrorDelay;

@@ -323,30 +323,29 @@ TCocoaAppController ()
 	// Create a log if possible
 #ifdef _DEBUG
 	mLog = 0L; // new TStdOutLog();
-	// mLog = new TStdOutLog();
 #endif
 
 	// Create the network manager.
 	NSInteger indexNetworkDriver = [defaults integerForKey:kNetworkDriverKey];
 	if (indexNetworkDriver == kUsermodeNetworkDriverTag)
 	{
-		mNetworkManager = new TUsermodeNetwork(new TStdOutLog());
+		mNetworkManager = new TUsermodeNetwork();
 	} else if (indexNetworkDriver == kTapNetworkDriverTag)
 	{
-		mNetworkManager = new TTapNetwork(mLog);
+		mNetworkManager = new TTapNetwork();
 	} else
 	{
-		mNetworkManager = new TNullNetworkManager(mLog);
+		mNetworkManager = new TNullNetworkManager();
 	}
 
 	// Create the sound manager.
 	NSInteger indexAudioDriver = [defaults integerForKey:kAudioDriverKey];
 	if (indexAudioDriver == kCoreAudioDriverTag)
 	{
-		mSoundManager = new TCoreAudioSoundManager(mLog);
+		mSoundManager = new TCoreAudioSoundManager();
 	} else
 	{
-		mSoundManager = new TNullSoundManager(mLog);
+		mSoundManager = new TNullSoundManager();
 	}
 
 	// Create the screen manager.
@@ -380,7 +379,6 @@ TCocoaAppController ()
 		mScreenManager = new TCocoaScreenManager(
 			mProxy,
 			self,
-			mLog,
 			theWidth,
 			theHeight,
 			fullScreen,
@@ -392,7 +390,7 @@ TCocoaAppController ()
 	const char* theFlashPath =
 		[[defaults stringForKey:kInternalFlashPathKey] UTF8String];
 
-	mEmulator = new TEmulator(mLog, mROMImage, theFlashPath,
+	mEmulator = new TEmulator(mROMImage, theFlashPath,
 		mSoundManager, mScreenManager, mNetworkManager,
 		ramSize << 16);
 
@@ -446,7 +444,6 @@ TCocoaAppController ()
 	if ([defaults boolForKey:kEnableListenersKey])
 	{
 		mFileManager = new TCocoaFileManager();
-		mFileManager->SetLog(mLog);
 		mFileManager->SetMemory(mEmulator->GetMemory());
 		mEmulator->SetFileManager(mFileManager);
 	}
