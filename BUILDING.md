@@ -35,14 +35,16 @@ For CMake-based builds (all desktop platforms and Android), Einstein requires:
 
 When configuring with CMake, the following options are available:
 
-| Option                       | Default                              | Description                                                                                                             |
-| :--------------------------- | :----------------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
-| `EINSTEIN_FLTK_FRONTEND`     | `ON` (default if no frontend is set) | Build the FLTK desktop UI.                                                                                              |
-| `EINSTEIN_SDL3_FRONTEND`     | `OFF` (`ON` on Android)              | Build the SDL3 frontend.                                                                                                |
-| `EINSTEIN_HEADLESS_FRONTEND` | `OFF`                                | Build the headless CLI frontend (macOS/Unix only).                                                                      |
-| `EINSTEIN_BUILD_FLUID`       | `ON`                                 | Build FLTK's `fluid` UI designer (set to `OFF` for faster user/CI builds; automatically disabled when cross-compiling). |
-| `EINSTEIN_BUILD_TESTS`       | `OFF`                                | Fetch GoogleTest and enable the `EinsteinTests` unit test target.                                                       |
-| `EINSTEIN_BUILD_DRIVERS`     | `OFF`                                | Build the NewtonOS ROM Extension (`Einstein.rex`) drivers (requires `arm-none-eabi-gcc` or `arm-eabi-gcc`).             |
+| Option                   | Default                    | Description                                                                                                             |
+| :----------------------- | :------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| `EINSTEIN_FRONTEND`      | `FLTK` (`SDL3` on Android) | Frontend to build: `FLTK`, `SDL3`, or `HEADLESS` (macOS/Unix only).                                                     |
+| `EINSTEIN_BUILD_FLUID`   | `ON`                       | Build FLTK's `fluid` UI designer (set to `OFF` for faster user/CI builds; automatically disabled when cross-compiling). |
+| `EINSTEIN_BUILD_TESTS`   | `OFF`                      | Fetch GoogleTest and enable the `EinsteinTests` unit test target.                                                       |
+| `EINSTEIN_BUILD_DRIVERS` | `OFF`                      | Build the NewtonOS ROM Extension (`Einstein.rex`) drivers (requires `arm-none-eabi-gcc` or `arm-eabi-gcc`).             |
+
+A [`CMakePresets.json`](./CMakePresets.json) is also provided with `fltk`,
+`sdl3`, `headless`, and `tests` presets (e.g.
+`cmake --preset headless && cmake --build --preset headless`).
 
 ## Building Einstein with Cocoa on macOS (64-bit Universal)
 
@@ -193,7 +195,8 @@ Continue with setting up the Newton ROM as described in the manual.
 
 To build Einstein with the SDL3 frontend instead of FLTK (see
 [`.github/workflows/ubuntu_sdl.yml`](./.github/workflows/ubuntu_sdl.yml)),
-install the SDL3 system dependencies and select `EINSTEIN_SDL3_FRONTEND`:
+install the SDL3 system dependencies and select `EINSTEIN_FRONTEND=SDL3` (or use
+`--preset sdl3`):
 
 ```bash
 sudo apt-get update
@@ -205,8 +208,7 @@ sudo apt-get install -y git cmake pkg-config ninja-build build-essential libbsd-
 
 cmake -S . -B build-sdl -G Ninja \
     -D CMAKE_BUILD_TYPE=Release \
-    -D EINSTEIN_FLTK_FRONTEND=OFF \
-    -D EINSTEIN_SDL3_FRONTEND=ON
+    -D EINSTEIN_FRONTEND=SDL3
 cmake --build build-sdl --target Einstein
 ```
 
@@ -291,7 +293,8 @@ Einstein also supports MinGW builds using
   cmake --build build-mingw --config Release --target Einstein
   ```
 
-  Make sure to use CMake from MinGW, CMake from for example MSYS2 will generate incorrect Makefiles.
+  Make sure to use CMake from MinGW, CMake from for example MSYS2 will generate
+  incorrect Makefiles.
 
 - **Cross-compiling from Ubuntu/Debian Linux:**
 
@@ -365,8 +368,15 @@ headless frontend:
 ```bash
 cmake -S . -B build-headless \
     -D CMAKE_BUILD_TYPE=Release \
-    -D EINSTEIN_HEADLESS_FRONTEND=ON
+    -D EINSTEIN_FRONTEND=HEADLESS
 cmake --build build-headless --target Einstein
+```
+
+Or with presets:
+
+```bash
+cmake --preset headless
+cmake --build --preset headless
 ```
 
 ### Experimental macOS SDL3 Cross-Compile (from Linux)
@@ -385,6 +395,14 @@ To build and run the CMake unit tests (see
 cmake -S . -B build -D EINSTEIN_BUILD_TESTS=ON -D EINSTEIN_BUILD_FLUID=OFF -D CMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --target EinsteinTests
 ctest --test-dir build --build-config Release --output-on-failure
+```
+
+Or with presets:
+
+```bash
+cmake --preset tests
+cmake --build --preset tests
+ctest --preset tests
 ```
 
 ### NewtonOS Drivers / REx (`Einstein.rex`)

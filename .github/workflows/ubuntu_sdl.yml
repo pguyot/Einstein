@@ -30,7 +30,7 @@ jobs:
       uses: actions/checkout@v7
     - name: Configure Einstein
       run: |
-        cmake -S . -B _Build_/SDL -G Ninja -D CMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} -D EINSTEIN_FLTK_FRONTEND=OFF -D EINSTEIN_SDL3_FRONTEND=ON
+        cmake -S . -B _Build_/SDL -G Ninja -D CMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} -D EINSTEIN_FRONTEND=SDL3
     - name: Compile Einstein
       run: |
         cmake --build _Build_/SDL --target Einstein

@@ -16,10 +16,36 @@ project( "Einstein" VERSION "${EINSTEIN_VERSION}" )
 
 # ---- Configuration options
 
-# Default to FLTK front end. The SDL3 option is under development.
-option (EINSTEIN_FLTK_FRONTEND "Use FLTK for the frontend" OFF)
-option (EINSTEIN_SDL3_FRONTEND "Use SDL3 for the frontend" OFF)
-option (EINSTEIN_HEADLESS_FRONTEND "Use the headless CLI frontend" OFF)
+set( _einstein_default_frontend "FLTK" )
+if ( ANDROID )
+	set( _einstein_default_frontend "SDL3" )
+endif ()
+
+set( EINSTEIN_FRONTEND "${_einstein_default_frontend}" CACHE STRING
+	"Frontend to build (FLTK, SDL3, HEADLESS)" )
+set_property( CACHE EINSTEIN_FRONTEND PROPERTY STRINGS FLTK SDL3 HEADLESS )
+
+string( TOUPPER "${EINSTEIN_FRONTEND}" _einstein_frontend_upper )
+if ( NOT _einstein_frontend_upper STREQUAL EINSTEIN_FRONTEND )
+	set( EINSTEIN_FRONTEND "${_einstein_frontend_upper}" CACHE STRING
+		"Frontend to build (FLTK, SDL3, HEADLESS)" FORCE )
+endif ()
+
+if ( NOT EINSTEIN_FRONTEND MATCHES "^(FLTK|SDL3|HEADLESS)$" )
+	message( FATAL_ERROR "Invalid EINSTEIN_FRONTEND='${EINSTEIN_FRONTEND}'. Valid values are: FLTK, SDL3, HEADLESS." )
+endif ()
+
+# Derived internal boolean flags for downstream CMakeLists.txt files.
+set( _FRONTEND_FLTK OFF )
+set( _FRONTEND_SDL3 OFF )
+set( _FRONTEND_HEADLESS OFF )
+if ( EINSTEIN_FRONTEND STREQUAL "FLTK" )
+	set( _FRONTEND_FLTK ON )
+elseif ( EINSTEIN_FRONTEND STREQUAL "SDL3" )
+	set( _FRONTEND_SDL3 ON )
+elseif ( EINSTEIN_FRONTEND STREQUAL "HEADLESS" )
+	set( _FRONTEND_HEADLESS ON )
+endif ()
 
 # fluid is only needed to edit .fl files and for the 'fluid_update' target.
 # The CI builds don't need it. It is never built when cross compiling.
@@ -32,19 +58,6 @@ option (EINSTEIN_BUILD_TESTS "Build the EinsteinTests unit tests" OFF)
 # Build the NewtonOS ROM Extension (REx) drivers as part of Einstein.
 # Requires an ARM cross-compiler (arm-none-eabi-gcc or arm-eabi-gcc) supporting armv4.
 option (EINSTEIN_BUILD_DRIVERS "Build NewtonOS REx drivers as part of Einstein" OFF)
-
-set(_einstein_frontends 0)
-foreach(_opt EINSTEIN_FLTK_FRONTEND EINSTEIN_SDL3_FRONTEND EINSTEIN_HEADLESS_FRONTEND)
-	if (${_opt})
-		math(EXPR _einstein_frontends "${_einstein_frontends} + 1")
-	endif ()
-endforeach ()
-if (_einstein_frontends GREATER 1)
-	message( FATAL_ERROR "Cannot select multiple frontends at the same time. Please choose one of EINSTEIN_FLTK_FRONTEND, EINSTEIN_SDL3_FRONTEND, or EINSTEIN_HEADLESS_FRONTEND." )
-elseif (_einstein_frontends EQUAL 0)
-	message( STATUS "Defaulting to FLTK frontend." )
-	set ( EINSTEIN_FLTK_FRONTEND ON )
-endif ()
 
 # ---- Configuration for all targets on all platforms
 
@@ -81,14 +94,16 @@ elseif ( ${CMAKE_SYSTEM_NAME} STREQUAL "Windows" )
 
 elseif ( ANDROID )
 
-	if ( EINSTEIN_HEADLESS_FRONTEND )
-		message( FATAL_ERROR "EINSTEIN_HEADLESS_FRONTEND is not supported on Android." )
+	if ( _FRONTEND_HEADLESS )
+		message( FATAL_ERROR "EINSTEIN_FRONTEND=HEADLESS is not supported on Android." )
 	endif ()
 
-	if ( NOT EINSTEIN_SDL3_FRONTEND )
-	    message( WARNING "Changing frontend for Android to SDL3." )
-    	set ( EINSTEIN_FLTK_FRONTEND OFF )
-    	set ( EINSTEIN_SDL3_FRONTEND ON )
+	if ( NOT _FRONTEND_SDL3 )
+		message( WARNING "Changing frontend for Android to SDL3." )
+		set( EINSTEIN_FRONTEND "SDL3" CACHE STRING
+			"Frontend to build (FLTK, SDL3, HEADLESS)" FORCE )
+		set ( _FRONTEND_FLTK OFF )
+		set ( _FRONTEND_SDL3 ON )
 	endif ()
 
 elseif ( UNIX AND NOT APPLE AND NOT ANDROID )
@@ -140,7 +155,7 @@ endfunction ()
 # ---- Declare dependencies on outside content
 #
 
-if ( EINSTEIN_FLTK_FRONTEND )
+if ( _FRONTEND_FLTK )
 
 FetchContent_Declare(
   FLTK
@@ -159,7 +174,7 @@ FetchContent_Declare(
 
 endif ()
 
-if ( EINSTEIN_SDL3_FRONTEND )
+if ( _FRONTEND_SDL3 )
 
 if ( NOT ANDROID )
 FetchContent_Declare(
@@ -199,7 +214,7 @@ endif ()
 # ---- Newt/64 library ---------------------------------------------------------
 #
 
-if ( EINSTEIN_FLTK_FRONTEND )
+if ( _FRONTEND_FLTK )
 
 message(STATUS "Downloading and configuring NEWT64 if necessary, please wait...")
 FetchContent_MakeAvailable(NEWT64)
@@ -241,7 +256,7 @@ endif ()
 # ---- FLTK library ------------------------------------------------------------
 #
 
-if ( EINSTEIN_FLTK_FRONTEND )
+if ( _FRONTEND_FLTK )
 
 message(STATUS "Downloading and configuring FLTK if necessary, please wait...")
 set( FLTK_USE_SYSTEM_LIBJPEG OFF )
@@ -304,7 +319,7 @@ endif ()
 # ---- SDL3 library ------------------------------------------------------------
 #
 
-if ( EINSTEIN_SDL3_FRONTEND )
+if ( _FRONTEND_SDL3 )
 
 if ( ANDROID )
 
@@ -420,7 +435,7 @@ if ( EINSTEIN_BUILD_DRIVERS )
 	add_subdirectory ( Drivers )
 endif ()
 
-if ( ${CMAKE_SYSTEM_NAME} STREQUAL "Darwin" AND NOT EINSTEIN_HEADLESS_FRONTEND )
+if ( ${CMAKE_SYSTEM_NAME} STREQUAL "Darwin" AND NOT _FRONTEND_HEADLESS )
 	# additional source code
 	list ( APPEND app_sources
 		# Apple macOS required resources
@@ -450,7 +465,7 @@ endif ()
 
 if ( ${CMAKE_SYSTEM_NAME} STREQUAL "Darwin" )
 
-	if ( EINSTEIN_HEADLESS_FRONTEND )
+	if ( _FRONTEND_HEADLESS )
 		add_executable ( Einstein
 			${common_sources}
 			${app_sources}
@@ -472,7 +487,7 @@ if ( ${CMAKE_SYSTEM_NAME} STREQUAL "Darwin" )
 			${cmake_sources}
 		)
 	endif ()
-	if ( EINSTEIN_FLTK_FRONTEND )
+	if ( _FRONTEND_FLTK )
 		add_library ( EinsteinFLGUI STATIC
 			${fluid_sources}
 		)
@@ -482,27 +497,27 @@ if ( ${CMAKE_SYSTEM_NAME} STREQUAL "Darwin" )
 	target_compile_options( Einstein PUBLIC
 		-Wall -Wextra -Wpedantic -Wno-missing-field-initializers -Werror
 	)
-	if ( EINSTEIN_FLTK_FRONTEND )
+	if ( _FRONTEND_FLTK )
 		target_compile_options( EinsteinFLGUI PUBLIC
 			-Wall -Wextra -Wpedantic -Wno-missing-field-initializers -Werror
 		)
 	endif ()
-	if ( EINSTEIN_FLTK_FRONTEND )
+	if ( _FRONTEND_FLTK )
 		target_compile_definitions ( Einstein PRIVATE
 			TARGET_UI_FLTK=1 NS_BLOCK_ASSERTIONS=1
 		)
 	endif ()
-	if ( EINSTEIN_SDL3_FRONTEND )
+	if ( _FRONTEND_SDL3 )
 		target_compile_definitions ( Einstein PRIVATE
 			TARGET_UI_SDL=1 NS_BLOCK_ASSERTIONS=1
 		)
 	endif ()
-	if ( EINSTEIN_HEADLESS_FRONTEND )
+	if ( _FRONTEND_HEADLESS )
 		target_compile_definitions ( Einstein PRIVATE
 			NS_BLOCK_ASSERTIONS=1
 		)
 	endif ()
-	if ( EINSTEIN_FLTK_FRONTEND )
+	if ( _FRONTEND_FLTK )
 		target_compile_definitions ( EinsteinFLGUI PRIVATE
 			TARGET_UI_FLTK=1 NS_BLOCK_ASSERTIONS=1
 		)
@@ -516,23 +531,23 @@ if ( ${CMAKE_SYSTEM_NAME} STREQUAL "Darwin" )
 		"-framework CoreAudio"
 		"-framework Cocoa"
 	)
-	if ( EINSTEIN_FLTK_FRONTEND )
+	if ( _FRONTEND_FLTK )
 		target_link_libraries ( Einstein
 			EinsteinFLGUI
 		)
 	endif ()
-	if ( EINSTEIN_SDL3_FRONTEND )
+	if ( _FRONTEND_SDL3 )
 		target_link_libraries ( Einstein
 			SDL3::SDL3-static
 		)
 	endif ()
-	if ( EINSTEIN_FLTK_FRONTEND )
+	if ( _FRONTEND_FLTK )
 		target_link_libraries ( EinsteinFLGUI
 			fltk::images fltk::png fltk::z
 		)
   	endif ()
 
-	if ( NOT EINSTEIN_HEADLESS_FRONTEND )
+	if ( NOT _FRONTEND_HEADLESS )
 		set_target_properties ( Einstein PROPERTIES
 			MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Resources/macOS/Info.plist.in"
 		)
@@ -556,7 +571,7 @@ elseif ( UNIX AND NOT APPLE AND NOT ANDROID )
 		${app_sources}
 		${cmake_sources}
 	)
-	if ( EINSTEIN_FLTK_FRONTEND )
+	if ( _FRONTEND_FLTK )
 		add_library ( EinsteinFLGUI STATIC
 			${fluid_sources}
 		)
@@ -571,7 +586,7 @@ elseif ( UNIX AND NOT APPLE AND NOT ANDROID )
 	if ( CMAKE_CXX_COMPILER_ID STREQUAL "GNU" )
 		target_compile_options ( Einstein PUBLIC -Wno-stringop-truncation )
 	endif ()
-	if ( EINSTEIN_FLTK_FRONTEND )
+	if ( _FRONTEND_FLTK )
 		target_compile_options ( EinsteinFLGUI PUBLIC
 			-Wall -Wno-multichar -Wno-misleading-indentation -Wno-unused-result
 			-Wno-missing-field-initializers -Werror
@@ -594,7 +609,7 @@ elseif ( UNIX AND NOT APPLE AND NOT ANDROID )
 		target_link_libraries ( EinsteinFLGUI
 			fltk::images fltk::png fltk::z
 		)
-	elseif ( EINSTEIN_SDL3_FRONTEND )
+	elseif ( _FRONTEND_SDL3 )
 		target_compile_definitions ( Einstein PRIVATE
 			TARGET_UI_SDL=1
 		)
@@ -603,7 +618,7 @@ elseif ( UNIX AND NOT APPLE AND NOT ANDROID )
 			SDL3::SDL3-static
 			pthread
 		)
-	elseif ( EINSTEIN_HEADLESS_FRONTEND )
+	elseif ( _FRONTEND_HEADLESS )
 		target_link_libraries ( Einstein
 			${system_libs}
 			pthread
@@ -616,13 +631,13 @@ elseif ( UNIX AND NOT APPLE AND NOT ANDROID )
 		target_link_libraries ( Einstein ${ffi_lib} )
 	endif ()
 
-	if ( (EINSTEIN_FLTK_FRONTEND OR EINSTEIN_HEADLESS_FRONTEND) AND HAVE_PULSEAUDIO )
+	if ( (_FRONTEND_FLTK OR _FRONTEND_HEADLESS) AND HAVE_PULSEAUDIO )
 		target_include_directories ( Einstein SYSTEM PUBLIC ${pulse_incl} )
 		target_link_libraries ( Einstein ${pulse_lib} )
 	endif ()
 
 	if ( ${CMAKE_SYSTEM_NAME} STREQUAL "OpenBSD" )
-		if ( EINSTEIN_FLTK_FRONTEND )
+		if ( _FRONTEND_FLTK )
 			# Under OpenBSD, X11 is in /usr/X11R6
 			include ( FindX11 )
 			if ( X11_FOUND )
@@ -634,8 +649,8 @@ elseif ( UNIX AND NOT APPLE AND NOT ANDROID )
 
 elseif ( WIN32 )
 
-	if ( EINSTEIN_HEADLESS_FRONTEND )
-		message( FATAL_ERROR "EINSTEIN_HEADLESS_FRONTEND is not supported on Windows." )
+	if ( _FRONTEND_HEADLESS )
+		message( FATAL_ERROR "EINSTEIN_FRONTEND=HEADLESS is not supported on Windows." )
 	endif ()
 
 	# Create a resources file for Windows
@@ -649,7 +664,7 @@ elseif ( WIN32 )
 		${common_sources} ${app_sources} ${cmake_sources} ${data}
 		${CMAKE_CURRENT_BINARY_DIR}/Einstein.rc
 	)
-	if ( EINSTEIN_FLTK_FRONTEND )
+	if ( _FRONTEND_FLTK )
 		add_library ( EinsteinFLGUI STATIC
 			${fluid_sources}
 		)
@@ -658,23 +673,23 @@ elseif ( WIN32 )
 	# how to compile and link
 	if ( MSVC )
 		target_compile_options( Einstein PUBLIC "/bigobj" )
-		if ( EINSTEIN_FLTK_FRONTEND )
+		if ( _FRONTEND_FLTK )
 			target_compile_options( EinsteinFLGUI PUBLIC "/bigobj" )
 		endif ()
 		if ( $<CONFIG:Debug> )
 			target_compile_options( Einstein PUBLIC "/ZI" )
-			if ( EINSTEIN_FLTK_FRONTEND )
+			if ( _FRONTEND_FLTK )
 			target_compile_options( EinsteinFLGUI PUBLIC "/ZI" )
 			endif ()
 		endif ()
 	elseif ( MINGW )
 		target_compile_options( Einstein PUBLIC "-Wa,-mbig-obj" )
-		if ( EINSTEIN_FLTK_FRONTEND )
+		if ( _FRONTEND_FLTK )
 			target_compile_options( EinsteinFLGUI PUBLIC "-Wa,-mbig-obj" )
 		endif ()
 		target_link_options( Einstein PRIVATE -static )
 	endif ()
-	if ( EINSTEIN_FLTK_FRONTEND )
+	if ( _FRONTEND_FLTK )
 		target_compile_definitions ( Einstein PRIVATE
 			TARGET_UI_FLTK=1
 			WIN32_LEAN_AND_MEAN=1 _CRT_SECURE_NO_WARNINGS=1
@@ -695,7 +710,7 @@ elseif ( WIN32 )
 			fltk::images fltk::png fltk::z
 		)
 	endif ()
-	if ( EINSTEIN_SDL3_FRONTEND )
+	if ( _FRONTEND_SDL3 )
 		target_compile_definitions ( Einstein PRIVATE
 			TARGET_UI_SDL=1
 			WIN32_LEAN_AND_MEAN=1 _CRT_SECURE_NO_WARNINGS=1
@@ -779,7 +794,7 @@ target_include_directories (
 	${CMAKE_CURRENT_BINARY_DIR}/generated
 	${FLTK_INCLUDE_DIRS}
 )
-if ( EINSTEIN_FLTK_FRONTEND )
+if ( _FRONTEND_FLTK )
 	target_link_libraries ( EinsteinFLGUI cDCL::K )
 	target_include_directories (
 		EinsteinFLGUI BEFORE PUBLIC
@@ -794,7 +809,7 @@ if ( EINSTEIN_FLTK_FRONTEND )
 endif ()
 
 target_compile_definitions ( Einstein PUBLIC "$<$<CONFIG:DEBUG>:_DEBUG>" USE_CMAKE EINSTEIN_HAVE_GENERATED_CONFIG=1 )
-if ( EINSTEIN_FLTK_FRONTEND )
+if ( _FRONTEND_FLTK )
 	target_compile_definitions ( EinsteinFLGUI PUBLIC "$<$<CONFIG:DEBUG>:_DEBUG>" USE_CMAKE EINSTEIN_HAVE_GENERATED_CONFIG=1 )
 endif ()
 
