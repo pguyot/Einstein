@@ -17,7 +17,7 @@ list ( APPEND common_sources
 	Monitor/TMonitorCore.h
 )
 
-if ( EINSTEIN_FLTK_FRONTEND )
+if ( _FRONTEND_FLTK )
 
 list ( APPEND app_sources
 	Monitor/TFLMonitor.cpp

@@ -15,7 +15,7 @@ android {
 
         externalNativeBuild {
             cmake {
-                def cmakeArgs = ['-DANDROID_STL=c++_shared', '-DEINSTEIN_SDL3_FRONTEND=on']
+                def cmakeArgs = ['-DANDROID_STL=c++_shared', '-DEINSTEIN_FRONTEND=SDL3']
                 if (project.hasProperty('versionName')) {
                     cmakeArgs << "-DEINSTEIN_VERSION=${project.property('versionName')}"
                 }

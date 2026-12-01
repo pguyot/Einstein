@@ -19,8 +19,8 @@ recommended usage, these are:
   as `_WIN32` or `__linux__`. These should only be used if the code is truly
   platform specific.
 
-Features which are configurable options are passed in a CMake option flags,
-e.g, `EINSTEIN_FLTK_FRONTEND` or `EINSTEIN_BUILD_DRIVERS`.
+Features which are configurable options are passed in CMake cache/option flags,
+e.g, `EINSTEIN_FRONTEND` or `EINSTEIN_BUILD_DRIVERS`.
 
 The Xcode project for macOS and iOS uses a fallback header file to define the
 `HAVE_...` macros compatible with macOS and iOS.

@@ -2,15 +2,15 @@
 # At this time we only support CMake builds for the FLTK variant of Einstein.
 #
 
-if ( EINSTEIN_FLTK_FRONTEND )
+if ( _FRONTEND_FLTK )
 	include ( app/FLTK/CMakeLists.txt )
 endif ()
 
-if ( EINSTEIN_SDL3_FRONTEND )
+if ( _FRONTEND_SDL3 )
 	include ( app/SDL/CMakeLists.txt )
 endif ()
 
-if ( EINSTEIN_HEADLESS_FRONTEND )
+if ( _FRONTEND_HEADLESS )
 	list ( APPEND app_sources
 		app/einstein.cpp
 		app/TCLIApp.cpp

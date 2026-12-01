@@ -1,0 +1,85 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 28,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}"
+    },
+    {
+      "name": "fltk",
+      "displayName": "FLTK Desktop",
+      "description": "Build Einstein with the FLTK frontend",
+      "inherits": "base",
+      "cacheVariables": {
+        "EINSTEIN_FRONTEND": "FLTK"
+      }
+    },
+    {
+      "name": "sdl3",
+      "displayName": "SDL3",
+      "description": "Build Einstein with the SDL3 frontend",
+      "inherits": "base",
+      "cacheVariables": {
+        "EINSTEIN_FRONTEND": "SDL3"
+      }
+    },
+    {
+      "name": "headless",
+      "displayName": "Headless CLI",
+      "description": "Build Einstein with the headless CLI frontend (macOS/Unix)",
+      "inherits": "base",
+      "cacheVariables": {
+        "EINSTEIN_FRONTEND": "HEADLESS"
+      }
+    },
+    {
+      "name": "tests",
+      "displayName": "Unit Tests (EinsteinTests)",
+      "description": "Configure EinsteinTests without building FLTK fluid",
+      "inherits": "base",
+      "cacheVariables": {
+        "EINSTEIN_FRONTEND": "FLTK",
+        "EINSTEIN_BUILD_TESTS": "ON",
+        "EINSTEIN_BUILD_FLUID": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "fltk",
+      "configurePreset": "fltk"
+    },
+    {
+      "name": "sdl3",
+      "configurePreset": "sdl3"
+    },
+    {
+      "name": "headless",
+      "configurePreset": "headless"
+    },
+    {
+      "name": "tests",
+      "configurePreset": "tests",
+      "configuration": "Release",
+      "targets": [
+        "EinsteinTests"
+      ]
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "tests",
+      "configurePreset": "tests",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

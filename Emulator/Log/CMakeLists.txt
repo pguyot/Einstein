@@ -22,7 +22,7 @@ list ( APPEND common_sources
 	Emulator/Log/TStdOutLog.h
 )
 
-if ( EINSTEIN_SDL3_FRONTEND )
+if ( _FRONTEND_SDL3 )
 list ( APPEND common_sources
 	Emulator/Log/TSDLLog.cpp
 	Emulator/Log/TSDLLog.h

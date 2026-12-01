@@ -111,7 +111,7 @@ target_include_directories (
 target_compile_definitions ( EinsteinTests PUBLIC "$<$<CONFIG:DEBUG>:_DEBUG>" USE_CMAKE EINSTEIN_HAVE_GENERATED_CONFIG=1 )
 
 target_link_libraries ( EinsteinTests gtest_main cDCL::K )
-if ( EINSTEIN_SDL3_FRONTEND )
+if ( _FRONTEND_SDL3 )
 	target_link_libraries ( EinsteinTests SDL3::SDL3 )
 endif ()
 

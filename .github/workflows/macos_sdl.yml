@@ -50,8 +50,7 @@ jobs:
           -D CMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
           -D CMAKE_OSX_DEPLOYMENT_TARGET=${{ matrix.deployment_target }} \
           -D CMAKE_OSX_SYSROOT="$MACOSX_SDK" \
-          -D EINSTEIN_FLTK_FRONTEND=OFF \
-          -D EINSTEIN_SDL3_FRONTEND=ON
+          -D EINSTEIN_FRONTEND=SDL3
 
     - name: Compile Einstein
       run: |
