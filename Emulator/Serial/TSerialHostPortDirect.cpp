@@ -72,7 +72,7 @@ TSerialHostPortDirect::TSerialHostPortDirect(
 		K_LOG_INFO(Einstein::Log::Serial, "TSerialHostPortDirect: port opened: %p", (void*) this);
 		mReadMutex = new TMutex();
 		mReadBuffer = new TCircleBuffer(8 * 1024);
-		mIOThread = new TThread(this);
+		mIOThread = std::thread(&TSerialHostPortDirect::Run, this);
 	} else
 	{
 		mSerialStatus = kSerialChipGone;
@@ -82,13 +82,18 @@ TSerialHostPortDirect::TSerialHostPortDirect(
 
 TSerialHostPortDirect::~TSerialHostPortDirect()
 {
+	mQuitRequested = true;
+	if (mIOThread.joinable())
+	{
+		mIOThread.join();
+	}
 	if (mFile != -1)
 	{
 		close(mFile);
+		mFile = -1;
 	}
 	delete mReadMutex;
 	delete mReadBuffer;
-	delete mIOThread;
 }
 
 void
@@ -194,19 +199,22 @@ void
 TSerialHostPortDirect::Run()
 {
 	fd_set fdSet;
-	while (true)
+	while (!mQuitRequested)
 	{
-		K_LOG_TRACE(Einstein::Log::Serial, "TSerialHostPortDirect: Waiting for data...");
+		int fd = mFile;
+		if (fd < 0)
+			break;
 		FD_ZERO(&fdSet);
-		FD_SET(mFile, &fdSet);
-		if (select(FD_SETSIZE, &fdSet, 0, 0, 0) != -1 && FD_ISSET(mFile, &fdSet))
+		FD_SET(fd, &fdSet);
+		struct timeval tv { 0, 50000 };
+		if (select(fd + 1, &fdSet, 0, 0, &tv) > 0 && FD_ISSET(fd, &fdSet))
 		{
 			KUInt8 data;
 			mReadMutex->Lock();
 			{
 				K_LOG_TRACE(Einstein::Log::Serial, "TSerialHostPortDirect: data available");
 			}
-			while (read(mFile, &data, sizeof(data)) == sizeof(data))
+			while (!mQuitRequested && read(fd, &data, sizeof(data)) == sizeof(data))
 			{
 				mReadBuffer->Produce(&data, sizeof(data));
 			}

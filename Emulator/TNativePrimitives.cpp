@@ -1634,7 +1634,7 @@ TNativePrimitives::ExecuteSerialDriverNative(KUInt32 inInstruction)
 		KUInt32 flags;
 		mMemory->ReadAligned(optionAddr, label);
 		mMemory->ReadAligned(optionAddr + 8, flags);
-		K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::Process/InitByOption %08x %08x %08x", chip, label, flags);
+		K_LOG_DEBUG(Einstein::Log::Serial, "TSerialChipEinstein::Process/InitByOption %08x %08x %08x", chip, label, flags);
 
 		switch (label)
 		{
@@ -1779,11 +1779,12 @@ TNativePrimitives::ExecuteSerialDriverNative(KUInt32 inInstruction)
 
 		case 0x40:
 			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::PowerOff %08x", chip);
+			port->PowerOff();
 			break;
 
 		case 0x41:
 			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::PowerOn %08x", chip);
-			port->ResetFlowControl();
+			port->PowerOn();
 			break;
 
 		case 0x42:
@@ -1834,7 +1835,7 @@ TNativePrimitives::ExecuteSerialDriverNative(KUInt32 inInstruction)
 
 		case 0x4E:
 			K_LOG_TRACE(Einstein::Log::Serial, "TSerialChipEinstein::SetSerialMode %08x", chip);
-			port->SetSerialMode(mProcessor->GetRegister(1));
+			r = port->SetSerialMode(mProcessor->GetRegister(1));
 			break;
 
 		case 0x4F:

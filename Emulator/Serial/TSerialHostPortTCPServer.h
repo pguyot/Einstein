@@ -34,7 +34,7 @@
 ///
 /// Class to handle host emulated serial port as a TCP Server
 ///
-/// This class runs a TCP server socket (defaulting to 127.0.0.1:3636)
+/// This class runs a TCP server socket (defaulting to 127.0.0.1:3679)
 /// using C++17 blocking reader and writer threads, allowing clients
 /// (such as BasiliskII or network tools) to connect, send and receive
 /// serial bytes cleanly and portably across platforms.
@@ -69,7 +69,11 @@ public:
 
 	virtual KSInt32 WaitForAllSent() override;
 
+	void PowerOn() override;
+	void PowerOff() override;
+
 	bool CreateServer();
+	void StopServer();
 	bool IsOpen() const { return mListenSocket != -1; }
 
 protected:
@@ -81,7 +85,7 @@ protected:
 	static void ShutdownSocketDescriptor(int inSocket);
 
 	std::string mHost { "127.0.0.1" };
-	int mPort { 3636 };
+	int mPort { 3679 };
 
 	int mListenSocket { -1 };
 	int mClientSocket { -1 };
