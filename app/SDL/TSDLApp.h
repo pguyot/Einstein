@@ -32,15 +32,14 @@
 
 #include <SDL3/SDL.h>
 
-#include <string>
-#include <filesystem>
-#include <atomic>
 #include <array>
+#include <atomic>
 #include <bitset>
-#include <mutex>
+#include <filesystem>
 #include <functional>
+#include <mutex>
+#include <string>
 #include <vector>
-
 
 class TROMImage;
 struct SDownload;
@@ -124,7 +123,7 @@ public:
 	void ChangeBootState(BootState newState);
 
 	// Handle any event that SDL may throw at us.
-	SDL_AppResult HandleSDLEvent(SDL_Event *event);
+	SDL_AppResult HandleSDLEvent(SDL_Event* event);
 
 	// Handle a change in the boot state machine.
 	SDL_AppResult HandleBootStateChange();
@@ -133,7 +132,7 @@ public:
 	SDL_AppResult PickROMFile();
 
 	// Copy the selected file to an app private space if one was selected.
-	void ROMFilePicked(const char * const *filelist, int filter);
+	void ROMFilePicked(const char* const* filelist, int filter);
 
 	// SDL calls and wants us to render a new frame.
 	SDL_AppResult IterateSDL();
@@ -153,12 +152,16 @@ public:
 	bool LoadFastStartState();
 	void SaveFastStartState();
 	void ResumeFromBackground(KUInt32 inWaitMS);
-	SDL_AppResult HandleSDLEventNow(SDL_Event *event);
+	SDL_AppResult HandleSDLEventNow(SDL_Event* event);
 	SDL_AppResult HandleDeferredEvents();
-	std::vector<SDL_Event> mDeferredEvents;	// see HandleSDLEvent()
-	std::mutex mDeferredEventsMutex;	// guards mDeferredEvents
-	static constexpr KUInt32 kResumeWaitMS = 5000;	// then retried on later frames
-	std::filesystem::path FastStartFilePath() const { return mPublicDataPath / "FastStart.state"; }
+	std::vector<SDL_Event> mDeferredEvents; // see HandleSDLEvent()
+	std::mutex mDeferredEventsMutex; // guards mDeferredEvents
+	static constexpr KUInt32 kResumeWaitMS = 5000; // then retried on later frames
+	std::filesystem::path
+	FastStartFilePath() const
+	{
+		return mPublicDataPath / "FastStart.state";
+	}
 	// How long going to the background waits for NewtonOS to fall asleep
 	// (the FLTK app waits up to 10 s when quitting).
 	static constexpr Uint32 kSleepTimeoutMS = 5000;
@@ -177,7 +180,7 @@ public:
 	// Show a list (a single choice list if inChecked >= 0); the choice
 	// arrives in HandleMenuChoice() with the same menu id.
 	void ShowList(int inMenuId, const char* inTitle,
-				  const std::vector<std::string>& inItems, int inChecked = -1);
+		const std::vector<std::string>& inItems, int inChecked = -1);
 	void HandleMenuChoice(int inMenuId, int inItem);
 	void ShowSettingsMenu();
 
@@ -190,7 +193,11 @@ public:
 
 	// Storage cards (linear flash or ATA image files in CardsFolder()) and
 	// the internal flash (back up, restore at the next start, Brain Wipe).
-	std::filesystem::path CardsFolder() const { return mPublicDataPath / "Cards"; }
+	std::filesystem::path
+	CardsFolder() const
+	{
+		return mPublicDataPath / "Cards";
+	}
 	int StorageSlot() const;
 	std::vector<std::string> ListCardFiles() const;
 	void ShowStorageCardsMenu();
@@ -224,9 +231,9 @@ public:
 	KUInt32 mHoldBootCount { 0 };
 	Uint64 mHoldStarted { 0 };
 	Uint64 mRebootedAt { 0 };
-	KUInt32 mRebootedBootCount { 0 };	// the boot mRebootedAt belongs to
+	KUInt32 mRebootedBootCount { 0 }; // the boot mRebootedAt belongs to
 	SDL_AppResult PickPackageFile();
-	void PackageFilePicked(const char * const *filelist, int filter);
+	void PackageFilePicked(const char* const* filelist, int filter);
 
 	// --- Getter and setter
 
@@ -249,7 +256,6 @@ public:
 	}
 
 private:
-
 	// Reminder to implement PCMCIA Card support
 	// void MountPCCardsKeptInSlot();
 
@@ -258,17 +264,17 @@ private:
 
 	// Einstein Variables
 
-	//int mEmuScreenW { 320 };
-	//int mEmuScreenH { 480 };
+	// int mEmuScreenW { 320 };
+	// int mEmuScreenH { 480 };
 
 	TROMImage* mROMImage = nullptr;
 	TEmulator* mEmulator = nullptr;
 	TSoundManager* mSoundManager = nullptr;
 	TSDLScreenManager* mScreenManager = nullptr;
-	std::bitset<SDL_SCANCODE_COUNT> mScancodesDown;	// physical keys down
-	std::bitset<SDL_SCANCODE_COUNT> mModifierRepeated;	// modifier keys that sent their one repeat (or never will)
-	std::array<Uint64, SDL_SCANCODE_COUNT> mKeyDownAt {};	// when each key went down
-	std::array<KUInt8, 128> mKeyHolders {};	// physical keys down per Newton key code
+	std::bitset<SDL_SCANCODE_COUNT> mScancodesDown; // physical keys down
+	std::bitset<SDL_SCANCODE_COUNT> mModifierRepeated; // modifier keys that sent their one repeat (or never will)
+	std::array<Uint64, SDL_SCANCODE_COUNT> mKeyDownAt {}; // when each key went down
+	std::array<KUInt8, 128> mKeyHolders {}; // physical keys down per Newton key code
 	TPlatformManager* mPlatformManager = nullptr;
 	TNetworkManager* mNetworkManager = nullptr;
 	TLog* mLog = nullptr;
@@ -286,7 +292,7 @@ private:
 	Uint32 mSDLBootStateEvent { 0 };
 	Uint32 mSDLMaxEvent { 0 };
 
-	int mScreenWidth  { TScreenManager::kDefaultPortraitWidth };
+	int mScreenWidth { TScreenManager::kDefaultPortraitWidth };
 	int mScreenHeight { TScreenManager::kDefaultPortraitHeight };
 	int mToolbarHeight { 24 };
 
@@ -294,9 +300,9 @@ private:
 	float mScreenScaleY { 1.0f };
 	float mPixelScaleX { 1.0f };
 	float mPixelScaleY { 1.0f };
-	SDL_Window *mSDLWindow { nullptr };
-	SDL_Renderer *mSDLRenderer { nullptr };
-	SDL_Texture *mSDLTexture { nullptr };
+	SDL_Window* mSDLWindow { nullptr };
+	SDL_Renderer* mSDLRenderer { nullptr };
+	SDL_Texture* mSDLTexture { nullptr };
 	int mTextureEncoding { 0 };
 	Uint32 mToolbarColor { 0 };
 	bool mAdjustToScreenDPI { true };
@@ -306,6 +312,9 @@ private:
 	int mPenDownN { 0 };
 	int mPenMoveN { -1 };
 	int mPenDown { 0 }; // 0: up, 1: on screen, 2: on buttons
+	int mPenX { 0 };
+	int mPenY { 0 };
+	Uint64 mLastPenSampleTicks { 0 };
 	// Diagnostics: the log is hidden by default; a tap on the left part of
 	// the toolbar shows or hides it.
 	bool mShowLog { false };
@@ -314,15 +323,15 @@ private:
 	// SDL event type for a finished download (see DownloadAndInstall()).
 	Uint32 mDownloadEventType { 0 };
 	std::atomic<bool> mDownloading { false };
-	std::atomic<Uint32> mDownloadBatch { 0 };	// the current DownloadAndInstall() call
-	Uint64 mDownloadStarted { 0 };	// SDL_GetTicks() when the downloads began
+	std::atomic<Uint32> mDownloadBatch { 0 }; // the current DownloadAndInstall() call
+	Uint64 mDownloadStarted { 0 }; // SDL_GetTicks() when the downloads began
 	// The NE2000 card in slot 0 (kept while removed, inserted again later).
 	TNE2000Card* mNetworkCard { nullptr };
 	bool mNetworkCardInserted { false };
 	// Settings (see LoadSettings()).
-	int mRAMPages { 64 };				// 64 KB pages: 16, 64, 127 or 253
+	int mRAMPages { 64 }; // 64 KB pages: 16, 64, 127 or 253
 	bool mFastStartEnabled { true };
-	bool mNetworkCardWanted { false };	// insert the network card at launch
+	bool mNetworkCardWanted { false }; // insert the network card at launch
 	// The keyboard's Control key acts as the Newton's Command key. On by
 	// default on Android, which keeps the Meta key for its own shortcuts.
 #ifdef __ANDROID__
@@ -333,8 +342,8 @@ private:
 	// The storage card that is inserted, and its file name in CardsFolder().
 	TPCMCIACard* mStorageCard { nullptr };
 	std::string mStorageCardFile;
-	std::string mStorageCardWanted;		// insert this card at launch
-	std::vector<std::string> mCardMenuFiles;	// cards listed in the storage menu
+	std::string mStorageCardWanted; // insert this card at launch
+	std::vector<std::string> mCardMenuFiles; // cards listed in the storage menu
 	std::string mCardToExport;
 	std::atomic<int> mEmulatorState { 0 }; // 0 not started, 1 running, 2 ended
 	// We pressed the power switch to put the Newton to sleep while in the
@@ -354,7 +363,7 @@ private:
 	TSymbolList* mSymbolList { nullptr };
 	// The emulator was halted in the background after a fast start save.
 	std::atomic<bool> mHaltedInBackground { false };
-	bool mResumePending { false };	// ResumeFromBackground() timed out, retry
+	bool mResumePending { false }; // ResumeFromBackground() timed out, retry
 	// Wake the Newton at this time after a fast start (0: no).
 	Uint64 mFastStartWakeAt { 0 };
 };
