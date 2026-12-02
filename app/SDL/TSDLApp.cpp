@@ -327,7 +327,9 @@ SDL_AppResult
 TSDLApp::InitSDLGraphics()
 {
 	SDL_SetAppMetadata("Einstein emulator for Newton MP2x00", "1.0", "org.messagepad.einstein");
+#if defined(__ANDROID__) || (defined(TARGET_OS_IOS) && TARGET_OS_IOS)
 	SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, "60");
+#endif
 
 	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_EVENTS))
 	{
@@ -352,6 +354,7 @@ TSDLApp::InitSDLGraphics()
 		K_LOG_ERROR(Einstein::Log::App, "SDL_CreateWindowAndRenderer() failed: %s", SDL_GetError());
 		return SDL_APP_FAILURE;
 	}
+	SDL_SetRenderVSync(mSDLRenderer, 1);
 	int win_w = mScreenWidth;
 	int win_h = mScreenHeight;
 	SDL_GetWindowSize(mSDLWindow, &win_w, &win_h);
@@ -483,46 +486,54 @@ TSDLApp::CreateScreenTexture()
 		{
 			for (int i = 0;; ++i)
 			{
-				SDL_PixelFormat pf = fmts[i];
-				if (pf == SDL_PIXELFORMAT_UNKNOWN)
+				SDL_PixelFormat fmt = fmts[i];
+				if (fmt == SDL_PIXELFORMAT_UNKNOWN)
 					break;
-				if (pf == SDL_PIXELFORMAT_ARGB8888)
+				if (fmt == SDL_PIXELFORMAT_ARGB8888)
 				{
+					pf = fmt;
 					mTextureEncoding = 0;
 					break;
 				}
-				if (pf == SDL_PIXELFORMAT_XRGB8888)
+				if (fmt == SDL_PIXELFORMAT_XRGB8888)
 				{
+					pf = fmt;
 					mTextureEncoding = 1;
 					break;
 				}
-				if (pf == SDL_PIXELFORMAT_ABGR8888)
+				if (fmt == SDL_PIXELFORMAT_ABGR8888)
 				{
+					pf = fmt;
 					mTextureEncoding = 2;
 					break;
 				}
-				if (pf == SDL_PIXELFORMAT_XBGR8888)
+				if (fmt == SDL_PIXELFORMAT_XBGR8888)
 				{
+					pf = fmt;
 					mTextureEncoding = 3;
 					break;
 				}
-				if (pf == SDL_PIXELFORMAT_RGBA8888)
+				if (fmt == SDL_PIXELFORMAT_RGBA8888)
 				{
+					pf = fmt;
 					mTextureEncoding = 4;
 					break;
 				}
-				if (pf == SDL_PIXELFORMAT_RGBX8888)
+				if (fmt == SDL_PIXELFORMAT_RGBX8888)
 				{
+					pf = fmt;
 					mTextureEncoding = 5;
 					break;
 				}
-				if (pf == SDL_PIXELFORMAT_BGRA8888)
+				if (fmt == SDL_PIXELFORMAT_BGRA8888)
 				{
+					pf = fmt;
 					mTextureEncoding = 6;
 					break;
 				}
-				if (pf == SDL_PIXELFORMAT_BGRX8888)
+				if (fmt == SDL_PIXELFORMAT_BGRX8888)
 				{
+					pf = fmt;
 					mTextureEncoding = 7;
 					break;
 				}
@@ -572,16 +583,17 @@ TSDLApp::HandleSDLEvent(SDL_Event* event)
 {
 	auto event_type = event->type;
 
-	// For debugging, until we have the correct order of SDL events down
-	static char buf[1024];
-	E_SDL_GetEventDescription(event, buf, 1023);
+	if (event_type != SDL_EVENT_MOUSE_MOTION && event_type != SDL_EVENT_FINGER_MOTION)
+	{
+		static char buf[1024];
+		E_SDL_GetEventDescription(event, buf, 1023);
 
-	(void) mSDLWindow;
-	int win_w;
-	int win_h;
-	SDL_GetWindowSize(mSDLWindow, &win_w, &win_h);
-	K_LOG_TRACE(Einstein::Log::App, "Handle event %s : %d %d %d",
-		buf, win_w, win_h, (int) mBootState);
+		int win_w = 0;
+		int win_h = 0;
+		SDL_GetWindowSize(mSDLWindow, &win_w, &win_h);
+		K_LOG_TRACE(Einstein::Log::App, "Handle event %s : %d %d %d",
+			buf, win_w, win_h, (int) mBootState);
+	}
 	// Our own events (downloads, menu choices, chosen files, boot states)
 	// show dialogs, wait, copy files and draw. SDL may deliver queued events
 	// from inside its Android resume handling, before the drawing context is
@@ -725,6 +737,11 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 
 		case SDL_EVENT_WINDOW_FOCUS_LOST:
 			ReleaseKeys();
+			if (mPenDown == 1 && gApp && gApp->GetScreenManager())
+			{
+				gApp->GetScreenManager()->PenUp();
+			}
+			mPenDown = 0;
 			break;
 
 		case SDL_EVENT_MOUSE_MOTION: /* keep track of the latest mouse position */
@@ -738,8 +755,10 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 					int my = e->y * mScreenScaleY - mToolbarHeight;
 					if (mPenDown == 1)
 					{
-						scrn->PenDown(std::clamp(mx, 0, mScreenWidth - 1),
-							std::clamp(my, 0, mScreenHeight - 1));
+						mPenX = std::clamp(mx, 0, mScreenWidth - 1);
+						mPenY = std::clamp(my, 0, mScreenHeight - 1);
+						mLastPenSampleTicks = SDL_GetTicks();
+						scrn->PenDown(mPenX, mPenY);
 					} else if (mPenDown == 2)
 					{
 						mPenMoveN = (mScreenWidth - mx + mToolbarHeight / 4) / mToolbarHeight;
@@ -770,8 +789,10 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 					if (my >= 0)
 					{
 						mPenDown = 1;
-						scrn->PenDown(std::clamp(mx, 0, mScreenWidth - 1),
-							std::clamp(my, 0, mScreenHeight - 1));
+						mPenX = std::clamp(mx, 0, mScreenWidth - 1);
+						mPenY = std::clamp(my, 0, mScreenHeight - 1);
+						mLastPenSampleTicks = SDL_GetTicks();
+						scrn->PenDown(mPenX, mPenY);
 					} else if (mx < mScreenWidth / 3)
 					{
 						// Left part of the toolbar: show or hide the log.
@@ -1125,6 +1146,19 @@ TSDLApp::HandleKey(const SDL_KeyboardEvent& inEvent)
 	int code = NewtonKeyCode(inEvent.scancode);
 	if (code < 0)
 		return;
+#if defined(__APPLE__) && !(defined(TARGET_OS_IOS) && TARGET_OS_IOS)
+	// NewtonOS toggles Caps Lock on a complete press/release; send a synthetic
+	// tap only on non-repeat key-down events.
+	if (inEvent.scancode == SDL_SCANCODE_CAPSLOCK)
+	{
+		if (inEvent.down && !inEvent.repeat)
+		{
+			mScreenManager->KeyDown((KUInt8) code);
+			mScreenManager->KeyUp((KUInt8) code);
+		}
+		return;
+	}
+#endif
 	// Android keeps the Meta (Windows, Command) key for its own shortcuts, so
 	// Control can stand in for Command (setting "Keyboard Control key").
 	if (mControlIsCommand
@@ -1307,15 +1341,24 @@ TSDLApp::Run()
 SDL_AppResult
 TSDLApp::IterateSDL()
 {
-	// Ignore this call if less than a 60th of a second has passed
-	static Uint64 prev_call = 0;
 	Uint64 now = SDL_GetTicks();
-	if (now - prev_call < 14)
-		return SDL_APP_CONTINUE; // 1/60th = 16.66
-	prev_call = now;
 
 	// Packages held while NewtonOS restarts after a System Update.
 	ReleaseHeldDownloads();
+
+	// Continuously feed tablet samples while the pen is held down, matching
+	// the FLTK/Cocoa frontends so press-and-hold and stationary drags work.
+	Uint64 penSampleIntervalMs = 16;
+	if (mPenDown == 1 && mScreenManager)
+	{
+		KUInt32 rate = mScreenManager->GetTabletSampleRate();
+		penSampleIntervalMs = (rate > 0) ? std::clamp<Uint64>(rate / 4000, 4, 50) : 16;
+		if (now - mLastPenSampleTicks >= penSampleIntervalMs)
+		{
+			mScreenManager->PenDown(mPenX, mPenY);
+			mLastPenSampleTicks = now;
+		}
+	}
 
 	// Events that must not run inside SDL's lifecycle handling.
 	{
@@ -1362,6 +1405,7 @@ TSDLApp::IterateSDL()
 		}
 	}
 
+	bool presented = false;
 	if (mSDLTexture && mScreenManager)
 	{
 		bool changed = mScreenManager->UpdateTexture(mSDLTexture, mTextureEncoding, mToolbarHeight);
@@ -1387,6 +1431,7 @@ TSDLApp::IterateSDL()
 			//			SDL_RenderFillRect(mSDLRenderer, &rf);
 			SDL_RenderPresent(mSDLRenderer);
 			mRefreshScreen = false;
+			presented = true;
 		}
 	} else if (mSDLRenderer)
 	{
@@ -1396,7 +1441,17 @@ TSDLApp::IterateSDL()
 		if (mShowLog)
 			DrawLogOverlay();
 		SDL_RenderPresent(mSDLRenderer);
+		presented = true;
 	}
+
+#if !defined(__ANDROID__) && !(defined(TARGET_OS_IOS) && TARGET_OS_IOS)
+	if (!presented)
+	{
+		int waitMs = (mPenDown == 1) ? static_cast<int>(std::min<Uint64>(16, penSampleIntervalMs)) : 16;
+		// Sleep until an OS input event arrives or up to waitMs for screen/pen updates.
+		SDL_WaitEventTimeout(nullptr, waitMs);
+	}
+#endif
 
 	return SDL_APP_CONTINUE;
 }
