@@ -112,11 +112,34 @@ TSerialHostPortTCPServer::TSerialHostPortTCPServer(
 	}
 
 	AssignInterruptID();
-	CreateServer();
 }
 
-TSerialHostPortTCPServer::~TSerialHostPortTCPServer()
+void
+TSerialHostPortTCPServer::PowerOn()
 {
+	K_LOG_DEBUG(Einstein::Log::Serial, "TSerialHostPortTCPServer::PowerOn (%s:%d, open=%d)", mHost.c_str(), mPort, IsOpen() ? 1 : 0);
+	TSerialHostPort::PowerOn();
+	if (!IsOpen())
+	{
+		mQuitRequested = false;
+		CreateServer();
+	}
+}
+
+void
+TSerialHostPortTCPServer::PowerOff()
+{
+	K_LOG_DEBUG(Einstein::Log::Serial, "TSerialHostPortTCPServer::PowerOff (%s:%d, open=%d)", mHost.c_str(), mPort, IsOpen() ? 1 : 0);
+	StopServer();
+}
+
+void
+TSerialHostPortTCPServer::StopServer()
+{
+	if (mListenSocket != -1)
+	{
+		K_LOG_INFO(Einstein::Log::Serial, "TSerialHostPortTCPServer: stopping listener on %s:%d", mHost.c_str(), mPort);
+	}
 	mQuitRequested = true;
 
 	// Unblock and join the accept thread FIRST so no new clients can be accepted
@@ -135,6 +158,11 @@ TSerialHostPortTCPServer::~TSerialHostPortTCPServer()
 
 	// Now cleanly close any active client and join worker threads
 	CloseClient();
+}
+
+TSerialHostPortTCPServer::~TSerialHostPortTCPServer()
+{
+	StopServer();
 
 	{
 		std::lock_guard<std::mutex> rlock(mReadMutex);
@@ -195,8 +223,20 @@ TSerialHostPortTCPServer::CloseClient()
 bool
 TSerialHostPortTCPServer::CreateServer()
 {
-	mReadBuffer = new TCircleBuffer(8 * 1024);
-	mWriteBuffer = new TCircleBuffer(8 * 1024);
+	{
+		std::lock_guard<std::mutex> lock(mReadMutex);
+		if (!mReadBuffer)
+			mReadBuffer = new TCircleBuffer(8 * 1024);
+		else
+			mReadBuffer->Discard(mReadBuffer->AvailableBytes());
+	}
+	{
+		std::lock_guard<std::mutex> lock(mWriteMutex);
+		if (!mWriteBuffer)
+			mWriteBuffer = new TCircleBuffer(8 * 1024);
+		else
+			mWriteBuffer->Discard(mWriteBuffer->AvailableBytes());
+	}
 	mSerialStatus = kSerialTxBufferEmpty;
 
 #ifdef _WIN32
@@ -534,6 +574,14 @@ TSerialHostPortTCPServer::ProcessOption(TOption* /* opt */)
 KSInt32
 TSerialHostPortTCPServer::SetSerialMode(SerialMode /* mode */)
 {
+	if (!IsOpen())
+	{
+		mQuitRequested = false;
+		if (!CreateServer())
+		{
+			return -60017;
+		}
+	}
 	return 0;
 }
 

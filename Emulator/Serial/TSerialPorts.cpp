@@ -297,11 +297,6 @@ TSerialPorts::SetDriver(KUInt32 inLocation, EDriverID inDriver, std::string inCo
 	std::string settings = inConfigData;
 	EDriverID driverID = inDriver;
 
-	if (mHostPorts[inLocation] != nullptr)
-	{
-		K_LOG_WARN(Einstein::Log::Serial, "Driver already initialized for location %x", inLocation);
-		return nullptr;
-	}
 	auto defaults = mHostPortSettings.find(inLocation);
 	if (driverID == TSerialPorts::kDefaultDriver)
 	{
@@ -326,13 +321,42 @@ TSerialPorts::SetDriver(KUInt32 inLocation, EDriverID inDriver, std::string inCo
 			settings = defaults->second.second;
 		} else if (driverID == kTcpServerDriver)
 		{
-			settings = "127.0.0.1:3636";
+			settings = "127.0.0.1:3679";
 		} else if (driverID == kBasiliskIIDriver)
 		{
 			settings = "/tmp/einstein-basilisk.pty";
 		}
 	}
 
+	bool supported = false;
+	switch (driverID)
+	{
+#if HAVE_PTY
+		case kDirectDriver:
+		case kPtyDriver:
+		case kBasiliskIIDriver:
+#endif
+#if HAVE_SOCKETS
+		case kTcpServerDriver:
+#endif
+		case kNullDriver:
+			supported = true;
+			break;
+		default:
+			supported = false;
+			break;
+	}
+	if (!supported)
+	{
+		K_LOG_WARN(Einstein::Log::Serial, "TSerialPorts::SetDriver: unsupported driver %d for location %08x", driverID, inLocation);
+		return nullptr;
+	}
+	if (mHostPorts[inLocation] != nullptr)
+	{
+		K_LOG_INFO(Einstein::Log::Serial, "Replacing existing driver for location %x", inLocation);
+		delete mHostPorts[inLocation];
+		mHostPorts[inLocation] = nullptr;
+	}
 	K_LOG_INFO(Einstein::Log::Serial, "TSerialPorts::SetDriver at location %08x with driver %d and config data %s", inLocation, driverID, settings.c_str());
 	switch (driverID)
 	{
@@ -348,18 +372,9 @@ TSerialPorts::SetDriver(KUInt32 inLocation, EDriverID inDriver, std::string inCo
 			break;
 #endif
 #if HAVE_SOCKETS
-		case kTcpServerDriver: {
-			auto* tcpServer = new TSerialHostPortTCPServer(inLocation, settings, mEmulator);
-			if (!tcpServer->IsOpen())
-			{
-				delete tcpServer;
-				port = nullptr;
-			} else
-			{
-				port = tcpServer;
-			}
+		case kTcpServerDriver:
+			port = new TSerialHostPortTCPServer(inLocation, settings, mEmulator);
 			break;
-		}
 #endif
 		default:
 			port = nullptr;

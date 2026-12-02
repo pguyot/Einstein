@@ -23,6 +23,7 @@
 #define _TSERIAL_HOST_PORT
 
 #include <atomic>
+#include <map>
 
 #include <K/Defines/KDefinitions.h>
 #include "Emulator/TInterruptManager.h"
@@ -175,6 +176,17 @@ public:
 	/// Forget a flow control stop left over from a previous session (called
 	/// when the serial tool powers the chip on; RTS starts out asserted).
 	///
+	virtual void
+	PowerOn()
+	{
+		ResetFlowControl();
+	}
+
+	virtual void
+	PowerOff()
+	{
+	}
+
 	void
 	ResetFlowControl()
 	{
@@ -218,7 +230,14 @@ public:
 	void
 	AssignInterruptID()
 	{
+		auto it = mLocationInterruptIDs.find(mLocation);
+		if (it != mLocationInterruptIDs.end())
+		{
+			mInterruptID = it->second;
+			return;
+		}
 		mInterruptID = mCurrentInterruptID;
+		mLocationInterruptIDs[mLocation] = mInterruptID;
 		mCurrentInterruptID <<= 1;
 	}
 
@@ -232,6 +251,7 @@ protected:
 	std::atomic<bool> mRxHeld { false };
 
 	static inline KUInt32 mCurrentInterruptID = TInterruptManager::kPCMCIA0IntMask << 1;
+	static inline std::map<KUInt32, KUInt32> mLocationInterruptIDs;
 };
 
 #endif

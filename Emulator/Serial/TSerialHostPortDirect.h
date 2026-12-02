@@ -24,7 +24,9 @@
 
 #include "TSerialHostPort.h"
 #include <K/Misc/TCircleBuffer.h>
-#include <K/Threads/TThread.h>
+#include <K/Threads/TMutex.h>
+#include <atomic>
+#include <thread>
 
 ///
 /// Class to handle host emulated serial port
@@ -75,7 +77,10 @@ protected:
 	int mFile { -1 };
 
 	/// Worker thread.
-	TThread* mIOThread { nullptr };
+	std::thread mIOThread;
+
+	/// Signal worker thread to exit.
+	std::atomic<bool> mQuitRequested { false };
 
 	/// Class wide mutex.
 	TMutex* mReadMutex { nullptr };

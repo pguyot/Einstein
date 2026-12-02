@@ -6,6 +6,7 @@ constant kPrefsFrame := {
     mdem: nil,
     infr: nil,
     tblt: nil,
+    tcpPort: "3679",
 };
 
 constant enablerTemplate := {
@@ -25,6 +26,58 @@ constant enablerTemplate := {
 
 constant kHostTCPDockTransport := {
     name: "TCP Listener",
+    button: {
+        buttonTitle: "Prefs",
+    },
+    buttonClickScript: func(transport) begin
+        local prefsView := BuildContext({
+            _proto: @180,
+            viewBounds: {left: 0, top: 80, right: 160, bottom: 152},
+            viewJustify: vjParentTopV + vjParentCenterH,
+            prefsEntry: nil,
+            pendingPort: nil,
+            viewSetupFormScript: func() begin
+                prefsEntry := GetAppPrefs(kAppSymbol, Clone(kPrefsFrame));
+                if not prefsEntry.tcpPort then
+                    prefsEntry.tcpPort := "3679";
+                pendingPort := nil;
+                inherited:?viewSetupFormScript();
+            end,
+            viewQuitScript: func() begin
+                if pendingPort and pendingPort <> prefsEntry.tcpPort then begin
+                    local portNum := StringToNumber(pendingPort);
+                    if IsInteger(portNum) and portNum >= 1 and portNum <= 65535 and ("" & portNum) = pendingPort then begin
+                        prefsEntry.tcpPort := pendingPort;
+                        EntryChangeXmit(prefsEntry, nil);
+                        local partFrame := GetRoot().(kAppSymbol);
+                        if partFrame then begin
+                            partFrame:disable("serv");
+                            partFrame:enable("serv", nil, prefsEntry.tcpPort);
+                        end;
+                    end;
+                end;
+                inherited:?viewQuitScript();
+            end,
+            stepChildren: [
+                {
+                    _proto: @229,
+                    title: "TCP (Listener)",
+                },
+                {
+                    _proto: @189,
+                    label: "Port:",
+                    viewBounds: {left: 8, top: 28, right: 192, bottom: 52},
+                    textSetup: func() begin
+                        return "" & prefsEntry.tcpPort;
+                    end,
+                    textChanged: func() begin
+                        pendingPort := Clone(entryLine.text);
+                    end,
+                },
+            ],
+        });
+        prefsView:Open();
+    end,
     openOptions: func() begin
         return [
             {
@@ -212,15 +265,17 @@ constant kHostBasiliskDockTransport := {
     },
 
     devInstallScript: func (partFrame, removeFrame) begin
+        GetRoot().(kAppSymbol) := partFrame;
         RegPrefs(kAppSymbol, partFrame.enablerPrefs);
-        prefsEntry := GetAppPrefs(kAppSymbol, kPrefsFrame);
+        prefsEntry := GetAppPrefs(kAppSymbol, Clone(kPrefsFrame));
+        if not prefsEntry.tcpPort then prefsEntry.tcpPort := "3679";
         foreach port, default in kPrefsFrame do
         try
-            if prefsEntry.(port) then partFrame:enable(SPrintObject(port), nil, nil);
+            if port <> 'tcpPort and prefsEntry.(port) then partFrame:enable(SPrintObject(port), nil, nil);
         onexception |evt.ex| do
             nil;
         try
-            if partFrame:enable("serv", nil, nil) = 0 then
+            if partFrame:enable("serv", nil, prefsEntry.tcpPort) = 0 then
                 RegDesktopConnTransport(kDockAppSymbol, kHostTCPDockTransport);
         onexception |evt.ex| do
             nil;
@@ -238,10 +293,11 @@ constant kHostBasiliskDockTransport := {
             UnregDesktopConnTransport(kDockBasiliskAppSymbol);
         end;
         foreach port, default in kPrefsFrame do
-            partFrame:disable(SPrintObject(port));
+            if port <> 'tcpPort then partFrame:disable(SPrintObject(port));
         partFrame:disable("serv");
         partFrame:disable("basi");
         UnRegPrefs(kAppSymbol);
+        RemoveSlot(GetRoot(), kAppSymbol);
     end,
 
     InstallScript: func (partFrame) begin
