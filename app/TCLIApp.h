@@ -168,8 +168,7 @@ private:
 	const char* mProgramName; ///< Nom du programme.
 	TROMImage* mROMImage; ///< Image ROM.
 	TEmulator* mEmulator; ///< Emulateur.
-	TNetworkManager* mNetworkManager; ///< Network Manager.
-	TSoundManager* mSoundManager; ///< Gestionnaire de son.
+	std::unique_ptr<TSoundManager> mSoundManager; ///< Gestionnaire de son.
 	TScreenManager* mScreenManager; ///< Gestionnaire d'écran.
 	TPlatformManager* mPlatformManager; ///< Reference to the platform manager.
 	TLog* mLog; ///< Log.

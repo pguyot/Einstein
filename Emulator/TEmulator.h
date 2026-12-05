@@ -35,6 +35,9 @@
 #include "Emulator/TMemory.h"
 #include "Log/TLog.h"
 #include "Serial/TSerialPorts.h"
+#include "Emulator/Printer/TPrinterManager.h"
+
+#include <memory>
 
 class TInterruptManager;
 class TDMAManager;
@@ -78,11 +81,11 @@ public:
 	TEmulator(
 		TROMImage* inROMImage,
 		const char* inFlashPath,
-		TSoundManager* inSoundManager,
+		std::unique_ptr<TSoundManager> inSoundManager,
 		TScreenManager* inScreenManager,
-		TNetworkManager* inNetworkManager,
+		std::unique_ptr<TNetworkManager> inNetworkManager,
 		KUInt32 inRAMSize = 0x00400000,
-		TPrinterManager* inPrinterManager = nullptr);
+		std::unique_ptr<TPrinterManager> inPrinterManager = nullptr);
 
 	///
 	/// Constructor from a rom image buffer.
@@ -304,7 +307,7 @@ public:
 	TInterruptManager*
 	GetInterruptManager(void)
 	{
-		return mInterruptManager;
+		return mInterruptManager.get();
 	}
 
 	///
@@ -315,7 +318,7 @@ public:
 	TPrinterManager*
 	GetPrinterManager(void)
 	{
-		return mPrinterManager;
+		return mPrinterManager.get();
 	}
 
 	///
@@ -326,7 +329,7 @@ public:
 	TSoundManager*
 	GetSoundManager(void)
 	{
-		return mSoundManager;
+		return mSoundManager.get();
 	}
 
 	///
@@ -337,7 +340,7 @@ public:
 	TNetworkManager*
 	GetNetworkManager(void)
 	{
-		return mNetworkManager;
+		return mNetworkManager.get();
 	}
 
 	///
@@ -370,7 +373,7 @@ public:
 	TPlatformManager*
 	GetPlatformManager(void)
 	{
-		return mPlatformManager;
+		return mPlatformManager.get();
 	}
 
 	///
@@ -381,7 +384,7 @@ public:
 	TDMAManager*
 	GetDMAManager(void)
 	{
-		return mDMAManager;
+		return mDMAManager.get();
 	}
 
 	///
@@ -518,11 +521,6 @@ public:
 	void SetNewtonID(KUInt32 inID0, KUInt32 inID1);
 
 	///
-	/// Managed access to all serial port drivers
-	///
-	TSerialPorts SerialPorts; ///< Serial port driver access
-
-	///
 	/// Lets the Host App set a callback, so it knows when to quit
 	///
 	void CallOnQuit(std::function<void()> inCallback);
@@ -576,22 +574,22 @@ private:
 	TARMProcessor mProcessor;
 
 	/// Interrupt manager.
-	TInterruptManager* mInterruptManager { nullptr };
+	std::unique_ptr<TInterruptManager> mInterruptManager;
 
 	/// DMA manager.
-	TDMAManager* mDMAManager { nullptr };
+	std::unique_ptr<TDMAManager> mDMAManager;
 
 	/// Platform manager.
-	TPlatformManager* mPlatformManager { nullptr };
+	std::unique_ptr<TPlatformManager> mPlatformManager;
 
 	/// Network manager.
-	TNetworkManager* mNetworkManager { nullptr };
-
-	/// Printer manager
-	TPrinterManager* mPrinterManager { nullptr };
+	std::unique_ptr<TNetworkManager> mNetworkManager;
 
 	/// Sound manager.
-	TSoundManager* mSoundManager { nullptr };
+	std::unique_ptr<TSoundManager> mSoundManager;
+
+	/// Printer manager
+	std::unique_ptr<TPrinterManager> mPrinterManager;
 
 	/// Screen manager.
 	TScreenManager* mScreenManager { nullptr };
@@ -655,6 +653,15 @@ private:
 
 	/// if set, OS will offer to erase internal flash on next Reset
 	bool mZAPMemory { false };
+
+public:
+	///
+	/// Managed access to all serial port drivers
+	///
+	/// Declared last so ~TSerialPorts() tears down host serial threads/sockets
+	/// before mPlatformManager, mDMAManager, mInterruptManager, mProcessor, and mMemory.
+	///
+	TSerialPorts SerialPorts; ///< Serial port driver access
 };
 
 #endif

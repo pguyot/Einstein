@@ -44,14 +44,11 @@
 class TROMImage;
 struct SDownload;
 class TEmulator;
-class TSoundManager;
 class TScreenManager;
 class TSDLScreenManager;
 class TLog;
 class TBufferLog;
 class TPlatformManager;
-class TNetworkManager;
-class TPrinterManager;
 class TMonitor;
 class TSymbolList;
 class TNE2000Card;
@@ -269,14 +266,12 @@ private:
 
 	TROMImage* mROMImage = nullptr;
 	TEmulator* mEmulator = nullptr;
-	TSoundManager* mSoundManager = nullptr;
 	TSDLScreenManager* mScreenManager = nullptr;
 	std::bitset<SDL_SCANCODE_COUNT> mScancodesDown; // physical keys down
 	std::bitset<SDL_SCANCODE_COUNT> mModifierRepeated; // modifier keys that sent their one repeat (or never will)
 	std::array<Uint64, SDL_SCANCODE_COUNT> mKeyDownAt {}; // when each key went down
 	std::array<KUInt8, 128> mKeyHolders {}; // physical keys down per Newton key code
 	TPlatformManager* mPlatformManager = nullptr;
-	TNetworkManager* mNetworkManager = nullptr;
 	TLog* mLog = nullptr;
 
 	// SDL variables

@@ -315,8 +315,6 @@ TFLApp::~TFLApp(void)
 {
 	delete mEmulator;
 	delete mScreenManager;
-	delete mSoundManager;
-	delete mNetworkManager;
 	delete mMonitor;
 	delete mLog;
 	delete mMonitorLog;
@@ -442,11 +440,11 @@ TFLApp::Run(int argc, char* argv[])
 
 	InitScreen();
 
-	InitSound();
+	auto soundManager = InitSound();
 
-	InitNetwork();
+	auto networkManager = InitNetwork();
 
-	TFLPrinterManager* printerManager = new TFLPrinterManager();
+	auto printerManager = std::make_unique<TFLPrinterManager>();
 
 	// MP2000: 1MB Dynamic RAM, 4MB Flash RAM
 	// MP2100: 4MB Dynamic RAM, 4MB Flash RAM
@@ -461,11 +459,10 @@ TFLApp::Run(int argc, char* argv[])
 		K_LOG_WARN(Einstein::Log::App, "RAM size changed from %d to %d pages of 64 KB, so the ROM's RAM test passes.",
 			mFLSettings->mMachine->RAMSize, ramPages);
 	mEmulator = new TEmulator(mROMImage, theFlashPath,
-		mSoundManager, mScreenManager, mNetworkManager,
-		ramPages << 16, printerManager);
+		std::move(soundManager), mScreenManager, std::move(networkManager),
+		ramPages << 16, std::move(printerManager));
 
 	mPlatformManager = mEmulator->GetPlatformManager();
-	printerManager->SetMemory(mEmulator->GetMemory());
 
 	// Each machine has its own Newton ID, so the desktop software tells them
 	// apart. This also sets the serial number chip.
@@ -1830,27 +1827,27 @@ TFLApp::InitSettings()
 	mFLSettings->revertDialog();
 }
 
-void
+std::unique_ptr<TSoundManager>
 TFLApp::InitSound()
 {
 #if HAVE_WAVEOUT
-	mSoundManager = new TWaveSoundManager();
+	return std::make_unique<TWaveSoundManager>();
 #elif HAVE_PULSEAUDIO
-	mSoundManager = new TPulseAudioSoundManager();
+	return std::make_unique<TPulseAudioSoundManager>();
 #elif HAVE_COREAUDIO
-	mSoundManager = new TCoreAudioSoundManager();
+	return std::make_unique<TCoreAudioSoundManager>();
 #else
-	mSoundManager = new TNullSoundManager();
+	return std::make_unique<TNullSoundManager>();
 #endif
 }
 
-void
+std::unique_ptr<TNetworkManager>
 TFLApp::InitNetwork()
 {
 #if HAVE_SOCKETS
-	mNetworkManager = new TUsermodeNetwork();
+	return std::make_unique<TUsermodeNetwork>();
 #else
-	mNetworkManager = new TNullNetworkManager();
+	return std::make_unique<TNullNetworkManager>();
 #endif
 }
 

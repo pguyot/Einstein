@@ -70,8 +70,7 @@ TFLPrinterManager::TFLPrinterManager(void) :
  */
 TFLPrinterManager::~TFLPrinterManager()
 {
-	CallAsync(AsyncDtorCB);
-	// TODO: deallocate all resources that were create in the emulator thread
+	AsyncDtor();
 }
 
 /**
