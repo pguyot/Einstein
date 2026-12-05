@@ -61,6 +61,12 @@ TTapNetwork::TTapNetwork(void) :
 
 TTapNetwork::~TTapNetwork()
 {
+	StopWorkerThread();
+	if (mTapFileDescriptor >= 0)
+	{
+		close(mTapFileDescriptor);
+		mTapFileDescriptor = -1;
+	}
 }
 
 /*

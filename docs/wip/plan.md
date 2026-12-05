@@ -41,7 +41,7 @@ TEmulator member layout (private core hardware members first, followed by std::u
 
 ## Steps
 
-### [ ] Harden peripheral destructors for safe teardown
+### [x] Harden peripheral destructors for safe teardown
 
 #### Precondition
 
@@ -61,7 +61,7 @@ All peripheral manager destructors safely stop and join their own host threads/c
 
 Build EinsteinTests and FLTK frontend; verify no hang or crash on shutdown in Headless/FLTK/unit test teardown.
 
-### [ ] Transfer manager ownership and fix destruction order in TEmulator
+### [x] Transfer manager ownership and fix destruction order in TEmulator
 
 #### Precondition
 
@@ -82,7 +82,7 @@ TEmulator uniquely owns its core hardware and peripheral managers with determini
 
 Inspect member declaration order and constructor initializer list order (-Wreorder clean); verify TEmulator.cpp compiles cleanly.
 
-### [ ] Update FLTK (TFLApp) and Headless CLI (TCLIApp) frontends
+### [x] Update FLTK (TFLApp) and Headless CLI (TCLIApp) frontends
 
 #### Precondition
 
@@ -101,7 +101,7 @@ TFLApp and TCLIApp no longer retain raw pointers to or delete emulator-owned per
 
 Build both -DEINSTEIN_FRONTEND=HEADLESS and -DEINSTEIN_FRONTEND=FLTK targets cleanly with zero warnings on modified files.
 
-### [ ] Update SDL3, macOS Cocoa, and iOS frontends
+### [x] Update SDL3, macOS Cocoa, and iOS frontends
 
 #### Precondition
 

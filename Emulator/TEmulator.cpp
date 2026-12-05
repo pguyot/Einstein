@@ -24,6 +24,7 @@
 #include "TEmulator.h"
 #include "Emulator/Log/EinsteinLog.h"
 #include "Emulator/Log/KPrintf.h"
+#include "Emulator/Printer/TPrinterManager.h"
 #include "K/Log/KLog.h"
 
 // POSIX
@@ -66,6 +67,7 @@
 #include "PCMCIA/TPCMCIAController.h"
 #include "Platform/TNewt.h"
 #include "Platform/TPlatformManager.h"
+#include "Printer/TPrinterManager.h"
 #include "Screen/TScreenManager.h"
 #include "Sound/TSoundManager.h"
 #include "app/Version.h"
@@ -117,43 +119,46 @@ static const size_t kStateIdentityVersionIndex = kStateIdentitySize - 1;
 TEmulator::TEmulator(
 	TROMImage* inROMImage,
 	const char* inFlashPath,
-	TSoundManager* inSoundManager,
+	std::unique_ptr<TSoundManager> inSoundManager,
 	TScreenManager* inScreenManager,
-	TNetworkManager* inNetworkManager,
+	std::unique_ptr<TNetworkManager> inNetworkManager,
 	KUInt32 inRAMSize /* = 4194304 */,
-	TPrinterManager* inPrinterManager /* = nullptr */) :
-		SerialPorts(this),
+	std::unique_ptr<TPrinterManager> inPrinterManager /* = nullptr */) :
 		mMemory(inROMImage, inFlashPath, inRAMSize),
 		mProcessor(&mMemory),
-		mNetworkManager(inNetworkManager),
-		mPrinterManager(inPrinterManager),
-		mSoundManager(inSoundManager),
-		mScreenManager(inScreenManager)
+		mInterruptManager(std::make_unique<TInterruptManager>(&mProcessor)),
+		mDMAManager(std::make_unique<TDMAManager>(this, &mMemory, mInterruptManager.get())),
+		mPlatformManager(std::make_unique<TPlatformManager>(inScreenManager)),
+		mNetworkManager(std::move(inNetworkManager)),
+		mSoundManager(std::move(inSoundManager)),
+		mPrinterManager(std::move(inPrinterManager)),
+		mScreenManager(inScreenManager),
+		SerialPorts(this)
 {
-	mInterruptManager = new TInterruptManager(&mProcessor);
 #ifdef JIT_ENABLE_STATISTICS
 	gJITStatistics.SetEmulator(this);
 #endif
-	mDMAManager = new TDMAManager(this, &mMemory, mInterruptManager);
-	mPlatformManager = new TPlatformManager(inScreenManager);
 
 	mNewtonID[0] = kMyNewtonIDHigh;
 	mNewtonID[1] = kMyNewtonIDLow;
 
 	mMemory.SetEmulator(this);
 
-	mNetworkManager->SetInterruptManager(mInterruptManager);
+	mNetworkManager->SetInterruptManager(mInterruptManager.get());
 	mNetworkManager->SetMemory(&mMemory);
 
-	mSoundManager->SetInterruptManager(mInterruptManager);
+	mSoundManager->SetInterruptManager(mInterruptManager.get());
 	mSoundManager->SetMemory(&mMemory);
 
-	mScreenManager->SetInterruptManager(mInterruptManager);
+	if (mPrinterManager)
+		mPrinterManager->SetMemory(&mMemory);
+
+	mScreenManager->SetInterruptManager(mInterruptManager.get());
 	mScreenManager->SetMemory(&mMemory);
-	mScreenManager->SetPlatformManager(mPlatformManager);
+	mScreenManager->SetPlatformManager(mPlatformManager.get());
 
 	mPlatformManager->SetEmulator(this);
-	mPlatformManager->SetInterruptManager(mInterruptManager);
+	mPlatformManager->SetInterruptManager(mInterruptManager.get());
 	mPlatformManager->SetMemory(&mMemory);
 	mPlatformManager->SetProcessor(&mProcessor);
 
@@ -169,16 +174,16 @@ TEmulator::TEmulator(
 	KUInt8* inROMImageBuffer,
 	const char* inFlashPath,
 	KUInt32 inRAMSize) :
-		SerialPorts(this),
 		mMemory(inROMImageBuffer, inFlashPath, inRAMSize),
-		mProcessor(&mMemory)
+		mProcessor(&mMemory),
+		mInterruptManager(std::make_unique<TInterruptManager>(&mProcessor)),
+		mDMAManager(std::make_unique<TDMAManager>(this, &mMemory, mInterruptManager.get())),
+		mPlatformManager(std::make_unique<TPlatformManager>()),
+		SerialPorts(this)
 {
-	mInterruptManager = new TInterruptManager(&mProcessor);
 #ifdef JIT_ENABLE_STATISTICS
 	gJITStatistics.SetEmulator(this);
 #endif
-	mDMAManager = new TDMAManager(this, &mMemory, mInterruptManager);
-	mPlatformManager = new TPlatformManager();
 
 	mNewtonID[0] = kMyNewtonIDHigh;
 	mNewtonID[1] = kMyNewtonIDLow;
@@ -186,7 +191,7 @@ TEmulator::TEmulator(
 	mMemory.SetEmulator(this);
 
 	mPlatformManager->SetEmulator(this);
-	mPlatformManager->SetInterruptManager(mInterruptManager);
+	mPlatformManager->SetInterruptManager(mInterruptManager.get());
 	mPlatformManager->SetMemory(&mMemory);
 	mPlatformManager->SetProcessor(&mProcessor);
 
@@ -196,15 +201,7 @@ TEmulator::TEmulator(
 // -------------------------------------------------------------------------- //
 //  * ~TEmulator( void )
 // -------------------------------------------------------------------------- //
-TEmulator::~TEmulator(void)
-{
-	if (mInterruptManager)
-		delete mInterruptManager;
-	if (mDMAManager)
-		delete mDMAManager;
-	if (mPlatformManager)
-		delete mPlatformManager;
-}
+TEmulator::~TEmulator(void) = default;
 
 // -------------------------------------------------------------------------- //
 //  * Run( void )

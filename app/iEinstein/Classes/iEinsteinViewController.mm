@@ -218,21 +218,6 @@ iEinsteinViewController ()
 		mScreenManager = NULL;
 	}
 
-	if (mNetworkManager)
-	{
-		delete mNetworkManager;
-		mNetworkManager = NULL;
-	}
-
-	if (mSoundManager)
-	{
-		delete mSoundManager;
-		mSoundManager = NULL;
-	}
-
-	delete mPrinterManager;
-	mPrinterManager = NULL;
-
 	if (mROMImage)
 	{
 		delete mROMImage;
@@ -254,10 +239,7 @@ iEinsteinViewController ()
 
 	printf("Initializing the emulator\n");
 
-	mNetworkManager = NULL;
-	mSoundManager = NULL;
 	mScreenManager = NULL;
-	mPrinterManager = NULL;
 	mROMImage = NULL;
 	mEmulator = NULL;
 	mPlatformManager = NULL;
@@ -329,11 +311,11 @@ iEinsteinViewController ()
 
 	// Create the network manager.
 
-	mNetworkManager = new TNullNetworkManager();
+	auto networkManager = std::make_unique<TNullNetworkManager>();
 
 	// Create the sound manager.
 
-	mSoundManager = new TCoreAudioSoundManager();
+	auto soundManager = std::make_unique<TCoreAudioSoundManager>();
 
 	NSUserDefaults* prefs = [NSUserDefaults standardUserDefaults];
 	int resolutionSetting = [(NSNumber*) [prefs objectForKey:@"screen_resolution"] intValue];
@@ -380,7 +362,7 @@ iEinsteinViewController ()
 	[einsteinView setScreenManager:mScreenManager];
 
 	// Create the printer manager.
-	mPrinterManager = new TIOSPrinterManager();
+	auto printerManager = std::make_unique<TIOSPrinterManager>();
 
 	// Create the emulator.
 
@@ -388,7 +370,7 @@ iEinsteinViewController ()
 	printf("Flash file is %s\n", [theFlashPath fileSystemRepresentation]);
 
 	mEmulator = new TEmulator(mROMImage, [theFlashPath fileSystemRepresentation],
-		mSoundManager, mScreenManager, mNetworkManager, 0x40 << 16, mPrinterManager);
+		std::move(soundManager), mScreenManager, std::move(networkManager), 0x40 << 16, std::move(printerManager));
 
 	mEmulator->SerialPorts.Initialize(TSerialPorts::kTcpClientDriver,
 		TSerialPorts::kNullDriver,
@@ -396,7 +378,6 @@ iEinsteinViewController ()
 		TSerialPorts::kNullDriver);
 	mPlatformManager = mEmulator->GetPlatformManager();
 	mPlatformManager->SetDocDir([docdir fileSystemRepresentation]);
-	mPrinterManager->SetMemory(mEmulator->GetMemory());
 
 	[einsteinView setEmulator:mEmulator];
 
@@ -442,8 +423,6 @@ iEinsteinViewController ()
 - (int)allResourcesFound
 {
 	return (mEmulator != 0L)
-		& (mNetworkManager != 0L)
-		& (mSoundManager != 0L)
 		& (mScreenManager != 0L)
 		& (mROMImage != 0L);
 }
@@ -461,20 +440,8 @@ iEinsteinViewController ()
 	delete mEmulator;
 	mEmulator = NULL;
 
-	delete mNetworkManager;
-	mNetworkManager = NULL;
-
-	delete mSoundManager;
-	mSoundManager = NULL;
-
 	delete mScreenManager;
 	mScreenManager = NULL;
-
-	if (mPrinterManager != NULL)
-	{
-		delete mPrinterManager;
-		mPrinterManager = NULL;
-	}
 
 	delete mROMImage;
 	mROMImage = NULL;
