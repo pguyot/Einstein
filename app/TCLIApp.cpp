@@ -72,8 +72,6 @@ TCLIApp::TCLIApp(void) :
 		mProgramName(nullptr),
 		mROMImage(nullptr),
 		mEmulator(nullptr),
-		mNetworkManager(nullptr),
-		mSoundManager(nullptr),
 		mScreenManager(nullptr),
 		mPlatformManager(),
 		mLog(nullptr),
@@ -108,14 +106,6 @@ TCLIApp::~TCLIApp(void)
 	if (mScreenManager)
 	{
 		delete mScreenManager;
-	}
-	if (mNetworkManager)
-	{
-		delete mNetworkManager;
-	}
-	if (mSoundManager)
-	{
-		delete mSoundManager;
 	}
 	if (mMonitor)
 	{
@@ -337,9 +327,9 @@ TCLIApp::Run(int argc, char* argv[])
 	if (theSoundManagerClass == nullptr)
 	{
 #if HAVE_COREAUDIO
-		mSoundManager = new TCoreAudioSoundManager();
+		mSoundManager = std::make_unique<TCoreAudioSoundManager>();
 #else
-		mSoundManager = new TNullSoundManager();
+		mSoundManager = std::make_unique<TNullSoundManager>();
 #endif
 	} else
 	{
@@ -384,9 +374,8 @@ TCLIApp::Run(int argc, char* argv[])
 			(unsigned int) mROMImage->GetErrorCode());
 		::exit(1);
 	}
-	mNetworkManager = new TNullNetworkManager();
 	mEmulator = new TEmulator(mROMImage, theFlashPath,
-		mSoundManager, mScreenManager, mNetworkManager, ramSize << 16);
+		std::move(mSoundManager), mScreenManager, std::make_unique<TNullNetworkManager>(), ramSize << 16);
 
 	mPlatformManager = mEmulator->GetPlatformManager();
 	mNextStopCount = mEmulator->GetStopCount();
@@ -957,16 +946,16 @@ TCLIApp::CreateSoundManager(const char* inClass)
 {
 	if (::strcmp(inClass, "null") == 0)
 	{
-		mSoundManager = new TNullSoundManager();
+		mSoundManager = std::make_unique<TNullSoundManager>();
 #if HAVE_COREAUDIO
 	} else if (::strcmp(inClass, "coreaudio") == 0)
 	{
-		mSoundManager = new TCoreAudioSoundManager();
+		mSoundManager = std::make_unique<TCoreAudioSoundManager>();
 #endif
 #if HAVE_PULSEAUDIO
 	} else if (::strcmp(inClass, "pulseaudio") == 0)
 	{
-		mSoundManager = new TPulseAudioSoundManager();
+		mSoundManager = std::make_unique<TPulseAudioSoundManager>();
 #endif
 	} else
 	{

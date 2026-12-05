@@ -1279,17 +1279,13 @@ TSDLApp::Run()
 	mScreenManager = new TSDLScreenManager(mScreenWidth,
 		mScreenHeight);
 
-	mSoundManager = new TSDLSoundManager();
-
 	// Host networking for the NE2000 card (insert it from the menu).
-	mNetworkManager = new TUsermodeNetwork();
-
 	mEmulator = new TEmulator(
 		mROMImage, // TODO
 		mFlashPath.string().c_str(), // TODO
-		mSoundManager, // TODO
+		std::make_unique<TSDLSoundManager>(), // TODO
 		mScreenManager, // TODO
-		mNetworkManager, // TODO
+		std::make_unique<TUsermodeNetwork>(), // TODO
 		(KUInt32) mRAMPages << 16, // RAM size, in 64 KB pages
 		nullptr); // TODO: printer driver
 

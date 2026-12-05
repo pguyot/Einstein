@@ -33,7 +33,9 @@
 #include <stdlib.h>
 #ifdef _WIN32
 #else
+#include <errno.h>
 #include <sys/select.h>
+#include <unistd.h>
 #endif
 
 // -------------------------------------------------------------------------- //
@@ -55,6 +57,13 @@ TNetworkManager::Trace(const char* inFormat, ...)
 // -------------------------------------------------------------------------- //
 TNetworkManager::TNetworkManager(void)
 {
+#ifndef _WIN32
+	if (pipe(mWakeupPipe) != 0)
+	{
+		mWakeupPipe[0] = -1;
+		mWakeupPipe[1] = -1;
+	}
+#endif
 	mSelectCondVar = new TCondVar();
 	mSelectMutex = new TMutex();
 	mSelectMutex->Lock();
@@ -64,12 +73,54 @@ TNetworkManager::TNetworkManager(void)
 }
 
 // -------------------------------------------------------------------------- //
+//  * StopWorkerThread()
+// -------------------------------------------------------------------------- //
+void
+TNetworkManager::StopWorkerThread()
+{
+	if (!mThread)
+	{
+		return;
+	}
+	if (mSelectMutex && mSelectCondVar)
+	{
+		mSelectMutex->Lock();
+		mStopThread = true;
+		mSelectCondVar->Signal();
+		mSelectMutex->Unlock();
+	}
+#ifndef _WIN32
+	if (mWakeupPipe[1] >= 0)
+	{
+		char byte = 1;
+		ssize_t ignored = write(mWakeupPipe[1], &byte, 1);
+		(void) ignored;
+	}
+#endif
+	mThread->Join();
+	delete mThread;
+	mThread = nullptr;
+}
+
+// -------------------------------------------------------------------------- //
 //  * ~TNetworkManager()
 // -------------------------------------------------------------------------- //
 TNetworkManager::~TNetworkManager()
 {
+	StopWorkerThread();
+#ifndef _WIN32
+	if (mWakeupPipe[0] >= 0)
+	{
+		close(mWakeupPipe[0]);
+		mWakeupPipe[0] = -1;
+	}
+	if (mWakeupPipe[1] >= 0)
+	{
+		close(mWakeupPipe[1]);
+		mWakeupPipe[1] = -1;
+	}
+#endif
 	delete mSelectMutex;
-	delete mThread;
 	delete mSelectCondVar;
 }
 
@@ -313,14 +364,69 @@ TNetworkManager::Run()
 {
 	mSelectMutex->Lock();
 	mSelectCondVar->Signal(); // Synchronization with constructor.
-	while (true)
+	while (!mStopThread)
 	{
 		mSelectCondVar->Wait(mSelectMutex);
+		if (mStopThread)
+		{
+			break;
+		}
 
-		int nbReady = select(mSelectNFDS, &mSelectSet, NULL, NULL, NULL);
+		int nfds = mSelectNFDS;
+		fd_set readSet = mSelectSet;
+#ifndef _WIN32
+		if (mWakeupPipe[0] >= 0)
+		{
+			FD_SET(mWakeupPipe[0], &readSet);
+			if (mWakeupPipe[0] + 1 > nfds)
+			{
+				nfds = mWakeupPipe[0] + 1;
+			}
+		}
+#endif
+		mSelectMutex->Unlock();
+
+#ifdef _WIN32
+		int nbReady = 0;
+		while (nbReady == 0)
+		{
+			fd_set pollSet = readSet;
+			struct timeval tv;
+			tv.tv_sec = 0;
+			tv.tv_usec = 50000;
+			nbReady = select(nfds, &pollSet, NULL, NULL, &tv);
+			if (nbReady > 0)
+			{
+				readSet = pollSet;
+			}
+			mSelectMutex->Lock();
+			bool stop = mStopThread;
+			mSelectMutex->Unlock();
+			if (stop)
+			{
+				break;
+			}
+		}
+#else
+		int nbReady;
+		do
+		{
+			fd_set pollSet = readSet;
+			nbReady = select(nfds, &pollSet, NULL, NULL, NULL);
+			if (nbReady > 0)
+			{
+				readSet = pollSet;
+			}
+		} while (nbReady < 0 && errno == EINTR);
+#endif
+		mSelectMutex->Lock();
+		if (mStopThread)
+		{
+			break;
+		}
 		if (nbReady > 0)
 		{
-			IsReadyToRead(&mSelectSet);
+			IsReadyToRead(&readSet);
 		} else if (nbReady < 0)
 		{
 			break;

@@ -214,9 +214,9 @@ private:
 
 	void InitScreen();
 
-	void InitSound();
+	std::unique_ptr<TSoundManager> InitSound();
 
-	void InitNetwork();
+	std::unique_ptr<TNetworkManager> InitNetwork();
 
 	void InitSerialPorts();
 
@@ -328,10 +328,8 @@ private:
 	const char* mProgramName = nullptr;
 	TROMImage* mROMImage = nullptr;
 	TEmulator* mEmulator = nullptr;
-	TSoundManager* mSoundManager = nullptr;
 	TScreenManager* mScreenManager = nullptr;
 	TPlatformManager* mPlatformManager = nullptr;
-	TNetworkManager* mNetworkManager = nullptr;
 	TLog* mLog = nullptr;
 	TBufferLog* mMonitorLog = nullptr;
 	TMonitor* mMonitor = nullptr;

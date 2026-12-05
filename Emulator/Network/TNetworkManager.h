@@ -206,6 +206,9 @@ protected:
 
 	/// Reference to the log.
 
+	/// Stop and join the worker thread before tearing down derived state.
+	void StopWorkerThread();
+
 	/// Reference to the interrupt mgr.
 	TInterruptManager* mInterruptManager { nullptr };
 
@@ -227,6 +230,14 @@ private:
 
 	/// Set of file descriptors for select call
 	fd_set mSelectSet;
+
+	/// Set to true when tearing down to exit Run()
+	bool mStopThread { false };
+
+#ifndef _WIN32
+	/// Self-pipe used to interrupt select() on shutdown
+	int mWakeupPipe[2] { -1, -1 };
+#endif
 };
 
 class TNullNetworkManager : public TNetworkManager
