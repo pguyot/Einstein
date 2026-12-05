@@ -38,10 +38,7 @@ class TLog;
 @class iEinsteinView;
 
 @interface iEinsteinViewController : UIViewController {
-	TNetworkManager* mNetworkManager;
-	TSoundManager* mSoundManager;
 	TScreenManager* mScreenManager;
-	TPrinterManager* mPrinterManager;
 	TROMImage* mROMImage;
 	TEmulator* mEmulator;
 	TPlatformManager* mPlatformManager;

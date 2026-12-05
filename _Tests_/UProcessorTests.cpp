@@ -268,7 +268,6 @@ UProcessorTests::RunCode(const char* inHexWords, std::function<void(TARMProcesso
 		theCodePtr++;
 	}
 
-
 	TEmulator theEmulator(rom, kTempFlashPath);
 	theEmulator.Run();
 	theEmulator.GetProcessor()->PrintRegisters();
@@ -296,10 +295,8 @@ UProcessorTests::Step(const char* inCount)
 		// Load the ROM.
 		TFlatROMImageWithREX theROM(
 			"../../_Data_/717006", "../../_Data_/Einstein.rex");
-		TNullSoundManager soundManager;
-		TUsermodeNetwork networkManager;
 		TNullScreenManager screenManager;
-		TEmulator theEmulator(&theROM, kTempFlashPath, &soundManager, &screenManager, &networkManager);
+		TEmulator theEmulator(&theROM, kTempFlashPath, std::make_unique<TNullSoundManager>(), &screenManager, std::make_unique<TNullNetworkManager>());
 
 		theEmulator.GetMemory()->GetJITObject()->Step(theEmulator.GetProcessor(), count);
 		theEmulator.GetProcessor()->PrintRegisters();

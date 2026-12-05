@@ -30,23 +30,23 @@
 #include <stdlib.h>
 
 // Einstein
+#include "Emulator/TEmulator.h"
+#include "Emulator/TMemory.h"
+#include "Emulator/Log/TBufferLog.h"
+#include "Emulator/Log/TStdOutLog.h"
 #include "Emulator/Network/TTapNetwork.h"
 #include "Emulator/Network/TUsermodeNetwork.h"
+#include "Emulator/Platform/TPlatformManager.h"
 #include "Emulator/ROM/TAIFROMImageWithREXes.h"
 #include "Emulator/ROM/TFlatROMImageWithREX.h"
 #include "Emulator/ROM/TROMImage.h"
 #include "Emulator/Screen/CocoaScreenProxy.h"
 #include "Emulator/Screen/TCocoaScreenManager.h"
+#include "Emulator/Serial/TSerialPortDriver.h"
+#include "Emulator/Serial/TSerialPortDriverTcpClient.h"
+#include "Emulator/Serial/TSerialPorts.h"
 #include "Emulator/Sound/TCoreAudioSoundManager.h"
 #include "Emulator/Sound/TNullSoundManager.h"
-#include "Emulator/TEmulator.h"
-#include "Emulator/TMemory.h"
-#include "Emulator/Log/TBufferLog.h"
-#include "Emulator/Log/TStdOutLog.h"
-#include "Emulator/Platform/TPlatformManager.h"
-#include "Emulator/Serial/TSerialPortDriver.h"
-#include "Emulator/Serial/TSerialPorts.h"
-#include "Emulator/Serial/TSerialPortDriverTcpClient.h"
 
 #import "Monitor/TMacMonitor.h"
 #import "Monitor/TSymbolList.h"
@@ -114,8 +114,6 @@ TCocoaAppController ()
 		mRAMSize = 0x40; // 4 MB.
 		mROMPath = NULL;
 		mREx0Path = NULL;
-		mNetworkManager = NULL;
-		mSoundManager = NULL;
 		mScreenManager = NULL;
 		mROMImage = NULL;
 		mEmulator = NULL;
@@ -158,14 +156,6 @@ TCocoaAppController ()
 	if (mScreenManager)
 	{
 		delete mScreenManager;
-	}
-	if (mNetworkManager)
-	{
-		delete mNetworkManager;
-	}
-	if (mSoundManager)
-	{
-		delete mSoundManager;
 	}
 	if (mROMImage)
 	{
@@ -326,26 +316,28 @@ TCocoaAppController ()
 #endif
 
 	// Create the network manager.
+	std::unique_ptr<TNetworkManager> networkManager;
 	NSInteger indexNetworkDriver = [defaults integerForKey:kNetworkDriverKey];
 	if (indexNetworkDriver == kUsermodeNetworkDriverTag)
 	{
-		mNetworkManager = new TUsermodeNetwork();
+		networkManager = std::make_unique<TUsermodeNetwork>();
 	} else if (indexNetworkDriver == kTapNetworkDriverTag)
 	{
-		mNetworkManager = new TTapNetwork();
+		networkManager = std::make_unique<TTapNetwork>();
 	} else
 	{
-		mNetworkManager = new TNullNetworkManager();
+		networkManager = std::make_unique<TNullNetworkManager>();
 	}
 
 	// Create the sound manager.
+	std::unique_ptr<TSoundManager> soundManager;
 	NSInteger indexAudioDriver = [defaults integerForKey:kAudioDriverKey];
 	if (indexAudioDriver == kCoreAudioDriverTag)
 	{
-		mSoundManager = new TCoreAudioSoundManager();
+		soundManager = std::make_unique<TCoreAudioSoundManager>();
 	} else
 	{
-		mSoundManager = new TNullSoundManager();
+		soundManager = std::make_unique<TNullSoundManager>();
 	}
 
 	// Create the screen manager.
@@ -391,7 +383,7 @@ TCocoaAppController ()
 		[[defaults stringForKey:kInternalFlashPathKey] UTF8String];
 
 	mEmulator = new TEmulator(mROMImage, theFlashPath,
-		mSoundManager, mScreenManager, mNetworkManager,
+		std::move(soundManager), mScreenManager, std::move(networkManager),
 		ramSize << 16);
 
 	// Basic initialization of all serial ports
@@ -883,7 +875,8 @@ TCocoaAppController ()
 {
 	if (!inFullScreen)
 	{
-		if (@available(macOS 11.0, *)) {
+		if (@available(macOS 11.0, *))
+		{
 			inWindow.toolbarStyle = NSWindowToolbarStyleExpanded;
 		}
 		[self setupToolbar:inWindow];

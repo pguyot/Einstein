@@ -69,8 +69,6 @@ class TFileManager;
 	NSString* mROMPath;
 	NSString* mREx0Path;
 
-	TNetworkManager* mNetworkManager;
-	TSoundManager* mSoundManager;
 	TScreenManager* mScreenManager;
 	TROMImage* mROMImage;
 	TEmulator* mEmulator;
