@@ -218,17 +218,6 @@ public:
 	void RaiseInterrupt(int inVector = kSocketCardIREQIntVector);
 
 	///
-	/// Accessor to the log interface.
-	///
-	///  \return a pointer to the log object or nil.
-	///
-	inline TLog*
-	GetLog(void)
-	{
-		return nullptr;
-	}
-
-	///
 	/// Accessor to the emulator.
 	///
 	///  \return a pointer to the emulator object.

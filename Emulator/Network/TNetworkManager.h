@@ -143,12 +143,6 @@ public:
 	/// The driver's tick while packets flow.
 	static const int kFastTickMS = 20;
 
-	TLog*
-	GetLog()
-	{
-		return nullptr;
-	}
-
 	///
 	/// When Einstein::Log::Network is enabled at Trace level (e.g.
 	/// EINSTEIN_LOG=Network=trace or --log-level=Network=trace), log one line

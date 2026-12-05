@@ -396,17 +396,6 @@ public:
 	}
 
 	///
-	/// Accessor on the logger
-	///
-	/// \return a pointer to the logger instance.
-	///
-	TLog*
-	GetLog(void)
-	{
-		return nullptr;
-	}
-
-	///
 	/// Pause system and wait for next interrupt.
 	///
 	inline void
