@@ -881,8 +881,7 @@ public:
 	 * \param h link handler to this network interface
 	 */
 	PacketHandler(TUsermodeNetwork* h) :
-			mNet(h),
-			mLog(h->GetLog())
+			mNet(h)
 	{
 	}
 
@@ -934,7 +933,6 @@ public:
 	PacketHandler* mPrev = nullptr;
 	PacketHandler* mNext = nullptr;
 	TUsermodeNetwork* mNet = nullptr;
-	TLog* mLog = nullptr;
 };
 
 /**
@@ -2022,8 +2020,6 @@ public:
 	static int
 	canHandle(Packet& packet, TUsermodeNetwork* net)
 	{
-		auto mLog = net->GetLog();
-		(void) mLog;
 		if (packet.GetType() != Packet::kNetTypeARP)
 			return 0;
 		if (packet.GetARPOp() != 1) // is this a request?
@@ -2260,8 +2256,6 @@ public:
 		if (packet.GetIPDstIP() != kNameServerIP) // DNS server as set by DHCP
 			return 0;
 
-		auto mLog = net->GetLog();
-		(void) mLog;
 		LOG_PROTOCOL("| DNS request.");
 		LOG_HEADER_DO(net->Log(&packet, "| W E<N", __LINE__);)
 
@@ -2354,8 +2348,6 @@ public:
 	static Packet*
 	MakeReply(TUsermodeNetwork* net, const std::vector<KUInt8>& request, int rcode, KUInt32 ip)
 	{
-		auto mLog = net->GetLog();
-		(void) mLog;
 		KUInt32 ix = (KUInt32) request.size();
 		KUInt32 replySize = ix + (rcode == 0 ? 16 : 0);
 		Packet* reply = new Packet(nullptr, replySize);
@@ -2472,8 +2464,6 @@ public:
 		if (packet.Get32(0x0116) != 0x63825363) // check for DHCP magic number
 			return 0;
 
-		auto mLog = net->GetLog();
-		(void) mLog;
 		//        LOG_PROTOCOL(",---- Einstein < Newton -----------------");
 		LOG_PROTOCOL("| DHCP request %d:", packet.Get8(0x011c));
 		TNetworkManager::Trace("  DHCP request type %d", packet.Get8(0x011c));

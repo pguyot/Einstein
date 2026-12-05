@@ -582,15 +582,6 @@ public:
 
 protected:
 	///
-	/// Accessor on the interface to the log (may be null).
-	///
-	TLog*
-	GetLog(void) const
-	{
-		return nullptr;
-	}
-
-	///
 	/// Accessor on the interface to the interrupt manager.
 	///
 	TInterruptManager*
