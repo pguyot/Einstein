@@ -11,7 +11,7 @@ cmake_minimum_required(VERSION 3.28)
 # all targets including FLTK and NEWT64. Override with -D CMAKE_OSX_DEPLOYMENT_TARGET=...
 set( CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Minimum macOS version to deploy to" )
 
-set( EINSTEIN_VERSION "2026.10.28" CACHE STRING "Einstein version (YYYY.MM.DD)" )
+set( EINSTEIN_VERSION "2026.12.06" CACHE STRING "Einstein version (YYYY.MM.DD)" )
 project( "Einstein" VERSION "${EINSTEIN_VERSION}" )
 
 # ---- Configuration options

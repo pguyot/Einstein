@@ -31,7 +31,6 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
-#include <filesystem>
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -164,7 +163,7 @@ class TTempFlashFile
 {
 public:
 	explicit TTempFlashFile(const char* inName) :
-			mPath((std::filesystem::temp_directory_path() / inName).string())
+			mPath(::testing::TempDir() + inName)
 	{
 		std::remove(mPath.c_str());
 	}
