@@ -1,268 +1,52 @@
 #
-# This script will tag the repo, compile and zip Einstein, and publish it
-# as a GitHub Release.
+# Promote the current 'preview' pre-release in place to a full GitHub Release
+# when a version tag (vYYYY.MM.DD) is pushed, or dry-run the promotion checks
+# manually via workflow_dispatch.
 #
 
+name: 'Promote Preview to Release'
 
-name: 'Deploy Einstein on GitHub'
-
-# This job must be called explicitly form the 'Actions' tab in GitHub
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
-      # The Version Tag is extracted from CMakeLists.txt
-      #version_tag:
-      #  description: 'Release Version Tag'
-      #  required: true
-      #  default: '2024.4.21'
-      build-macos-universal-fltk:
-        type: boolean
-        description: Build macOS Universal FLTK
-        default: 'true'
-      build-linux-x64-fltk:
-        type: boolean
-        description: Build Linux x64 FLTK
-        default: 'true'
-      build-linux-arm64-fltk:
-        type: boolean
-        description: Build Linux arm64 FLTK
-        default: 'true'
-      build-windows-x64-fltk:
-        type: boolean
-        description: Build Windows x64 FLTK
-        default: 'true'
-      build-windows-arm64-fltk:
-        type: boolean
-        description: Build Windows arm64 FLTK
-        default: 'true'
-      build-macos-universal-cocoa:
-        type: boolean
-        description: Build macOS Universal Cocoa
-        default: 'true'
-      # build-android
-      # build-iOS
+      tag:
+        description: 'Release tag to dry-run validate (e.g. v2026.12.06)'
+        required: true
+        type: string
 
-# Windows cmake build option for arm64 is -A ARM64
-# On Linux, we will have to do additional installs and set a bunch of environment variables
+concurrency:
+  group: preview-prerelease
+  cancel-in-progress: false
 
 jobs:
-
-  # Build the MacOS FLTK version as a Universal Binary for x64 and ARM64
-  build-macos-universal-fltk:
-    runs-on: macos-latest
-    if: ${{ github.event.inputs.build-macos-universal-fltk == 'true' }}
-    steps:
-    - name: Get Einstein Sources
-      uses: actions/checkout@v7
-    - name: Get Release Version Tag
-      run: |
-        export RELEASE_TAG="v"`grep -o 'EINSTEIN_VERSION "[^"]*' CMakeLists.txt | grep -o '[^"]*$'`
-        echo "RELEASE_TAG=$RELEASE_TAG"
-        echo "RELEASE_TAG=$RELEASE_TAG" >> $GITHUB_ENV
-    - name: Compile Einstein
-      run: |
-        cmake -S . -B build -D EINSTEIN_BUILD_FLUID=OFF \
-                      -D CMAKE_BUILD_TYPE=Release \
-                      -D CMAKE_OSX_DEPLOYMENT_TARGET=10.13 \
-                      -D "CMAKE_OSX_ARCHITECTURES=arm64;x86_64"
-        cmake --build build --target Einstein
-    - name: Pack Einstein
-      run: |
-        mv build/Einstein.app .
-        cmake -E tar cf Einstein_macOS_universal_fltk_${{env.RELEASE_TAG}}.zip --format=zip Einstein.app
-    - name: Publish Einstein
-      uses: ncipollo/release-action@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        allowUpdates: 'true'
-        artifacts: Einstein_macOS_universal_fltk_${{env.RELEASE_TAG}}.zip
-        artifactContentType: application/zip
-        bodyFile: ReleaseText.md
-        tag: ${{ env.RELEASE_TAG }}
-        token: ${{ secrets.GITHUB_TOKEN }}
-
-  build-linux-x64-fltk:
+  promote:
     runs-on: ubuntu-latest
-    if: ${{ github.event.inputs.build-linux-x64-fltk == 'true' }}
+    permissions:
+      contents: write
     steps:
-    - name: Get dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y libpulse-dev ninja-build libbsd-dev
-        # FLTK dependencies:
-        sudo apt-get install -y libx11-dev libglu1-mesa-dev libxft-dev libxcursor-dev \
-          libasound2-dev freeglut3-dev libcairo2-dev libfontconfig1-dev libglew-dev \
-          libjpeg-dev libpng-dev libxinerama-dev
-        # FLTK Wayland dependencies:
-        sudo apt-get install -y libpango1.0-dev libwayland-dev wayland-protocols \
-          libxkbcommon-dev libdbus-1-dev libdecor-0-dev libgtk-3-dev
-    - name: Get sources
-      uses: actions/checkout@v7
-    - name: Get Version
-      run: |
-        export RELEASE_TAG="v"`grep -o 'EINSTEIN_VERSION "[^"]*' CMakeLists.txt | grep -o '[^"]*$'`
-        echo "RELEASE_TAG=$RELEASE_TAG"
-        echo "RELEASE_TAG=$RELEASE_TAG" >> $GITHUB_ENV
-    - name: Compile Einstein
-      run: |
-        cmake -S . -B build -D EINSTEIN_BUILD_FLUID=OFF -D CMAKE_BUILD_TYPE=Release
-        cmake --build build --target Einstein
-    - name: Pack Einstein
-      run: |
-        mv build/Einstein .
-        cmake -E tar cf Einstein_linux_x64_fltk_${{env.RELEASE_TAG}}.zip --format=zip Einstein
-    - name: Publish Einstein
-      uses: ncipollo/release-action@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        allowUpdates: 'true'
-        artifacts: Einstein_linux_x64_fltk_${{env.RELEASE_TAG}}.zip
-        artifactContentType: application/zip
-        bodyFile: ReleaseText.md
-        tag: ${{ env.RELEASE_TAG }}
-        token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-  # Native build on GitHub's ARM64 Linux runner (there is no 'ubuntu-latest' label for arm)
-  build-linux-arm64-fltk:
-    runs-on: ubuntu-24.04-arm
-    if: ${{ github.event.inputs.build-linux-arm64-fltk == 'true' }}
-    steps:
-    - name: Get dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y libpulse-dev ninja-build libbsd-dev
-        # FLTK dependencies:
-        sudo apt-get install -y libx11-dev libglu1-mesa-dev libxft-dev libxcursor-dev \
-          libasound2-dev freeglut3-dev libcairo2-dev libfontconfig1-dev libglew-dev \
-          libjpeg-dev libpng-dev libxinerama-dev
-        # FLTK Wayland dependencies:
-        sudo apt-get install -y libpango1.0-dev libwayland-dev wayland-protocols \
-          libxkbcommon-dev libdbus-1-dev libdecor-0-dev libgtk-3-dev
-    - name: Get sources
-      uses: actions/checkout@v7
-    - name: Get Version
-      run: |
-        export RELEASE_TAG="v"`grep -o 'EINSTEIN_VERSION "[^"]*' CMakeLists.txt | grep -o '[^"]*$'`
-        echo "RELEASE_TAG=$RELEASE_TAG"
-        echo "RELEASE_TAG=$RELEASE_TAG" >> $GITHUB_ENV
-    - name: Compile Einstein
-      run: |
-        cmake -S . -B build -D EINSTEIN_BUILD_FLUID=OFF -D CMAKE_BUILD_TYPE=Release
-        cmake --build build --target Einstein
-    - name: Pack Einstein
-      run: |
-        mv build/Einstein .
-        cmake -E tar cf Einstein_linux_arm64_fltk_${{env.RELEASE_TAG}}.zip --format=zip Einstein
-    - name: Publish Einstein
-      uses: ncipollo/release-action@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        allowUpdates: 'true'
-        artifacts: Einstein_linux_arm64_fltk_${{env.RELEASE_TAG}}.zip
-        artifactContentType: application/zip
-        bodyFile: ReleaseText.md
-        tag: ${{ env.RELEASE_TAG }}
-        token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validate and promote preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          TARGET_SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ]; then
+            TAG="$REF_NAME"
+            ARGS=(--tag "$TAG" --repo "$REPO" --target-sha "$TARGET_SHA")
+          else
+            TAG="$INPUT_TAG"
+            ARGS=(--tag "$TAG" --repo "$REPO" --target-sha "$TARGET_SHA" --dry-run)
+          fi
 
-  build-windows-x64-fltk:
-    runs-on: windows-latest
-    if: ${{ github.event.inputs.build-windows-x64-fltk == 'true' }}
-    steps:
-    - name: Get sources
-      uses: actions/checkout@v7
-    - name: Get Version
-      shell: pwsh
-      run: |
-        # Select-String -Path CMakeLists.txt -CaseSensitive -Pattern '"Einstein" VERSION'
-        $env:RELEASE_TAG2=(Select-String -Path CMakeLists.txt -CaseSensitive -Pattern 'set\( EINSTEIN_VERSION')
-        # gci env:RELEASE_TAG2
-        $env:RELEASE_TAG=($env:RELEASE_TAG2 -replace '.*EINSTEIN_VERSION "', '' -replace '".*', '')
-        # gci env:RELEASE_TAG
-        echo "RELEASE_TAG=v$env:RELEASE_TAG"
-        echo "RELEASE_TAG=v$env:RELEASE_TAG" >> $env:GITHUB_ENV
-    - name: Compile Einstein
-      run: |
-        cmake -S . -B build -D EINSTEIN_BUILD_FLUID=OFF -A x64 -D CMAKE_BUILD_TYPE=Release
-        cmake --build build --config Release --target Einstein
-    - name: Pack Einstein
-      run: |
-        mv build/Release/Einstein.exe .
-        cmake -E tar cf Einstein_windows_x64_fltk_${{env.RELEASE_TAG}}.zip --format=zip Einstein.exe
-    - uses: ncipollo/release-action@v1
-      with:
-        allowUpdates: 'true'
-        artifacts: Einstein_windows_x64_fltk_${{env.RELEASE_TAG}}.zip
-        artifactContentType: application/zip
-        bodyFile: ReleaseText.md
-        tag: ${{ env.RELEASE_TAG }}
-        token: ${{ secrets.GITHUB_TOKEN }}
-
-  build-windows-arm64-fltk:
-    runs-on: windows-latest
-    if: ${{ github.event.inputs.build-windows-arm64-fltk == 'true' }}
-    steps:
-    - name: Get sources
-      uses: actions/checkout@v7
-    - name: Get Version
-      shell: pwsh
-      run: |
-        # Select-String -Path CMakeLists.txt -CaseSensitive -Pattern '"Einstein" VERSION'
-        $env:RELEASE_TAG2=(Select-String -Path CMakeLists.txt -CaseSensitive -Pattern 'set\( EINSTEIN_VERSION')
-        # gci env:RELEASE_TAG2
-        $env:RELEASE_TAG=($env:RELEASE_TAG2 -replace '.*EINSTEIN_VERSION "', '' -replace '".*', '')
-        # gci env:RELEASE_TAG
-        echo "RELEASE_TAG=v$env:RELEASE_TAG"
-        echo "RELEASE_TAG=v$env:RELEASE_TAG" >> $env:GITHUB_ENV
-    - name: Compile Einstein
-      run: |
-        cmake -S . -B build -D EINSTEIN_BUILD_FLUID=OFF -A ARM64 -D CMAKE_BUILD_TYPE=Release
-        cmake --build build --config Release --target Einstein
-    - name: Pack Einstein
-      run: |
-        mv build/Release/Einstein.exe .
-        cmake -E tar cf Einstein_windows_arm64_fltk_${{env.RELEASE_TAG}}.zip --format=zip Einstein.exe
-    - uses: ncipollo/release-action@v1
-      with:
-        allowUpdates: 'true'
-        artifacts: Einstein_windows_arm64_fltk_${{env.RELEASE_TAG}}.zip
-        artifactContentType: application/zip
-        bodyFile: ReleaseText.md
-        tag: ${{ env.RELEASE_TAG }}
-        token: ${{ secrets.GITHUB_TOKEN }}
-
-  build-macos-universal-cocoa:
-    runs-on: macos-latest
-    if: ${{ github.event.inputs.build-macos-universal-cocoa == 'true' }}
-    steps:
-    - uses: actions/checkout@v7
-    - name: Get Release Version Tag
-      run: |
-        export RELEASE_TAG="v"`grep -o 'EINSTEIN_VERSION "[^"]*' CMakeLists.txt | grep -o '[^"]*$'`
-        echo "RELEASE_TAG=$RELEASE_TAG"
-        echo "RELEASE_TAG=$RELEASE_TAG" >> $GITHUB_ENV
-    - name: Build
-      run: |
-        xcodebuild archive \
-          -project _Build_/Xcode/Einstein.xcodeproj \
-          -scheme Einstein -configuration Release \
-          -archivePath Einstein.xcarchive \
-          ONLY_ACTIVE_ARCH=NO \
-          CODE_SIGNING_ALLOWED=NO
-    - name: Pack Einstein
-      run: |
-        mv Einstein.xcarchive/Products/Applications/Einstein.app .
-        cmake -E tar cf Einstein_macOS_universal_cocoa_${{env.RELEASE_TAG}}.zip --format=zip Einstein.app
-    - name: Publish Einstein
-      uses: ncipollo/release-action@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        allowUpdates: 'true'
-        artifacts: Einstein_macOS_universal_cocoa_${{env.RELEASE_TAG}}.zip
-        artifactContentType: application/zip
-        bodyFile: ReleaseText.md
-        tag: ${{ env.RELEASE_TAG }}
-        token: ${{ secrets.GITHUB_TOKEN }}
+          .github/scripts/promote-release.sh "${ARGS[@]}"

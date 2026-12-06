@@ -132,6 +132,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
       - name: Download all artifacts
         uses: actions/download-artifact@v5
         with:
@@ -184,10 +187,22 @@ jobs:
             exit 1
           fi
 
+          NOTES_ARGS=()
+          if .github/scripts/extract-release-notes.sh --upcoming --stamp "v$VERSION" ReleaseNotes.md > /tmp/upcoming-notes.md 2>/dev/null; then
+            {
+              echo "Automated preview build from master commit $SHORT_SHA (version $VERSION)."
+              echo
+              cat /tmp/upcoming-notes.md
+            } > /tmp/preview-body.md
+            NOTES_ARGS=(--notes-file /tmp/preview-body.md)
+          else
+            NOTES_ARGS=(--notes "Automated preview build from master commit $SHORT_SHA (version $VERSION).")
+          fi
+
           gh release create preview release-assets/* \
             -R ${{ github.repository }} \
             --target "${{ github.sha }}" \
             --prerelease \
             --title "Einstein Preview ($VERSION)" \
-            --notes "Automated preview build from master commit $SHORT_SHA (version $VERSION)." \
+            "${NOTES_ARGS[@]}" \
             --generate-notes
