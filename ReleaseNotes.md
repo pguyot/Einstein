@@ -1,40 +1,41 @@
 # Binary Release (Upcoming)
 
 ## User Release Notes
- - SDL & Android frontend: new cross-platform SDL3 application and Android
-   support with a toolbar menu (power, backlight, install, network card,
-   restart), fast start with sleep/resume in the background, sound output,
-   hardware keyboard support (Bluetooth/USB, auto-repeat, optional Control
-   as Command key), and on-screen log.
- - SDL networking & storage setup: menu-driven installation of the NE2000
-   driver, NIE networking packages (with SHA-256 verification and System
-   Update handling), ATA storage card support, and internal flash tools;
-   network card stays inserted across restarts.
- - Headless CLI: new headless CLI frontend (`HEADLESS`) with async state
-   saving.
- - Emulation & connectivity: Motorola NewsCard pager PC Card emulation;
-   configurable Dock TCP listener; TCP-to-serial chip bridge; Basilisk PTY
-   driver and Dock Transport support; flow control for serial drivers.
- - FLTK: added a command-line switch for file logging.
+
+- SDL & Android frontend: new cross-platform SDL3 application and Android
+  support with a toolbar menu (power, backlight, install, network card,
+  restart), fast start with sleep/resume in the background, sound output,
+  hardware keyboard support (Bluetooth/USB, auto-repeat, optional Control as
+  Command key), and on-screen log.
+- SDL networking & storage setup: menu-driven installation of the NE2000 driver,
+  NIE networking packages (with SHA-256 verification and System Update
+  handling), ATA storage card support, and internal flash tools; network card
+  stays inserted across restarts.
+- Headless CLI: new headless CLI frontend (`HEADLESS`) with async state saving.
+- Emulation & connectivity: Motorola NewsCard pager PC Card emulation;
+  configurable Dock TCP listener; TCP-to-serial chip bridge; Basilisk PTY driver
+  and Dock Transport support; flow control for serial drivers.
 
 ## Developer Release Notes
- - Language & runtime: updated to C++20; replaced `nil` with `nullptr`,
-   `Boolean` with `bool`, and `TARGET_OS_*`/`TARGET_RT_*` checks with
-   `std::endian` and CMake feature probing; cleaned up object ownership
-   for network, sound, and interrupt managers; unified logging.
- - Build & CI: bumped required CMake to 3.28; added CMake presets for UI
-   frontends (`FLTK`, `HEADLESS`, `SDL3`); switched `cDCL::K` to
-   `FetchContent`; enabled unified Einstein + REx driver builds with
-   automatic driver dependency fetching; added MinGW, SDL macOS
-   cross-compile, Android, and `prerelease.yml` workflows; replaced
-   `release.yml` with tag-triggered preview promotion.
- - Cleanup & portability: removed X11 frontend, Cygwin target, PortAudio,
-   vendored `libffi`, RelocHack, unused framebuffer backend, and legacy
-   platforms/fiber code; unblocked BSD and big-endian host builds; fixed
-   Linux `realpath` overflow and Windows/PulseAudio null-pointer guards.
 
-Binary Release v2026.10.28
-==========================
+- Language & runtime: updated to C++20; replaced `nil` with `nullptr`, `Boolean`
+  with `bool`, and `TARGET_OS_*`/`TARGET_RT_*` checks with `std::endian` and
+  CMake feature probing; cleaned up object ownership for network, sound, and
+  interrupt managers; unified logging.
+- Build & CI: bumped required CMake to 3.28; added CMake presets for UI
+  frontends (`FLTK`, `HEADLESS`, `SDL3`); switched `cDCL::K` to `FetchContent`;
+  enabled unified Einstein + REx driver builds with automatic driver dependency
+  fetching; added MinGW, SDL macOS cross-compile, Android, and `prerelease.yml`
+  workflows; replaced `release.yml` with tag-triggered preview promotion.
+- Cleanup & portability: removed X11 frontend, Cygwin target, PortAudio,
+  vendored `libffi`, RelocHack, unused framebuffer backend, and legacy
+  platforms/fiber code; unblocked BSD and big-endian host builds; fixed Linux
+  `realpath` overflow and Windows/PulseAudio null-pointer guards.
+- Changed the logging setup to use `cDCL::K` which allows setting per category
+  log levels, added this to the main Einstein applications as command line
+  switches.
+
+# Binary Release v2026.10.28
 
 User Release Notes
 ------------------
@@ -110,7 +111,7 @@ Developer Release Notes
    also in the PortAudio manager. `EINSTEIN_SOUND_TRACE` prints the calls of
    NewtonOS's sound driver with their times.
 
-Binary Release v2026.10.26
+# Binary Release v2026.10.26
 ==========================
 
 User Release Notes
@@ -187,7 +188,7 @@ Developer Release Notes
  - `TBufferLog` writes to its refresh socket only if it is >= 0; the FLTK
    app leaves it at -1, and `write(-1)` ends the program on Windows.
 
-Binary Release v2026.10.23
+# Binary Release v2026.10.23
 ==========================
 
 User Release Notes
@@ -282,7 +283,7 @@ Maintenance Release Notes
    macOS they hung before `main()`, waiting for access to the contacts.
  - The Cocoa CI workflow builds, tests and archives the app unsigned.
 
-Binary Release v2026.10.13
+# Binary Release v2026.10.13
 ==========================
 
 User Release Notes
@@ -306,7 +307,7 @@ Developer Release Notes
    because a different ROM has been installed"). Einstein now reports the
    ROM checksums of the image as it was loaded, on all four supported ROMs.
 
-Binary Release v2026.10.11
+# Binary Release v2026.10.11
 ==========================
 
 User Release Notes
@@ -349,21 +350,21 @@ Maintenance Release Notes
  - The unit tests run in their own workflow and are only built with
    `-D EINSTEIN_BUILD_TESTS=ON`.
 
-Binary Release v2026.10.6
+# Binary Release v2026.10.6
 ==========================
 
 User Release Notes
 ------------------
  - add ARM64 support for Windows and Linux builds
 
-Binary Release v2026.9.21
+# Binary Release v2026.9.21
 ==========================
 
 User Release Notes
 ------------------
  - ATA PC-Card support added
 
-Binary Release v2025.12.19
+# Binary Release v2025.12.19
 ==========================
 
 User Release Notes
@@ -377,14 +378,14 @@ User Release Notes
 ------------------
  - various maintenance updates and fixes
 
-Binary Release v2024.12.26
+# Binary Release v2024.12.26
 ==========================
 
 User Release Notes
 ------------------
  - various maintenance fixes
 
-Binary Release v2024.4.21
+# Binary Release v2024.4.21
 =========================
 
 Maintenance Release Notes
@@ -393,7 +394,7 @@ Maintenance Release Notes
  - update to FLTK 1.4.0
  - fixes for MS Windows version on ARM64 CPUs
 
-Binary Release v2022.4.20
+# Binary Release v2022.4.20
 =========================
 
 User Release Notes
@@ -404,7 +405,7 @@ User Release Notes
    in input fields
 
 
-Binary Release v2022.4.19
+# Binary Release v2022.4.19
 =========================
 
 User Release Notes
@@ -416,7 +417,7 @@ Toolkit Release Notes
  - NewtonScript host file access
 
 
-Binary Release v2022.4.18
+# Binary Release v2022.4.18
 =========================
 
 User Release Notes
@@ -431,7 +432,7 @@ Toolkit Release Notes
  - Toolkit remembers the recent eight Script files for quick access
 
 
-Binary Release v2022.4.17
+# Binary Release v2022.4.17
 =========================
 
 This is our first automated binary release for Einstein.
