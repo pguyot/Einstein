@@ -1,3 +1,38 @@
+# Binary Release (Upcoming)
+
+## User Release Notes
+ - SDL & Android frontend: new cross-platform SDL3 application and Android
+   support with a toolbar menu (power, backlight, install, network card,
+   restart), fast start with sleep/resume in the background, sound output,
+   hardware keyboard support (Bluetooth/USB, auto-repeat, optional Control
+   as Command key), and on-screen log.
+ - SDL networking & storage setup: menu-driven installation of the NE2000
+   driver, NIE networking packages (with SHA-256 verification and System
+   Update handling), ATA storage card support, and internal flash tools;
+   network card stays inserted across restarts.
+ - Headless CLI: new headless CLI frontend (`HEADLESS`) with async state
+   saving.
+ - Emulation & connectivity: Motorola NewsCard pager PC Card emulation;
+   configurable Dock TCP listener; TCP-to-serial chip bridge; Basilisk PTY
+   driver and Dock Transport support; flow control for serial drivers.
+ - FLTK: added a command-line switch for file logging.
+
+## Developer Release Notes
+ - Language & runtime: updated to C++20; replaced `nil` with `nullptr`,
+   `Boolean` with `bool`, and `TARGET_OS_*`/`TARGET_RT_*` checks with
+   `std::endian` and CMake feature probing; cleaned up object ownership
+   for network, sound, and interrupt managers; unified logging.
+ - Build & CI: bumped required CMake to 3.28; added CMake presets for UI
+   frontends (`FLTK`, `HEADLESS`, `SDL3`); switched `cDCL::K` to
+   `FetchContent`; enabled unified Einstein + REx driver builds with
+   automatic driver dependency fetching; added MinGW, SDL macOS
+   cross-compile, Android, and `prerelease.yml` workflows; replaced
+   `release.yml` with tag-triggered preview promotion.
+ - Cleanup & portability: removed X11 frontend, Cygwin target, PortAudio,
+   vendored `libffi`, RelocHack, unused framebuffer backend, and legacy
+   platforms/fiber code; unblocked BSD and big-endian host builds; fixed
+   Linux `realpath` overflow and Windows/PulseAudio null-pointer guards.
+
 Binary Release v2026.10.28
 ==========================
 
