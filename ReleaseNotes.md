@@ -1,4 +1,4 @@
-# Binary Release (Upcoming)
+# Binary Release v2026.12.06
 
 ## User Release Notes
 
@@ -37,8 +37,8 @@
 
 # Binary Release v2026.10.28
 
-User Release Notes
-------------------
+## User Release Notes
+
  - Network: downloads are more than 20 times faster. A 67 KB package from
    unna.org came in at about 90 KB/s instead of 4 KB/s. Web pages load
    faster too; with Courier, drawing the page now takes most of the time.
@@ -62,8 +62,8 @@ User Release Notes
    faster the computer, the worse it was.
  - macOS: the end of a sound no longer repeats briefly.
 
-Developer Release Notes
------------------------
+## Developer Release Notes
+
  - NE2K.pkg is built by the `Drivers` CMake (target `NE2K.pkg`, installed to
    `_Data_/NE2K.pkg`): the driver from `Drivers/NE2000Driver` with gcc and
    `ELFtoPKG`, then `NE2000Driver/AddNSPart.py` adds the NewtonScript part of
@@ -112,10 +112,9 @@ Developer Release Notes
    NewtonOS's sound driver with their times.
 
 # Binary Release v2026.10.26
-==========================
 
-User Release Notes
-------------------
+## User Release Notes
+
  - Several machines: the Settings window has a list of emulated Newtons on
    the left (open it with the << button at the bottom left). Each machine
    has its own ROM, internal storage, memory, screen, serial port, saved
@@ -154,8 +153,8 @@ User Release Notes
  - Install Essentials no longer crashes when a download server does not
    answer; it shows "File can't be downloaded" instead.
 
-Developer Release Notes
------------------------
+## Developer Release Notes
+
  - `--machine <name or id>` starts a machine without the Settings window.
    An unknown machine is an error (exit code 1).
  - Each machine has a folder `Machines/<uuid>/` in the user data folder:
@@ -189,10 +188,9 @@ Developer Release Notes
    app leaves it at -1, and `write(-1)` ends the program on Windows.
 
 # Binary Release v2026.10.23
-==========================
 
-User Release Notes
-------------------
+## User Release Notes
+
  - The Newton goes to sleep again. Since January 2025, alarms that NewtonOS
    sets for itself were set to a date in 1993, went off at once, and woke
    the Newton every time it tried to sleep. Einstein now counts the
@@ -256,8 +254,8 @@ User Release Notes
  - The setting "Fetch date and time from host" is gone; it had no effect.
    The Newton always shows your computer's date and time.
 
-Developer Release Notes
------------------------
+## Developer Release Notes
+
  - The emulated real-time clock counts UTC, as on a real Newton, and no
    longer goes back to 1996 at every boot (all four ROMs). `GMTOffset()` and
    `DaylightSavingsOffset()` return the host's time zone, and setting the
@@ -274,8 +272,8 @@ Developer Release Notes
    or a driver change is answered at once. A server that does not answer is
    given up after 5 seconds, and Einstein tries again after 3 seconds.
 
-Maintenance Release Notes
--------------------------
+## Maintenance Release Notes
+
  - Windows ARM64 builds again with the static C runtime: FLTK 1.4.5's
    `rint()` fallback is patched for old MSVC only
    (`cmake/PatchFLTKMath.cmake`, until FLTK 1.5).
@@ -284,10 +282,9 @@ Maintenance Release Notes
  - The Cocoa CI workflow builds, tests and archives the app unsigned.
 
 # Binary Release v2026.10.13
-==========================
 
-User Release Notes
-------------------
+## User Release Notes
+
  - Network card: NIE and the Einstein Network Card need System Update 2.1
    (717260) on U.S. MessagePads. Without it, inserting the card fails with
    "Sorry, a problem has occurred (-48807)". Help › Install Essentials now
@@ -300,18 +297,17 @@ User Release Notes
    Shot_002.png, ...). The first time, it asks for the file like
    Screenshot....
 
-Developer Release Notes
------------------------
+## Developer Release Notes
+
  - Breakpoints in ROM no longer make NewtonOS erase the internal store at
    the next Hardware Reset or Reboot ("The internal store was erased
    because a different ROM has been installed"). Einstein now reports the
    ROM checksums of the image as it was loaded, on all four supported ROMs.
 
 # Binary Release v2026.10.11
-==========================
 
-User Release Notes
-------------------
+## User Release Notes
+
  - Fast start: when you quit Einstein, the Newton goes to sleep and Einstein
    saves its state. The next launch continues where you left off, like
    waking up a real Newton. Turn it on or off with "Fast start: continue
@@ -333,8 +329,8 @@ User Release Notes
  - Fast start and states are available in the FLTK version (macOS,
    Windows, Linux), not in the older native macOS (Cocoa) version.
 
-Developer Release Notes
------------------------
+## Developer Release Notes
+
  - Monitor: "save <path>" and "load <path>" now work reliably and include
    the emulated hardware, the PC Card state and the card contents. "save fast
    <path>" writes a fast start file, "load overwrite <path>" replaces card
@@ -345,95 +341,82 @@ Developer Release Notes
  - Several fixes for threads that changed the same data at the same time,
    found with ThreadSanitizer (for example a lost interrupt).
 
-Maintenance Release Notes
--------------------------
+## Maintenance Release Notes
+
  - The unit tests run in their own workflow and are only built with
    `-D EINSTEIN_BUILD_TESTS=ON`.
 
 # Binary Release v2026.10.6
-==========================
 
-User Release Notes
-------------------
+## User Release Notes
+
  - add ARM64 support for Windows and Linux builds
 
 # Binary Release v2026.9.21
-==========================
 
-User Release Notes
-------------------
+## User Release Notes
+
  - ATA PC-Card support added
 
 # Binary Release v2025.12.19
-==========================
 
-User Release Notes
-------------------
+## User Release Notes
+
  - new menu item "Snapshot..." to take screenshots
 
 Binary Release v2025.9.26
-==========================
 
-User Release Notes
-------------------
+## User Release Notes
+
  - various maintenance updates and fixes
 
 # Binary Release v2024.12.26
-==========================
 
-User Release Notes
-------------------
+## User Release Notes
+
  - various maintenance fixes
 
 # Binary Release v2024.4.21
-=========================
 
-Maintenance Release Notes
-------------------
+## Maintenance Release Notes
+
  - updates to the CMake build system (modern CMake)
  - update to FLTK 1.4.0
  - fixes for MS Windows version on ARM64 CPUs
 
 # Binary Release v2022.4.20
-=========================
 
-User Release Notes
-------------------
+## User Release Notes
+
  - printer support ported to Linux and MSWindows in addition to the already
    working macOS implementation
  - fixed settings dialog to directly enter ROM and Flash file names
    in input fields
 
-
 # Binary Release v2022.4.19
-=========================
 
-User Release Notes
-------------------
+## User Release Notes
+
  - printer support, printer driver is built into REX
 
-Toolkit Release Notes
----------------------
+## Toolkit Release Notes
+
  - NewtonScript host file access
 
-
 # Binary Release v2022.4.18
-=========================
 
-User Release Notes
-------------------
+## User Release Notes
+
  - new setting to scale the Newton screen at startup
 
-Toolkit Release Notes
----------------------
+## Toolkit Release Notes
+
  - NewtonScript strings can now have a tab character in them
  - new NS command `MakeBinaryFromARM` translates ARM assembler into binary data
  - new Script command `PatchFileFromARM` to patch ROM files using ARM assembly code
  - Toolkit remembers the recent eight Script files for quick access
 
-
 # Binary Release v2022.4.17
-=========================
 
 This is our first automated binary release for Einstein.
 
@@ -441,16 +424,16 @@ Release 4.17 contains a few unfinished features for early
 testing. After collecting user somments, a full featured
 set will be implemented in v2022.5.0.
 
-User Release Notes
-------------------
+## User Release Notes
+
  - Y10k problem is always fixed, time and date is set automatically
  - Newtwork setup now emulates DHCP, many more network emulation fixes
  - Added Credits and Licenses section to the About panel
  - Added Essentials panel for easy install of common tools and apps
  - print screenshots (FLTK)
 
-Developer Release Notes
------------------------
+## Developer Release Notes
+
  - serial port drivers changed internally
  - many fixes to building, bug finding, and deployment
  - many fixes to formatting and ease of maintenance
