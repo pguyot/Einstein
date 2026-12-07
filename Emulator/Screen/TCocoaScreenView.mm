@@ -26,6 +26,8 @@
 
 #include "TCocoaScreenGlue.h"
 #include "TCocoaScreenManager.h"
+#include "TInputManager.h"
+#import "app/TCocoaAppController.h"
 
 #define kAlphaNoneSkipFirstPlusHostByteOrder (kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Host)
 
@@ -200,24 +202,33 @@
 // -------------------------------------------------------------------------- //
 - (void)mouseDown:(NSEvent*)theEvent
 {
+	TCocoaAppController* app = (TCocoaAppController*) mScreenManager->GetEmulatorApp();
+	TInputManager* input = [app getInputManager];
+	if (!input)
+		return;
+
 	BOOL keepOn = YES;
 
 	NSPoint mouseLoc = [self convertPoint:[theEvent locationInWindow] fromView:nil];
 	NSPoint penLoc = [self convertPenPoint:mouseLoc];
-	mScreenManager->PenDown(
-		(KUInt16) penLoc.x,
-		(KUInt16) penLoc.y);
+	input->PenDown((KUInt16) penLoc.x, (KUInt16) penLoc.y);
 
 	while (keepOn)
 	{
+		input = [app getInputManager];
+		if (!input)
+			break;
 		NSDate* nextDate =
 			[NSDate dateWithTimeIntervalSinceNow:
-						((double) mScreenManager->GetTabletSampleRate()) / 4000000.0];
+						((double) input->GetTabletSampleRate()) / 4000000.0];
 		theEvent = [[self window] nextEventMatchingMask:
 									  NSLeftMouseUpMask | NSLeftMouseDraggedMask
 											  untilDate:nextDate
 												 inMode:NSDefaultRunLoopMode /* NSEventTrackingRunLoopMode */
 												dequeue:YES];
+		input = [app getInputManager];
+		if (!input)
+			break;
 		if ([self mouse:mouseLoc inRect:[self bounds]])
 		{
 			if (theEvent)
@@ -226,29 +237,23 @@
 				{
 					case NSLeftMouseDragged:
 						penLoc = [self convertPenPoint:[theEvent locationInWindow]];
-						mScreenManager->PenDown(
-							(KUInt16) penLoc.x,
-							(KUInt16) penLoc.y);
+						input->PenDown((KUInt16) penLoc.x, (KUInt16) penLoc.y);
 						break;
 					case NSLeftMouseUp:
-						mScreenManager->PenUp();
+						input->PenUp();
 						keepOn = NO;
 						break;
 					default:
-						mScreenManager->PenDown(
-							(KUInt16) penLoc.x,
-							(KUInt16) penLoc.y);
+						input->PenDown((KUInt16) penLoc.x, (KUInt16) penLoc.y);
 						break;
 				}
 			} else
 			{
-				mScreenManager->PenDown(
-					(KUInt16) penLoc.x,
-					(KUInt16) penLoc.y);
+				input->PenDown((KUInt16) penLoc.x, (KUInt16) penLoc.y);
 			}
 		} else
 		{
-			mScreenManager->PenUp();
+			input->PenUp();
 			break;
 		}
 	}
@@ -293,7 +298,7 @@
 		int indexFiles;
 		for (indexFiles = 0; indexFiles < numberOfFiles; indexFiles++)
 		{
-			mScreenManager->DraggedFile([[files objectAtIndex:indexFiles] fileSystemRepresentation]);
+			[(TCocoaAppController*) mScreenManager->GetEmulatorApp() installPackageAtPath:[[files objectAtIndex:indexFiles] fileSystemRepresentation]];
 		}
 	}
 	return YES;
@@ -307,16 +312,19 @@
 	// Cocoa doesn't distinguish left & right keys.
 	// So I ask Carbon.
 	// FIXME: Carbon does not neccessarily handle the same event as Cocoa!
+	TInputManager* input = [(TCocoaAppController*) mScreenManager->GetEmulatorApp() getInputManager];
+	if (!input)
+		return;
 	UInt32 theMods = GetCurrentKeyModifiers();
 
 	if ((theMods & cmdKey) != (mPreviousMods & cmdKey))
 	{
 		if (theMods & cmdKey)
 		{
-			mScreenManager->KeyDown(0x37); // Apple key (any).
+			input->KeyDown(0x37); // Apple key (any).
 		} else
 		{
-			mScreenManager->KeyUp(0x37); // Apple key (any).
+			input->KeyUp(0x37); // Apple key (any).
 		}
 	}
 
@@ -324,23 +332,23 @@
 	{
 		if (theMods & shiftKey)
 		{
-			mScreenManager->KeyDown(0x38); // Shift left.
+			input->KeyDown(0x38); // Shift left.
 		} else
 		{
-			mScreenManager->KeyUp(0x38); // Shift left.
+			input->KeyUp(0x38); // Shift left.
 		}
 	}
 
 	if ((theMods & alphaLock) != (mPreviousMods & alphaLock))
 	{
 		// Temporary hack.
-		mScreenManager->KeyDown(0x39); // caps lock.
-		mScreenManager->KeyUp(0x39); // caps lock.
+		input->KeyDown(0x39); // caps lock.
+		input->KeyUp(0x39); // caps lock.
 		//		if (theMods & alphaLock)
 		//		{
-		//			mScreenManager->KeyDown(0x39);	// caps lock.
+		//			input->KeyDown(0x39);	// caps lock.
 		//		} else {
-		//			mScreenManager->KeyUp(0x39);	// caps lock.
+		//			input->KeyUp(0x39);	// caps lock.
 		//		}
 	}
 
@@ -348,10 +356,10 @@
 	{
 		if (theMods & optionKey)
 		{
-			mScreenManager->KeyDown(0x3A); // Option left.
+			input->KeyDown(0x3A); // Option left.
 		} else
 		{
-			mScreenManager->KeyUp(0x3A); // Option left.
+			input->KeyUp(0x3A); // Option left.
 		}
 	}
 
@@ -359,10 +367,10 @@
 	{
 		if (theMods & controlKey)
 		{
-			mScreenManager->KeyDown(0x3B); // Control left.
+			input->KeyDown(0x3B); // Control left.
 		} else
 		{
-			mScreenManager->KeyUp(0x3B); // Control left.
+			input->KeyUp(0x3B); // Control left.
 		}
 	}
 
@@ -370,10 +378,10 @@
 	{
 		if (theMods & rightShiftKey)
 		{
-			mScreenManager->KeyDown(0x3C); // Shift right.
+			input->KeyDown(0x3C); // Shift right.
 		} else
 		{
-			mScreenManager->KeyUp(0x3C); // Shift right.
+			input->KeyUp(0x3C); // Shift right.
 		}
 	}
 
@@ -381,10 +389,10 @@
 	{
 		if (theMods & rightOptionKey)
 		{
-			mScreenManager->KeyDown(0x3D); // Option right.
+			input->KeyDown(0x3D); // Option right.
 		} else
 		{
-			mScreenManager->KeyUp(0x3D); // Option right.
+			input->KeyUp(0x3D); // Option right.
 		}
 	}
 
@@ -397,12 +405,15 @@
 - (void)keyDown:(NSEvent*)theEvent
 {
 	int theKeyCode = [theEvent keyCode];
-	if ([theEvent isARepeat])
+	if (TInputManager* input = [(TCocoaAppController*) mScreenManager->GetEmulatorApp() getInputManager])
 	{
-		mScreenManager->KeyRepeat(theKeyCode);
-	} else
-	{
-		mScreenManager->KeyDown(theKeyCode);
+		if ([theEvent isARepeat])
+		{
+			input->KeyRepeat(theKeyCode);
+		} else
+		{
+			input->KeyDown(theKeyCode);
+		}
 	}
 }
 
@@ -412,7 +423,10 @@
 - (void)keyUp:(NSEvent*)theEvent
 {
 	int theKeyCode = [theEvent keyCode];
-	mScreenManager->KeyUp(theKeyCode);
+	if (TInputManager* input = [(TCocoaAppController*) mScreenManager->GetEmulatorApp() getInputManager])
+	{
+		input->KeyUp(theKeyCode);
+	}
 }
 
 // -------------------------------------------------------------------------- //

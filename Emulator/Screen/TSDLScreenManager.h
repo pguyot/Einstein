@@ -29,8 +29,8 @@
 
 #include <SDL3/SDL.h>
 
-#include <mutex>
 #include <atomic>
+#include <mutex>
 
 // Set to 0 to use SDL_UpdateTexture
 // Set to 1 to use SDL_Lock/Unlock_Texture
@@ -40,7 +40,7 @@
 /// Class for a null screen manager.
 ///
 class TSDLScreenManager
-: public TScreenManager
+		: public TScreenManager
 {
 public:
 	///
@@ -54,27 +54,20 @@ public:
 	/// \param inScreenIsLandscape	whether the physical screen is in landscape.
 	///
 	TSDLScreenManager(
-					   KUInt32 inPortraitWidth = kDefaultPortraitWidth,
-					   KUInt32 inPortraitHeight = kDefaultPortraitHeight,
-					   bool inFullScreen = false,
-					   bool inScreenIsLandscape = true) :
-	TScreenManager(inPortraitWidth, inPortraitHeight, inFullScreen, inScreenIsLandscape) { };
+		KUInt32 inPortraitWidth = kDefaultPortraitWidth,
+		KUInt32 inPortraitHeight = kDefaultPortraitHeight,
+		bool inFullScreen = false,
+		bool inScreenIsLandscape = true) :
+			TScreenManager(inPortraitWidth, inPortraitHeight, inFullScreen, inScreenIsLandscape) {};
 
 	///
 	/// Destructeur.
 	///
-	virtual ~TSDLScreenManager(void) {
-		if (mRGBABuffer) ::free(mRGBABuffer);
+	virtual ~TSDLScreenManager(void)
+	{
+		if (mRGBABuffer)
+			::free(mRGBABuffer);
 	};
-
-	///
-	/// Notify that the tablet orientation changed.
-	/// This method is called when the tablet driver calls SetTabletOrientation.
-	///
-	/// \param inNewOrientation	the new orientation of the screen.
-	///
-	virtual void TabletOrientationChanged(
-										  EOrientation inNewOrientation) override;
 
 	///
 	/// This method is called by the platform manager when the emulator is
@@ -108,7 +101,7 @@ public:
 	/// \param inNewOrientation	the new orientation of the screen.
 	///
 	virtual void ScreenOrientationChanged(
-										  EOrientation inNewOrientation) override;
+		EOrientation inNewOrientation) override;
 
 	///
 	/// Notify that the contrast changed.
@@ -141,14 +134,15 @@ public:
 	///
 	/// Render everything that changed into the texture
 	///
-	bool UpdateTexture(SDL_Texture *texture, int encoding, int toolbar_height);
+	bool UpdateTexture(SDL_Texture* texture, int encoding, int toolbar_height);
 
 	///
 	/// Mark the whole Newton screen as changed, so the next UpdateTexture()
 	/// copies all of it (after the app returns from the background, or when
 	/// the GPU lost the texture contents).
 	///
-	void InvalidateAll()
+	void
+	InvalidateAll()
 	{
 		dirty_rect_mutex.lock();
 		mDirtyRect = { 0, 0, static_cast<int>(GetScreenWidth()), static_cast<int>(GetScreenHeight()) };
@@ -160,9 +154,9 @@ public:
 	std::atomic<unsigned> mNewtonUpdates { 0 };
 
 	std::mutex dirty_rect_mutex;
-	SDL_Rect mDirtyRect { };
+	SDL_Rect mDirtyRect {};
 	bool mIsDirty { false };
-	uint32_t *mRGBABuffer { nullptr };
+	uint32_t* mRGBABuffer { nullptr };
 };
 
 #endif

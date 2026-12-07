@@ -75,15 +75,6 @@ public:
 	virtual ~TFLScreenManager(void) override;
 
 	///
-	/// Notify that the tablet orientation changed.
-	/// This method is called when the tablet driver calls SetTabletOrientation.
-	///
-	/// \param inNewOrientation	the new orientation of the screen.
-	///
-	virtual void TabletOrientationChanged(
-		EOrientation inNewOrientation) override;
-
-	///
 	/// This method is called by the platform manager when the emulator is
 	/// turned on.
 	///

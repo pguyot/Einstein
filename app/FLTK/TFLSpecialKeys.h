@@ -67,7 +67,6 @@ private:
 	void Release();
 
 	TFLApp* mApp { nullptr };
-	TScreenManager* mScreenManager { nullptr };
 
 	// The key that is held down, -1 if none.
 	int mPressed { -1 };

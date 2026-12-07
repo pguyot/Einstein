@@ -35,7 +35,7 @@
 // -------------------------------------------------------------------------- //
 TCocoaScreenManager::TCocoaScreenManager(
 	CocoaScreenProxy* inProxy,
-	id inEmulatorApp/* = nil */,
+	id inEmulatorApp /* = nil */,
 	KUInt32 inPortraitWidth /* = kDefaultPortraitWidth */,
 	KUInt32 inPortraitHeight /* = kDefaultPortraitHeight */,
 	bool inFullScreen /* = false */,
@@ -46,7 +46,6 @@ TCocoaScreenManager::TCocoaScreenManager(
 		mEmulatorWindow(NULL),
 		mEmulatorScreenView(NULL),
 		mEmulatorScreenText(NULL),
-		mPlatformManager(nil),
 		mPowerIsOn(false),
 		mImageBuffer(NULL)
 {
@@ -233,15 +232,6 @@ TCocoaScreenManager::ScreenOrientationChanged(EOrientation inScreenOrientation)
 }
 
 // -------------------------------------------------------------------------- //
-//  * TabletOrientationChanged( EOrientation )
-// -------------------------------------------------------------------------- //
-void
-TCocoaScreenManager::TabletOrientationChanged(EOrientation)
-{
-	// Just ignore it.
-}
-
-// -------------------------------------------------------------------------- //
 //  * UpdateScreenRect( SRect* )
 // -------------------------------------------------------------------------- //
 void
@@ -393,24 +383,6 @@ TCocoaScreenManager::UpdateScreenRect(SRect* inUpdateRect)
 		CGRectMake(left,
 			theScreenHeight - top - height,
 			width, height));
-}
-
-// -------------------------------------------------------------------------- //
-//  * PowerSwitch( void )
-// -------------------------------------------------------------------------- //
-void
-TCocoaScreenManager::PowerSwitch(void)
-{
-	mPlatformManager->SendPowerSwitchEvent();
-}
-
-// -------------------------------------------------------------------------- //
-//  * DraggedFile( const char* )
-// -------------------------------------------------------------------------- //
-void
-TCocoaScreenManager::DraggedFile(const char* inPath)
-{
-	mPlatformManager->InstallPackage(inPath);
 }
 
 // ============================================================================== //

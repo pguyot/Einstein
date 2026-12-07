@@ -44,6 +44,7 @@
 class TROMImage;
 struct SDownload;
 class TEmulator;
+class TInputManager;
 class TScreenManager;
 class TSDLScreenManager;
 class TLog;
@@ -245,6 +246,9 @@ public:
 	{
 		return mScreenManager;
 	}
+
+	TInputManager*
+	GetInputManager();
 
 	void
 	RefreshScreen()

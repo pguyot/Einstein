@@ -23,6 +23,7 @@
 
 #import "TCocoaPowerButtonNSView.h"
 #include "TCocoaScreenManager.h"
+#import "app/TCocoaAppController.h"
 
 @implementation TCocoaPowerButtonNSView
 
@@ -52,7 +53,7 @@
 // -------------------------------------------------------------------------- //
 - (void)mouseDown:(NSEvent*)theEvent
 {
-	mScreenManager->PowerSwitch();
+	[(TCocoaAppController*) mScreenManager->GetEmulatorApp() powerButton:self];
 }
 
 @end

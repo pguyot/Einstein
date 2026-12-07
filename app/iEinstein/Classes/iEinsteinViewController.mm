@@ -381,8 +381,6 @@ iEinsteinViewController ()
 
 	[einsteinView setEmulator:mEmulator];
 
-	((TIOSScreenManager*) mScreenManager)->SetPlatformManager(mPlatformManager);
-
 	return 1;
 }
 

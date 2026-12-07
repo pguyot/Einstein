@@ -46,6 +46,7 @@ class TROMImage;
 class TLog;
 class TNetworkManager;
 class TSoundManager;
+class TInputManager;
 class TScreenManager;
 class TMonitor;
 class TStream;
@@ -355,6 +356,15 @@ public:
 	}
 
 	///
+	/// Accessor on the input manager.
+	///
+	TInputManager*
+	GetInputManager(void)
+	{
+		return mInputManager.get();
+	}
+
+	///
 	/// Accessor on the file manager interface.
 	///
 	/// \return a pointer to the file manager.
@@ -581,6 +591,9 @@ private:
 
 	/// Platform manager.
 	std::unique_ptr<TPlatformManager> mPlatformManager;
+
+	/// Input manager.
+	std::unique_ptr<TInputManager> mInputManager;
 
 	/// Network manager.
 	std::unique_ptr<TNetworkManager> mNetworkManager;

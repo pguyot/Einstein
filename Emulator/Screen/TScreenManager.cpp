@@ -74,21 +74,11 @@
 #include <K/Streams/TStream.h>
 
 // Einstein
-#include "Emulator/TInterruptManager.h"
 #include "Emulator/TMemory.h"
-#include "Emulator/Log/TLog.h"
-#include "Emulator/Platform/TPlatformManager.h"
 
 // -------------------------------------------------------------------------- //
 // Constantes
 // -------------------------------------------------------------------------- //
-
-// 256*2 samples should really be enough.
-#define kTabletBufferSize 512
-
-#define kPenDownSample 0x0000000D
-#define kPenUpSample 0x0000000E
-#define kInvalidSample 0x0000000F
 
 /// ABCDEFGH -> HGFEDCBA
 inline KUInt32
@@ -120,7 +110,6 @@ TScreenManager::TScreenManager(
 		mFullScreen(inFullScreen),
 		mScreenIsLandscape(inScreenIsLandscape)
 {
-	mTabletBuffer = (KUInt32*) ::calloc(1, sizeof(KUInt32) * kTabletBufferSize);
 	memset(mOverlayIsDirty, 0, sizeof(mOverlayIsDirty));
 	memset(mOverlay, 0, sizeof(mOverlay));
 	ChangeScreenSize(inPortraitWidth, inPortraitHeight);
@@ -179,10 +168,6 @@ TScreenManager::ChangeScreenSize(int inPortraitWidth, int inPortraitHeight)
 // -------------------------------------------------------------------------- //
 TScreenManager::~TScreenManager(void)
 {
-	if (mTabletBuffer)
-	{
-		::free(mTabletBuffer);
-	}
 	if (mScreenBuffer)
 	{
 		::free(mScreenBuffer);
@@ -194,6 +179,7 @@ TScreenManager::~TScreenManager(void)
 // -------------------------------------------------------------------------- //
 void
 TScreenManager::Blit(
+	TMemory& inMemory,
 	KUInt32 inPixelMapAddr,
 	SRect* inSrcRect,
 	SRect* inDstRect,
@@ -201,12 +187,12 @@ TScreenManager::Blit(
 {
 	// Update the local screen buffer.
 	KUInt32 baseAddy;
-	(void) mMemory->Read(inPixelMapAddr, baseAddy);
+	(void) inMemory.Read(inPixelMapAddr, baseAddy);
 	KUInt32 srcRowBytes;
-	(void) mMemory->Read(inPixelMapAddr + 4, srcRowBytes);
+	(void) inMemory.Read(inPixelMapAddr + 4, srcRowBytes);
 	srcRowBytes = srcRowBytes >> 16;
 	KUInt32 pixmapTopLeft;
-	(void) mMemory->Read(inPixelMapAddr + 8, pixmapTopLeft);
+	(void) inMemory.Read(inPixelMapAddr + 8, pixmapTopLeft);
 
 	KUInt16 pixmapTop = (KUInt16) (pixmapTopLeft >> 16);
 	KUInt16 pixmapLeft = (KUInt16) (pixmapTopLeft & 0xFFFF);
@@ -218,6 +204,7 @@ TScreenManager::Blit(
 		{
 			case kOrientation_AppleTop:
 				Blit_270(
+					inMemory,
 					baseAddy,
 					srcRowBytes,
 					pixmapTop,
@@ -229,6 +216,7 @@ TScreenManager::Blit(
 			case kOrientation_AppleLeft:
 			case kOrientation_AppleRight:
 				Blit_0(
+					inMemory,
 					baseAddy,
 					srcRowBytes,
 					pixmapTop,
@@ -239,6 +227,7 @@ TScreenManager::Blit(
 				break;
 			case kOrientation_AppleBottom:
 				Blit_90(
+					inMemory,
 					baseAddy,
 					srcRowBytes,
 					pixmapTop,
@@ -250,6 +239,7 @@ TScreenManager::Blit(
 				/* FIXME: Matt says: Blit_180 seems broken.
 			case kOrientation_AppleLeft:
 				Blit_180(
+					inMemory,
 					baseAddy,
 					srcRowBytes,
 					pixmapTop,
@@ -263,6 +253,7 @@ TScreenManager::Blit(
 	} else
 	{
 		Blit_0(
+			inMemory,
 			baseAddy,
 			srcRowBytes,
 			pixmapTop,
@@ -280,6 +271,7 @@ TScreenManager::Blit(
 // -------------------------------------------------------------------------- //
 inline void
 TScreenManager::Blit_0(
+	TMemory& inMemory,
 	KUInt32 inBaseAddy,
 	KUInt32 inSrcRowBytes,
 	KUInt16 inPixmapTop,
@@ -332,7 +324,7 @@ TScreenManager::Blit_0(
 		{
 			KUInt32* rowPixels = (KUInt32*) dstPixelsRow;
 
-			(void) mMemory->Read(srcRowAddy, chunk);
+			(void) inMemory.Read(srcRowAddy, chunk);
 			KUInt32 originalWord = UByteSex_FromBigEndian(*rowPixels);
 			if (inMode == 0)
 			{
@@ -355,7 +347,7 @@ TScreenManager::Blit_0(
 			KUInt32* rowPixels = (KUInt32*) dstPixelsRow;
 
 			// First column.
-			(void) mMemory->Read(srcRowAddy, chunk);
+			(void) inMemory.Read(srcRowAddy, chunk);
 			KUInt32 originalWord = UByteSex_FromBigEndian(*rowPixels);
 			if (inMode == 0)
 			{
@@ -374,7 +366,7 @@ TScreenManager::Blit_0(
 			KUInt32 lastPixAddy = srcRowAddy + srcWidthInBytes - 4;
 			while (srcCursor < lastPixAddy)
 			{
-				(void) mMemory->Read(srcCursor, chunk);
+				(void) inMemory.Read(srcCursor, chunk);
 				srcCursor += 4;
 				if (inMode == 0)
 				{
@@ -388,7 +380,7 @@ TScreenManager::Blit_0(
 			}
 
 			// Last column.
-			(void) mMemory->Read(srcCursor, chunk);
+			(void) inMemory.Read(srcCursor, chunk);
 			originalWord = UByteSex_FromBigEndian(*rowPixels);
 			if (inMode == 0)
 			{
@@ -416,6 +408,7 @@ TScreenManager::Blit_0(
 // -------------------------------------------------------------------------- //
 inline void
 TScreenManager::Blit_90(
+	TMemory& inMemory,
 	KUInt32 inBaseAddy,
 	KUInt32 inSrcRowBytes,
 	KUInt16 inPixmapTop,
@@ -466,7 +459,7 @@ TScreenManager::Blit_90(
 		{
 			KUInt32* rowPixels = (KUInt32*) dstPixelsRow;
 
-			(void) mMemory->Read(srcRowAddy, chunk);
+			(void) inMemory.Read(srcRowAddy, chunk);
 			KUInt32 originalWord = UByteSex_FromBigEndian(*rowPixels);
 			if (inMode == 0)
 			{
@@ -489,7 +482,7 @@ TScreenManager::Blit_90(
 			KUInt32* rowPixels = (KUInt32*) dstPixelsRow;
 
 			// First column.
-			(void) mMemory->Read(srcRowAddy, chunk);
+			(void) inMemory.Read(srcRowAddy, chunk);
 			KUInt32 originalWord = UByteSex_FromBigEndian(*rowPixels);
 			if (inMode == 0)
 			{
@@ -508,7 +501,7 @@ TScreenManager::Blit_90(
 			KUInt32 lastPixAddy = srcRowAddy + srcWidthInBytes - 4;
 			while (srcCursor < lastPixAddy)
 			{
-				(void) mMemory->Read(srcCursor, chunk);
+				(void) inMemory.Read(srcCursor, chunk);
 				srcCursor += 4;
 				if (inMode == 0)
 				{
@@ -522,7 +515,7 @@ TScreenManager::Blit_90(
 			}
 
 			// Last column.
-			(void) mMemory->Read(srcCursor, chunk);
+			(void) inMemory.Read(srcCursor, chunk);
 			originalWord = UByteSex_FromBigEndian(*rowPixels);
 			if (inMode == 0)
 			{
@@ -551,6 +544,7 @@ TScreenManager::Blit_90(
 // -------------------------------------------------------------------------- //
 inline void
 TScreenManager::Blit_180(
+	TMemory& inMemory,
 	KUInt32 inBaseAddy,
 	KUInt32 inSrcRowBytes,
 	KUInt16 inPixmapTop,
@@ -601,7 +595,7 @@ TScreenManager::Blit_180(
 		{
 			KUInt32* rowPixels = (KUInt32*) dstPixelsRow;
 
-			(void) mMemory->Read(srcRowAddy, chunk);
+			(void) inMemory.Read(srcRowAddy, chunk);
 			// Swap the word.
 			--rowPixels;
 			KUInt32 originalWord = Swap_Pixels_FromBigEndian(*rowPixels);
@@ -627,7 +621,7 @@ TScreenManager::Blit_180(
 			KUInt32* rowPixels = (KUInt32*) dstPixelsRow;
 
 			// First column.
-			(void) mMemory->Read(srcRowAddy, chunk);
+			(void) inMemory.Read(srcRowAddy, chunk);
 			// Swap the word.
 			--rowPixels;
 			KUInt32 originalWord = Swap_Pixels_FromBigEndian(*rowPixels);
@@ -649,7 +643,7 @@ TScreenManager::Blit_180(
 			KUInt32 lastPixAddy = srcRowAddy + srcWidthInBytes - 4;
 			while (srcCursor < lastPixAddy)
 			{
-				(void) mMemory->Read(srcCursor, chunk);
+				(void) inMemory.Read(srcCursor, chunk);
 				srcCursor += 4;
 				if (inMode == 0)
 				{
@@ -663,7 +657,7 @@ TScreenManager::Blit_180(
 			}
 
 			// Last column.
-			(void) mMemory->Read(srcCursor, chunk);
+			(void) inMemory.Read(srcCursor, chunk);
 			// Swap.
 			originalWord = Swap_Pixels_FromBigEndian(*rowPixels);
 			if (inMode == 0)
@@ -698,6 +692,7 @@ TScreenManager::Blit_180(
 // -------------------------------------------------------------------------- //
 inline void
 TScreenManager::Blit_270(
+	TMemory& inMemory,
 	KUInt32 inBaseAddy,
 	KUInt32 inSrcRowBytes,
 	KUInt16 inPixmapTop,
@@ -748,7 +743,7 @@ TScreenManager::Blit_270(
 		{
 			KUInt32* rowPixels = (KUInt32*) dstPixelsRow;
 
-			(void) mMemory->Read(srcRowAddy, chunk);
+			(void) inMemory.Read(srcRowAddy, chunk);
 			KUInt32 originalWord = UByteSex_FromBigEndian(*rowPixels);
 			if (inMode == 0)
 			{
@@ -771,7 +766,7 @@ TScreenManager::Blit_270(
 			KUInt32* rowPixels = (KUInt32*) dstPixelsRow;
 
 			// First column.
-			(void) mMemory->Read(srcRowAddy, chunk);
+			(void) inMemory.Read(srcRowAddy, chunk);
 			KUInt32 originalWord = UByteSex_FromBigEndian(*rowPixels);
 			if (inMode == 0)
 			{
@@ -790,7 +785,7 @@ TScreenManager::Blit_270(
 			KUInt32 lastPixAddy = srcRowAddy + srcWidthInBytes - 4;
 			while (srcCursor < lastPixAddy)
 			{
-				(void) mMemory->Read(srcCursor, chunk);
+				(void) inMemory.Read(srcCursor, chunk);
 				srcCursor += 4;
 				if (inMode == 0)
 				{
@@ -804,7 +799,7 @@ TScreenManager::Blit_270(
 			}
 
 			// Last column.
-			(void) mMemory->Read(srcCursor, chunk);
+			(void) inMemory.Read(srcCursor, chunk);
 			originalWord = UByteSex_FromBigEndian(*rowPixels);
 			if (inMode == 0)
 			{
@@ -828,223 +823,41 @@ TScreenManager::Blit_270(
 }
 
 // -------------------------------------------------------------------------- //
-//  * WakeUpTablet( void )
+//  * MapScreenPoint( KUInt16&, KUInt16&, EOrientation ) const
 // -------------------------------------------------------------------------- //
 void
-TScreenManager::WakeUpTablet(void)
+TScreenManager::MapScreenPoint(
+	KUInt16& ioXCoord,
+	KUInt16& ioYCoord,
+	EOrientation inTabletOrientation) const
 {
-	mBypassTablet = false;
-	mTabletIsDown = false;
-}
-
-// -------------------------------------------------------------------------- //
-//  * ShutDownTablet( void )
-// -------------------------------------------------------------------------- //
-void
-TScreenManager::ShutDownTablet(void)
-{
-	mBypassTablet = true;
-	mTabletIsDown = true;
-}
-
-// -------------------------------------------------------------------------- //
-//  * StartBypassTablet( void )
-// -------------------------------------------------------------------------- //
-void
-TScreenManager::StartBypassTablet(void)
-{
-	mBypassTablet = true;
-}
-
-// -------------------------------------------------------------------------- //
-//  * StopBypassTablet( void )
-// -------------------------------------------------------------------------- //
-void
-TScreenManager::StopBypassTablet(void)
-{
-	mBypassTablet = false;
-
-	// Reset pen is down.
-	mPenIsDown = false;
-}
-
-// -------------------------------------------------------------------------- //
-//  * GetTabletState( void ) const
-// -------------------------------------------------------------------------- //
-TScreenManager::ETabletState
-TScreenManager::GetTabletState(void) const
-{
-	ETabletState theState;
-	if (mTabletIsDown)
-	{
-		theState = kTabletIsOff;
-	} else if (mBypassTablet)
-	{
-		theState = kTabletIsBypassed;
-	} else if (mPenIsDown)
-	{
-		theState = kPenIsDown;
-	} else
-	{
-		theState = kPenIsUp;
-	}
-
-	return theState;
-}
-
-// -------------------------------------------------------------------------- //
-//  * PenDown( KUInt16, KUInt16, KUInt8, KUInt32 )
-// -------------------------------------------------------------------------- //
-void
-TScreenManager::PenDown(
-	KUInt16 inXCoord,
-	KUInt16 inYCoord,
-	KUInt8 inPressure /* = 4 */,
-	KUInt32 inTimeInTicks /* = 0 */)
-{
-	KUInt16 theXCoord = inXCoord;
-	KUInt16 theYCoord = inYCoord;
-
 	if (mFullScreen)
 	{
-		switch (mTabletOrientation)
+		KUInt16 theXCoord = ioXCoord;
+		KUInt16 theYCoord = ioYCoord;
+		switch (inTabletOrientation)
 		{
 			case kOrientation_AppleTop:
-				theXCoord = mPhysicalWidth - inYCoord - 1;
-				theYCoord = inXCoord;
+				theXCoord = static_cast<KUInt16>(mPhysicalWidth - ioYCoord - 1);
+				theYCoord = ioXCoord;
 				break;
+
 			case kOrientation_AppleRight:
-				//				theXCoord = inXCoord;
-				//				theYCoord = inYCoord;
 				break;
+
 			case kOrientation_AppleBottom:
-				theXCoord = inYCoord;
-				theYCoord = mPhysicalHeight - inXCoord - 1;
+				theXCoord = ioYCoord;
+				theYCoord = static_cast<KUInt16>(mPhysicalHeight - ioXCoord - 1);
 				break;
+
 			case kOrientation_AppleLeft:
-				theXCoord = mPhysicalHeight - inXCoord - 1;
-				theYCoord = mPhysicalWidth - inYCoord - 1;
+				theXCoord = static_cast<KUInt16>(mPhysicalHeight - ioXCoord - 1);
+				theYCoord = static_cast<KUInt16>(mPhysicalWidth - ioYCoord - 1);
 				break;
 		}
+		ioXCoord = theXCoord;
+		ioYCoord = theYCoord;
 	}
-
-	// Limite: 2048x2048.
-	// Il faut modifier Convert__6TInkerFv pour augmenter.
-	if (!mPenIsDown)
-	{
-		InsertSample(kPenDownSample, inTimeInTicks);
-		mPenIsDown = true;
-	}
-	KUInt32 theSampleRecord = (theXCoord & 0x7FF) << 21
-		| (theYCoord & 0x7FF) << 7
-		| (inPressure & 0x0F);
-	InsertSample(theSampleRecord, inTimeInTicks);
-}
-
-// -------------------------------------------------------------------------- //
-//  * PenUp( KUInt32 )
-// -------------------------------------------------------------------------- //
-void
-TScreenManager::PenUp(KUInt32 inTimeInTicks /* = 0 */)
-{
-	if (mPenIsDown)
-	{
-		InsertSample(kPenUpSample, inTimeInTicks);
-		mPenIsDown = false;
-	}
-}
-
-// -------------------------------------------------------------------------- //
-//  * GetSample( KUInt32*, KUInt32* )
-// -------------------------------------------------------------------------- //
-bool
-TScreenManager::GetSample(
-	KUInt32* outPackedSample,
-	KUInt32* outTimeInTicks)
-{
-	bool theResult = false;
-	KUInt32 newCCrsr = mTabletBufCCrsr;
-	if (newCCrsr != mTabletBufPCrsr)
-	{
-		theResult = true;
-		*outPackedSample = mTabletBuffer[newCCrsr++];
-		*outTimeInTicks = mTabletBuffer[newCCrsr++];
-		if (newCCrsr == kTabletBufferSize)
-		{
-			newCCrsr = 0;
-		}
-		mTabletBufCCrsr = newCCrsr;
-	}
-
-	return theResult;
-}
-
-// -------------------------------------------------------------------------- //
-//  * InsertSample( KUInt32, KUInt32 )
-// -------------------------------------------------------------------------- //
-void
-TScreenManager::InsertSample(
-	KUInt32 inPackedSample,
-	KUInt32 inTimeInTicks /* = 0 */)
-{
-	if (!mBypassTablet)
-	{
-		//		KUInt32 theTimeInTicks = inTimeInTicks;
-		//		if (theTimeInTicks == 0)
-		//		{
-		//			theTimeInTicks = mInterruptManager->GetTimer();
-		//		}
-
-		//		mPlatformManager->SendTabletSampleEvent( inPackedSample, theTimeInTicks );
-
-		KUInt32 newPCrsr = mTabletBufPCrsr;
-		mTabletBuffer[newPCrsr++] = inPackedSample;
-		mTabletBuffer[newPCrsr++] = inTimeInTicks;
-		if (newPCrsr == kTabletBufferSize)
-		{
-			newPCrsr = 0;
-		}
-		mTabletBufPCrsr = newPCrsr;
-
-		// Tell the driver.
-		RaiseTabletInterrupt();
-	}
-}
-
-// -------------------------------------------------------------------------- //
-//  * RaiseTabletInterrupt( void ) const
-// -------------------------------------------------------------------------- //
-void
-TScreenManager::RaiseTabletInterrupt(void) const
-{
-	mInterruptManager->RaiseInterrupt(TInterruptManager::kTabletIntMask);
-}
-
-// -------------------------------------------------------------------------- //
-//  * KeyDown( KUInt8 )
-// -------------------------------------------------------------------------- //
-void
-TScreenManager::KeyDown(KUInt8 inKeyCode)
-{
-	mPlatformManager->SendKeyEvent(kKeyDownEventType, inKeyCode);
-}
-
-// -------------------------------------------------------------------------- //
-//  * KeyUp( KUInt8 )
-// -------------------------------------------------------------------------- //
-void
-TScreenManager::KeyUp(KUInt8 inKeyCode)
-{
-	mPlatformManager->SendKeyEvent(kKeyUpEventType, inKeyCode);
-}
-
-// -------------------------------------------------------------------------- //
-//  * KeyRepeat( KUInt8 )
-// -------------------------------------------------------------------------- //
-void
-TScreenManager::KeyRepeat(KUInt8 inKeyCode)
-{
-	mPlatformManager->SendKeyEvent(kKeyRepeatEventType, inKeyCode);
 }
 
 // -------------------------------------------------------------------------- //
@@ -1055,58 +868,33 @@ TScreenManager::TransferState(TStream* inStream)
 {
 	KUInt32 t;
 
-	// The screen size, full screen and landscape mode are configuration from
-	// the front end and not saved. TEmulator::LoadState() refuses a file
-	// that was saved with a different screen size.
-	inStream->TransferBoolean(mBypassTablet);
-	inStream->TransferBoolean(mTabletIsDown, false);
-	inStream->TransferBoolean(mPenIsDown, false);
-	inStream->TransferInt32BE(mTabletSampleRate);
-	t = mTabletOrientation;
-	inStream->TransferInt32BE(t);
-	inStream->CheckLimit(t, kOrientation_AppleLeft, "the tablet orientation");
-	mTabletOrientation = (EOrientation) t;
-	EOrientation theOldOrientation = mScreenOrientation;
+	// Screen orientation
 	t = mScreenOrientation;
 	inStream->TransferInt32BE(t);
 	inStream->CheckLimit(t, kOrientation_AppleLeft, "the screen orientation");
-	mScreenOrientation = (EOrientation) t;
-	// The front end sizes its window and image buffer by the orientation, so
-	// tell it when a loaded state is rotated differently.
-	if (mScreenOrientation != theOldOrientation)
-		ScreenOrientationChanged(mScreenOrientation);
-	inStream->TransferInt32BE(mContrast);
-	inStream->TransferBoolean(mBacklight);
-	inStream->TransferBoolean(mKbdIsConnected);
+	SetScreenOrientation((EOrientation) t);
 
-	// Pen samples that NewtonOS did not fetch yet (ring buffer).
-	inStream->TransferInt32ArrayBE(mTabletBuffer, kTabletBufferSize, 0);
-	KUInt32 theCCrsr = mTabletBufCCrsr;
-	KUInt32 thePCrsr = mTabletBufPCrsr;
-	inStream->TransferInt32BE(theCCrsr, 0);
-	inStream->TransferInt32BE(thePCrsr, 0);
-	inStream->CheckLimit(theCCrsr, kTabletBufferSize - 1, "the pen sample read position");
-	inStream->CheckLimit(thePCrsr, kTabletBufferSize - 1, "the pen sample write position");
-	mTabletBufCCrsr = theCCrsr;
-	mTabletBufPCrsr = thePCrsr;
+	// Contrast and backlight
+	inStream->TransferInt32BE(mContrast, kDefaultContrast);
+	inStream->TransferBoolean(mBacklight, kDefaultBacklight);
 
+	// Screen pixel buffer
 	KUInt32 count = mPortraitWidth * mPortraitHeight * kBitsPerPixel / 8;
 	inStream->Transfer(mScreenBuffer, &count);
 
-	// TEmulator::TransferState() switches the screen on or off after loading,
-	// depending on the loaded power state.
-}
+	ContrastChanged(mContrast);
+	BacklightChanged(mBacklight);
 
-// -------------------------------------------------------------------------- //
-//  * OverlayOn()
-// -------------------------------------------------------------------------- //
-void
-TScreenManager::OverlayOn()
-{
-	mOverlayIsOn = true;
-	PowerOn();
-	PowerOnScreen();
-	OverlayFlush();
+	// Refresh the display on restore
+	if (inStream->IsReading())
+	{
+		SRect fullScreen;
+		fullScreen.fTop = 0;
+		fullScreen.fLeft = 0;
+		fullScreen.fBottom = static_cast<KUInt16>(GetActualScreenHeight());
+		fullScreen.fRight = static_cast<KUInt16>(GetActualScreenWidth());
+		UpdateScreenRect(&fullScreen);
+	}
 }
 
 // -------------------------------------------------------------------------- //

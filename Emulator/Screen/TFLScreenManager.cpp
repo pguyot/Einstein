@@ -22,8 +22,9 @@
 // ==============================
 
 #include <K/Defines/KDefinitions.h>
-#include "Emulator/Log/KPrintf.h"
 #include "TFLScreenManager.h"
+#include "TInputManager.h"
+#include "Emulator/Log/KPrintf.h"
 
 // FLTK interface
 #include <FL/Fl.H>
@@ -54,7 +55,6 @@
 #ifdef __APPLE__
 #include <CoreGraphics/CoreGraphics.h>
 #endif
-
 
 // -------------------------------------------------------------------------- //
 // Constantes
@@ -226,6 +226,7 @@ public:
 
 	~Fl_Newton_Screen_Widget()
 	{
+		Fl::remove_timeout(penDownTimerCB, this);
 		screenManager_->unlinkWidget();
 		if (rgbData_)
 			::free(rgbData_);
@@ -415,10 +416,11 @@ public:
 	void
 	penDownTimer()
 	{
-		if (penIsDown)
+		TInputManager* input = mApp ? mApp->GetInputManager() : nullptr;
+		if (penIsDown && input)
 		{
-			screenManager_->PenDown(penXPos(), penYPos());
-			Fl::repeat_timeout(screenManager_->GetTabletSampleRate() / 4000000.0, penDownTimerCB, this);
+			input->PenDown(static_cast<KUInt16>(penXPos()), static_cast<KUInt16>(penYPos()));
+			Fl::repeat_timeout(input->GetTabletSampleRate() / 4000000.0, penDownTimerCB, this);
 		} else
 		{
 			Fl::remove_timeout(penDownTimerCB, this);
@@ -436,31 +438,44 @@ public:
 	{
 		switch (event)
 		{
-			case FL_PUSH:
-				screenManager_->PenDown(penXPos(), penYPos());
-				// KPrintf("%d %d\n", penXPos(), penYPos());
-				penIsDown = true;
-				Fl::add_timeout(screenManager_->GetTabletSampleRate() / 4000000.0, penDownTimerCB, this);
+			case FL_PUSH: {
+				if (TInputManager* input = mApp ? mApp->GetInputManager() : nullptr)
+				{
+					input->PenDown(static_cast<KUInt16>(penXPos()), static_cast<KUInt16>(penYPos()));
+					penIsDown = true;
+					Fl::add_timeout(input->GetTabletSampleRate() / 4000000.0, penDownTimerCB, this);
+				}
 				return 1;
-			case FL_DRAG:
-				screenManager_->PenDown(penXPos(), penYPos());
+			}
+			case FL_DRAG: {
+				if (TInputManager* input = mApp ? mApp->GetInputManager() : nullptr)
+				{
+					input->PenDown(static_cast<KUInt16>(penXPos()), static_cast<KUInt16>(penYPos()));
+				}
 				return 1;
-			case FL_RELEASE:
+			}
+			case FL_RELEASE: {
 				Fl::remove_timeout(penDownTimerCB, this);
-				screenManager_->PenUp();
+				if (TInputManager* input = mApp ? mApp->GetInputManager() : nullptr)
+					input->PenUp();
 				penIsDown = false;
 				return 1;
-			case FL_KEYDOWN:
+			}
+			case FL_KEYDOWN: {
+				TInputManager* input = mApp ? mApp->GetInputManager() : nullptr;
 				// send Shift-Command key combinations back to FLTK, so the UI can handle them
 				if ((Fl::event_state() & (FL_SHIFT | FL_CTRL | FL_ALT | FL_META)) == (FL_COMMAND | FL_SHIFT))
 				{
 					// send key-up events for shift and ctrl modifiers to NewtonOS, so that the UI shortcut
 					// becomes transparent and the following keystrokes have no modifiers for NewtonOS
-					screenManager_->KeyUp(56); // shift
-					if (FL_CTRL == FL_COMMAND)
-						screenManager_->KeyUp(59); // ctrl on Windows and Linux
-					else
-						screenManager_->KeyUp(55); // meta on macOS
+					if (input)
+					{
+						input->KeyUp(56); // shift
+						if (FL_CTRL == FL_COMMAND)
+							input->KeyUp(59); // ctrl on Windows and Linux
+						else
+							input->KeyUp(55); // meta on macOS
+					}
 					return 0;
 				}
 				// allow for Command-Q to quit the app which is not used in NewtonOS AFAIK.
@@ -486,14 +501,20 @@ public:
 				// and a key_up event when it is typed again
 				if (Fl::event_key() == 65509)
 				{
-					screenManager_->KeyDown(eventKeyToMac());
-					screenManager_->KeyUp(eventKeyToMac());
+					if (input)
+					{
+						input->KeyDown(eventKeyToMac());
+						input->KeyUp(eventKeyToMac());
+					}
 					return 1;
 				}
 #endif
-				screenManager_->KeyDown(eventKeyToMac());
+				if (input)
+					input->KeyDown(eventKeyToMac());
 				return 1;
-			case FL_KEYUP:
+			}
+			case FL_KEYUP: {
+				TInputManager* input = mApp ? mApp->GetInputManager() : nullptr;
 				// let Shift-Command key combinations through
 				if ((Fl::event_state() & (FL_SHIFT | FL_CTRL | FL_ALT | FL_META)) == (FL_COMMAND | FL_SHIFT))
 					return 0;
@@ -508,13 +529,18 @@ public:
 #ifdef __APPLE__
 				if (Fl::event_key() == 65509)
 				{
-					screenManager_->KeyDown(eventKeyToMac());
-					screenManager_->KeyUp(eventKeyToMac());
+					if (input)
+					{
+						input->KeyDown(eventKeyToMac());
+						input->KeyUp(eventKeyToMac());
+					}
 					return 1;
 				}
 #endif
-				screenManager_->KeyUp(eventKeyToMac());
+				if (input)
+					input->KeyUp(eventKeyToMac());
 				return 1;
+			}
 			case FL_FOCUS:
 				return 1;
 			case FL_DND_ENTER: // receive all DND events and ask for more
@@ -620,7 +646,7 @@ TFLScreenManager::GetScreenSize(
 //  * TFLScreenManager( TLog* )
 // -------------------------------------------------------------------------- //
 TFLScreenManager::TFLScreenManager(
-	TFLApp* inApp/* = nullptr */,
+	TFLApp* inApp /* = nullptr */,
 	KUInt32 inPortraitWidth /* = kDefaultPortraitWidth */,
 	KUInt32 inPortraitHeight /* = kDefaultPortraitHeight */,
 	bool inFullScreen /* = false */,
@@ -780,15 +806,6 @@ TFLScreenManager::ScreenOrientationChanged(EOrientation inNewOrientation)
 			mgr->mApp->ResizeFromNewton(mgr->mNewWidgetWidth, mgr->mNewWidgetHeight);
 		},
 		this);
-}
-
-// -------------------------------------------------------------------------- //
-//  * TabletOrientationChanged( EOrientation )
-// -------------------------------------------------------------------------- //
-void
-TFLScreenManager::TabletOrientationChanged(EOrientation)
-{
-	// Just ignore it.
 }
 
 // -------------------------------------------------------------------------- //

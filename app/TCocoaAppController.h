@@ -40,6 +40,7 @@ class TSoundManager;
 class TScreenManager;
 class TROMImage;
 class TEmulator;
+class TInputManager;
 class TPlatformManager;
 class TLog;
 class TMacMonitor;
@@ -130,6 +131,8 @@ class TFileManager;
 - (void)backlightChange:(BOOL)state;
 - (void)networkChange:(BOOL)state;
 - (void)setEmulatorWindow:(NSWindow*)inWindow fullScreen:(BOOL)inFullScreen;
+- (TInputManager*)getInputManager;
+- (void)installPackageAtPath:(const char*)inPath;
 
 @end
 

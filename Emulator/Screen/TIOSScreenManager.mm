@@ -22,7 +22,7 @@
 // ==============================
 
 #include "TIOSScreenManager.h"
-//#include "TCocoaScreenGlue.h"
+// #include "TCocoaScreenGlue.h"
 
 #include "Emulator/Platform/TPlatformManager.h"
 
@@ -35,7 +35,7 @@
 // -------------------------------------------------------------------------- //
 TIOSScreenManager::TIOSScreenManager(
 	iEinsteinView* inView,
-	iEinsteinViewController* inCtrl/* = nil */,
+	iEinsteinViewController* inCtrl /* = nil */,
 	KUInt32 inPortraitWidth /* = kDefaultPortraitWidth */,
 	KUInt32 inPortraitHeight /* = kDefaultPortraitHeight */,
 	bool inFullScreen /* = false */,
@@ -46,7 +46,6 @@ TIOSScreenManager::TIOSScreenManager(
 		// mEmulatorWindow( NULL ),
 		// mEmulatorScreenView( NULL ),
 		// mEmulatorScreenText( NULL ),
-		mPlatformManager(nil),
 		// mPowerIsOn( false ),
 		mImageBuffer(NULL)
 {
@@ -224,15 +223,6 @@ TIOSScreenManager::ScreenOrientationChanged(EOrientation inScreenOrientation)
 }
 
 // -------------------------------------------------------------------------- //
-//  * TabletOrientationChanged( EOrientation )
-// -------------------------------------------------------------------------- //
-void
-TIOSScreenManager::TabletOrientationChanged(EOrientation)
-{
-	// Just ignore it.
-}
-
-// -------------------------------------------------------------------------- //
 //  * UpdateScreenRect( SRect* )
 // -------------------------------------------------------------------------- //
 void
@@ -324,24 +314,6 @@ TIOSScreenManager::UpdateScreenRect(SRect* inUpdateRect)
 
 	CGRect newtonRect = CGRectMake(left, top, width, height);
 	[mView performSelectorOnMainThread:@selector(setNeedsDisplayInNewtonRect:) withObject:[NSValue valueWithCGRect:newtonRect] waitUntilDone:YES];
-}
-
-// -------------------------------------------------------------------------- //
-//  * PowerSwitch( void )
-// -------------------------------------------------------------------------- //
-void
-TIOSScreenManager::PowerSwitch(void)
-{
-	mPlatformManager->SendPowerSwitchEvent();
-}
-
-// -------------------------------------------------------------------------- //
-//  * DraggedFile( const char* )
-// -------------------------------------------------------------------------- //
-void
-TIOSScreenManager::DraggedFile(const char* inPath)
-{
-	mPlatformManager->InstallPackage(inPath);
 }
 
 // -------------------------------------------------------------------------- //
