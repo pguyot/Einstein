@@ -90,6 +90,7 @@
 #include "Emulator/Platform/TPlatformManager.h"
 #include "Emulator/ROM/TAIFROMImageWithREXes.h"
 #include "Emulator/ROM/TFlatROMImageWithREX.h"
+#include "Emulator/Screen/TInputManager.h"
 #include "Emulator/Screen/TSDLScreenManager.h"
 #include "Emulator/Serial/TSerialPorts.h"
 #include "app/SDL/TSDLSoundManager.h"
@@ -737,9 +738,9 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 
 		case SDL_EVENT_WINDOW_FOCUS_LOST:
 			ReleaseKeys();
-			if (mPenDown == 1 && gApp && gApp->GetScreenManager())
+			if (mPenDown == 1 && gApp && gApp->GetInputManager())
 			{
-				gApp->GetScreenManager()->PenUp();
+				gApp->GetInputManager()->PenUp();
 			}
 			mPenDown = 0;
 			break;
@@ -747,7 +748,6 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 		case SDL_EVENT_MOUSE_MOTION: /* keep track of the latest mouse position */
 			if (gApp && gApp->GetScreenManager() && mSDLTexture)
 			{
-				auto scrn = gApp->GetScreenManager();
 				SDL_MouseMotionEvent* e = (SDL_MouseMotionEvent*) event;
 				if (e->state & SDL_BUTTON_LMASK)
 				{
@@ -758,7 +758,10 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 						mPenX = std::clamp(mx, 0, mScreenWidth - 1);
 						mPenY = std::clamp(my, 0, mScreenHeight - 1);
 						mLastPenSampleTicks = SDL_GetTicks();
-						scrn->PenDown(mPenX, mPenY);
+						if (TInputManager* input = gApp->GetInputManager())
+						{
+							input->PenDown(static_cast<KUInt16>(mPenX), static_cast<KUInt16>(mPenY));
+						}
 					} else if (mPenDown == 2)
 					{
 						mPenMoveN = (mScreenWidth - mx + mToolbarHeight / 4) / mToolbarHeight;
@@ -773,7 +776,6 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			if (gApp && gApp->GetScreenManager() && mSDLTexture)
 			{
-				auto scrn = gApp->GetScreenManager();
 				SDL_MouseButtonEvent* e = (SDL_MouseButtonEvent*) event;
 				if (e->button == SDL_BUTTON_LEFT)
 				{
@@ -792,7 +794,10 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 						mPenX = std::clamp(mx, 0, mScreenWidth - 1);
 						mPenY = std::clamp(my, 0, mScreenHeight - 1);
 						mLastPenSampleTicks = SDL_GetTicks();
-						scrn->PenDown(mPenX, mPenY);
+						if (TInputManager* input = gApp->GetInputManager())
+						{
+							input->PenDown(static_cast<KUInt16>(mPenX), static_cast<KUInt16>(mPenY));
+						}
 					} else if (mx < mScreenWidth / 3)
 					{
 						// Left part of the toolbar: show or hide the log.
@@ -811,7 +816,6 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 		case SDL_EVENT_MOUSE_BUTTON_UP:
 			if (gApp && gApp->GetScreenManager() && mSDLTexture)
 			{
-				auto scrn = gApp->GetScreenManager();
 				SDL_MouseButtonEvent* e = (SDL_MouseButtonEvent*) event;
 				if (e->button == SDL_BUTTON_LEFT)
 				{
@@ -819,7 +823,8 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 					int my = e->y * mScreenScaleY - mToolbarHeight;
 					if (mPenDown == 1)
 					{
-						scrn->PenUp();
+						if (TInputManager* input = gApp->GetInputManager())
+							input->PenUp();
 					} else if (mPenDown == 2)
 					{
 						if ((mPenDownN == mPenMoveN)
@@ -1153,8 +1158,11 @@ TSDLApp::HandleKey(const SDL_KeyboardEvent& inEvent)
 	{
 		if (inEvent.down && !inEvent.repeat)
 		{
-			mScreenManager->KeyDown((KUInt8) code);
-			mScreenManager->KeyUp((KUInt8) code);
+			if (TInputManager* input = GetInputManager())
+			{
+				input->KeyDown((KUInt8) code);
+				input->KeyUp((KUInt8) code);
+			}
 		}
 		return;
 	}
@@ -1182,12 +1190,14 @@ TSDLApp::HandleKey(const SDL_KeyboardEvent& inEvent)
 			// list away while a shortcut is typed slowly.
 			if (!IsModifierKeyCode(code))
 			{
-				mScreenManager->KeyRepeat((KUInt8) code);
+				if (TInputManager* input = GetInputManager())
+					input->KeyRepeat((KUInt8) code);
 			} else if (!mModifierRepeated.test(scancode)
 				&& SDL_GetTicks() - mKeyDownAt[scancode] >= kModifierRepeatDelayMS)
 			{
 				mModifierRepeated.set(scancode);
-				mScreenManager->KeyRepeat((KUInt8) code);
+				if (TInputManager* input = GetInputManager())
+					input->KeyRepeat((KUInt8) code);
 			}
 			return;
 		}
@@ -1210,13 +1220,17 @@ TSDLApp::HandleKey(const SDL_KeyboardEvent& inEvent)
 			// Command key list any more until they are released.
 			mModifierRepeated |= mScancodesDown;
 		}
-		mScreenManager->KeyDown((KUInt8) code);
+		if (TInputManager* input = GetInputManager())
+			input->KeyDown((KUInt8) code);
 	} else if (mScancodesDown.test(scancode))
 	{
 		mScancodesDown.reset(scancode);
 		mModifierRepeated.reset(scancode);
 		if (mKeyHolders[code] > 0 && --mKeyHolders[code] == 0)
-			mScreenManager->KeyUp((KUInt8) code);
+		{
+			if (TInputManager* input = GetInputManager())
+				input->KeyUp((KUInt8) code);
+		}
 	}
 }
 
@@ -1227,14 +1241,21 @@ TSDLApp::HandleKey(const SDL_KeyboardEvent& inEvent)
 void
 TSDLApp::ReleaseKeys()
 {
+	TInputManager* input = GetInputManager();
 	for (size_t code = 0; code < mKeyHolders.size(); ++code)
 	{
-		if (mKeyHolders[code] && mScreenManager)
-			mScreenManager->KeyUp((KUInt8) code);
+		if (mKeyHolders[code] && input)
+			input->KeyUp((KUInt8) code);
 		mKeyHolders[code] = 0;
 	}
 	mScancodesDown.reset();
 	mModifierRepeated.reset();
+}
+
+TInputManager*
+TSDLApp::GetInputManager()
+{
+	return mEmulator ? mEmulator->GetInputManager() : nullptr;
 }
 
 SDL_AppResult
@@ -1347,12 +1368,15 @@ TSDLApp::IterateSDL()
 	Uint64 penSampleIntervalMs = 16;
 	if (mPenDown == 1 && mScreenManager)
 	{
-		KUInt32 rate = mScreenManager->GetTabletSampleRate();
-		penSampleIntervalMs = (rate > 0) ? std::clamp<Uint64>(rate / 4000, 4, 50) : 16;
-		if (now - mLastPenSampleTicks >= penSampleIntervalMs)
+		if (TInputManager* input = GetInputManager())
 		{
-			mScreenManager->PenDown(mPenX, mPenY);
-			mLastPenSampleTicks = now;
+			KUInt32 rate = input->GetTabletSampleRate();
+			penSampleIntervalMs = (rate > 0) ? std::clamp<Uint64>(rate / 4000, 4, 50) : 16;
+			if (now - mLastPenSampleTicks >= penSampleIntervalMs)
+			{
+				input->PenDown(static_cast<KUInt16>(mPenX), static_cast<KUInt16>(mPenY));
+				mLastPenSampleTicks = now;
+			}
 		}
 	}
 

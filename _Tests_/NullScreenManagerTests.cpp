@@ -37,7 +37,6 @@ TEST(NullScreenManagerTests, SafeWithNullLog)
 	screen.BacklightChanged(true);
 	screen.ContrastChanged(10);
 	screen.ScreenOrientationChanged(TScreenManager::kOrientation_AppleRight);
-	screen.TabletOrientationChanged(TScreenManager::kOrientation_Default);
 
 	TScreenManager::SRect rect { 0, 0, 16, 16 };
 	screen.UpdateScreenRect(&rect);

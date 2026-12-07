@@ -24,6 +24,7 @@
 #import "iEinsteinView.h"
 #import "TIOSScreenManager.h"
 #import "TScreenManager.h"
+#include "Emulator/Screen/TInputManager.h"
 
 #include "TEmulator.h"
 #include "TInterruptManager.h"
@@ -146,9 +147,11 @@
 
 			// Render at the largest integer scale (3x, 2x, 1x) that fits
 			int scale = 1;
-			for (int s = 3; s >= 2; s--) {
+			for (int s = 3; s >= 2; s--)
+			{
 				if (screenBounds.size.width >= newtonScreenWidth * s
-					&& screenBounds.size.height >= newtonScreenHeight * s) {
+					&& screenBounds.size.height >= newtonScreenHeight * s)
+				{
 					scale = s;
 					break;
 				}
@@ -252,7 +255,12 @@
 				break;
 		}
 
-		mScreenManager->PenDown(x, y);
+		if (mEmulator)
+		{
+			mEmulator->GetInputManager()->PenDown(
+				static_cast<KUInt16>(x),
+				static_cast<KUInt16>(y));
+		}
 	}
 }
 
@@ -300,13 +308,21 @@
 				break;
 		}
 
-		mScreenManager->PenDown(x, y);
+		if (mEmulator)
+		{
+			mEmulator->GetInputManager()->PenDown(
+				static_cast<KUInt16>(x),
+				static_cast<KUInt16>(y));
+		}
 	}
 }
 
 - (void)touchesEnded:(NSSet*)touches withEvent:(UIEvent*)event
 {
-	mScreenManager->PenUp();
+	if (mEmulator)
+	{
+		mEmulator->GetInputManager()->PenUp();
+	}
 }
 
 @end

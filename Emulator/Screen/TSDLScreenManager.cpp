@@ -97,15 +97,6 @@ TSDLScreenManager::ScreenOrientationChanged(EOrientation inNewOrientation)
 }
 
 // -------------------------------------------------------------------------- //
-//  * TabletOrientationChanged( EOrientation )
-// -------------------------------------------------------------------------- //
-void
-TSDLScreenManager::TabletOrientationChanged(EOrientation inNewOrientation)
-{
-	K_LOG_TRACE(Einstein::Log::Screen, "TSDLScreenManager::TabletOrientationChanged(%u)", (unsigned int) inNewOrientation);
-}
-
-// -------------------------------------------------------------------------- //
 //  * UpdateScreenRect( SRect* )
 // -------------------------------------------------------------------------- //
 void

@@ -37,6 +37,7 @@ class TARMProcessor;
 class TNetworkManager;
 class TPrinterManager;
 class TSoundManager;
+class TInputManager;
 class TScreenManager;
 class TPlatformManager;
 #if HAVE_LIBFFI
@@ -253,6 +254,7 @@ private:
 	TSoundManager* mSoundManager { nullptr };
 
 	/// Screen manager.
+	TInputManager* mInputManager { nullptr };
 	TScreenManager* mScreenManager { nullptr };
 
 	/// Platform manager.

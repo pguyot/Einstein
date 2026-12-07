@@ -27,6 +27,7 @@
 #include <FL/Fl_SVG_Image.H>
 #include <FL/fl_draw.H>
 
+#include "Emulator/Screen/TInputManager.h"
 #include "Emulator/Screen/TScreenManager.h"
 #include "app/FLTK/TFLApp.h"
 
@@ -107,9 +108,9 @@ static const Fl_Color kBarColor = fl_rgb_color(18, 44, 34);
 
 TFLSpecialKeys::TFLSpecialKeys(int x, int y, int w, int h, TFLApp* inApp, TScreenManager* inScreenManager) :
 		Fl_Widget(x, y, w, h),
-		mApp(inApp),
-		mScreenManager(inScreenManager)
+		mApp(inApp)
 {
+	(void) inScreenManager;
 	mIcons = new Fl_SVG_Image*[kNumSpecialKeys];
 	for (int i = 0; i < kNumSpecialKeys; i++)
 		mIcons[i] = new Fl_SVG_Image(nullptr, kSpecialKeys[i].fIcon);
@@ -214,8 +215,8 @@ TFLSpecialKeys::Press(int inIndex)
 		mApp->UserActionToggleBacklight();
 	else if (keyCode == kPowerKey)
 		mApp->UserActionTogglePower();
-	else
-		mScreenManager->KeyDown((KUInt8) keyCode);
+	else if (TInputManager* input = mApp ? mApp->GetInputManager() : nullptr)
+		input->KeyDown((KUInt8) keyCode);
 	redraw();
 }
 
@@ -226,7 +227,10 @@ TFLSpecialKeys::Release()
 		return;
 	int keyCode = kSpecialKeys[mPressed].fKeyCode;
 	if (keyCode >= 0)
-		mScreenManager->KeyUp((KUInt8) keyCode);
+	{
+		if (TInputManager* input = mApp ? mApp->GetInputManager() : nullptr)
+			input->KeyUp((KUInt8) keyCode);
+	}
 	mPressed = -1;
 	redraw();
 }

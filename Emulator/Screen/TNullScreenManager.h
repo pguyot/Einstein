@@ -49,21 +49,12 @@ public:
 		KUInt32 inPortraitHeight = kDefaultPortraitHeight,
 		bool inFullScreen = false,
 		bool inScreenIsLandscape = true) :
-			TScreenManager(inPortraitWidth, inPortraitHeight, inFullScreen, inScreenIsLandscape) { };
+			TScreenManager(inPortraitWidth, inPortraitHeight, inFullScreen, inScreenIsLandscape) {};
 
 	///
 	/// Destructeur.
 	///
-	virtual ~TNullScreenManager(void) { };
-
-	///
-	/// Notify that the tablet orientation changed.
-	/// This method is called when the tablet driver calls SetTabletOrientation.
-	///
-	/// \param inNewOrientation	the new orientation of the screen.
-	///
-	virtual void TabletOrientationChanged(
-		EOrientation inNewOrientation);
+	virtual ~TNullScreenManager(void) {};
 
 	///
 	/// This method is called by the platform manager when the emulator is
@@ -121,7 +112,6 @@ public:
 	/// \param inUpdateRect	rectangle of the bits that changed.
 	///
 	virtual void UpdateScreenRect(SRect* inUpdatedRect);
-
 };
 
 #endif

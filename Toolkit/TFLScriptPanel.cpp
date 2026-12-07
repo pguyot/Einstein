@@ -262,7 +262,6 @@ TFLScriptEditor::style_parse(const char* text,
 	int length)
 {
 	char current;
-	int col;
 	int last;
 	char buf[255],
 		*bufptr;
@@ -278,7 +277,7 @@ TFLScriptEditor::style_parse(const char* text,
 	// F - Types
 	// G - Keywords
 
-	for (current = *style, col = 0, last = 0; length > 0; length--, text++)
+	for (current = *style, last = 0; length > 0; length--, text++)
 	{
 		if (current == 'B' || current == 'F' || current == 'G')
 			current = 'A';
@@ -308,7 +307,6 @@ TFLScriptEditor::style_parse(const char* text,
 				*style++ = current;
 				text++;
 				length--;
-				col += 2;
 				continue;
 			} else if (*text == '\"')
 			{
@@ -338,7 +336,6 @@ TFLScriptEditor::style_parse(const char* text,
 							*style++ = 'F';
 							text++;
 							length--;
-							col++;
 						}
 
 						text--;
@@ -354,7 +351,6 @@ TFLScriptEditor::style_parse(const char* text,
 							*style++ = 'G';
 							text++;
 							length--;
-							col++;
 						}
 
 						text--;
@@ -372,7 +368,6 @@ TFLScriptEditor::style_parse(const char* text,
 			text++;
 			length--;
 			current = 'A';
-			col += 2;
 			continue;
 		} else if (current == 'D')
 		{
@@ -384,13 +379,11 @@ TFLScriptEditor::style_parse(const char* text,
 				*style++ = current;
 				text++;
 				length--;
-				col += 2;
 				continue;
 			} else if (*text == '\"')
 			{
 				// End quote...
 				*style++ = current;
-				col++;
 				current = 'A';
 				continue;
 			}
@@ -432,14 +425,12 @@ TFLScriptEditor::style_parse(const char* text,
 			*style++ = 'G';
 		else
 			*style++ = current;
-		col++;
 
 		last = isalnum((*text) & 255) || *text == '_' || *text == '.';
 
 		if (*text == '\n')
 		{
-			// Reset column and possibly reset the style
-			col = 0;
+			// Reset the style
 			if (current == 'B')
 				current = 'A';
 		}

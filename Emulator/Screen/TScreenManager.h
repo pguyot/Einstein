@@ -28,10 +28,7 @@
 
 #include <string>
 
-class TLog;
-class TInterruptManager;
 class TMemory;
-class TPlatformManager;
 class TStream;
 
 #define SIXTEEN_GREYS 1
@@ -78,19 +75,7 @@ public:
 	};
 
 	///
-	/// Tablet states.
-	/// I simplified states 1-7 since the system doesn't seem to care
-	/// about them.
-	///
-	enum ETabletState {
-		kPenIsUp = 0,
-		kPenIsDown = 1,
-		kTabletIsBypassed = 8,
-		kTabletIsOff = 9
-	};
-
-	///
-	/// Other constants relative to the screen & the tablet.
+	/// Other constants relative to the screen.
 	///
 	enum {
 		kDefaultContrast = 0xFFFFFFF8,
@@ -106,7 +91,6 @@ public:
 #if MILLIONS_OF_COLORS
 		kBitsPerPixel = 32,
 #endif
-		kDefaultSampleRate = 0x0000B400
 	};
 
 	///
@@ -129,138 +113,6 @@ public:
 	/// Destructor.
 	///
 	virtual ~TScreenManager(void);
-
-	///
-	/// Set the interrupt manager.
-	/// This method is called once the interrupt manager is created.
-	///
-	/// \param inManager	reference to the interrupt manager
-	///
-	void
-	SetInterruptManager(TInterruptManager* inManager)
-	{
-		mInterruptManager = inManager;
-	}
-
-	///
-	/// Set the memory interface.
-	/// This method is called once the memory interface is created.
-	///
-	/// \param inManager	reference to the memory interface
-	///
-	void
-	SetMemory(TMemory* inMemory)
-	{
-		mMemory = inMemory;
-	}
-
-	///
-	/// Set the platform manager.
-	/// This method is called once the platform manager is created.
-	///
-	/// \param inManager	reference to the platform manager.
-	///
-	void
-	SetPlatformManager(TPlatformManager* inPlatformManager)
-	{
-		mPlatformManager = inPlatformManager;
-	}
-
-	///
-	/// Wake up tablet.
-	/// This method is called by the tablet driver.
-	///
-	void WakeUpTablet(void);
-
-	///
-	/// Shut down tablet.
-	/// This method is called by the tablet driver.
-	///
-	void ShutDownTablet(void);
-
-	///
-	/// Start bypassing the tablet. Events are ignored.
-	/// This method is called by the tablet driver.
-	///
-	void StartBypassTablet(void);
-
-	///
-	/// Stop bypassing the tablet. Events are no longer ignored.
-	/// This method is called by the tablet driver.
-	///
-	void StopBypassTablet(void);
-
-	///
-	/// Get the current tablet sample rate.
-	/// This method is called by the tablet driver.
-	///
-	KUInt32
-	GetTabletSampleRate(void) const
-	{
-		return mTabletSampleRate;
-	}
-
-	///
-	/// Set the tablet sample rate.
-	/// This method is called by the tablet driver.
-	///
-	/// \param inSampleRate	the new sample rate.
-	///
-	void
-	SetTabletSampleRate(KUInt32 inSampleRate)
-	{
-		mTabletSampleRate = inSampleRate;
-	}
-
-	///
-	/// Get the tablet state.
-	/// This method is called by the tablet driver.
-	///
-	ETabletState GetTabletState(void) const;
-
-	///
-	/// Access a sample.
-	/// This method is called by the tablet driver.
-	///
-	/// \param outPackedSample	packed sample for the tablet journal.
-	/// \param outTimeInTicks	time in ticks.
-	/// \return \c true if there was a sample left, \c false otherwise.
-	///
-	bool GetSample(KUInt32* outPackedSample, KUInt32* outTimeInTicks);
-
-	///
-	/// Notify that the tablet orientation changed.
-	/// This method is called when the tablet driver calls SetTabletOrientation.
-	///
-	/// \param inNewOrientation	the new orientation of the screen.
-	///
-	virtual void TabletOrientationChanged(
-		EOrientation inNewOrientation)
-		= 0;
-
-	///
-	/// Get the screen orientation.
-	/// This method is called by the tablet driver.
-	///
-	EOrientation
-	GetTabletOrientation(void) const
-	{
-		return mTabletOrientation;
-	}
-
-	///
-	/// Set the tablet orientation.
-	/// This method is called by the tablet driver.
-	///
-	void
-	SetTabletOrientation(EOrientation inOrientation)
-	{
-		if (mTabletOrientation != inOrientation)
-		{
-			mTabletOrientation = inOrientation;
-			TabletOrientationChanged(inOrientation);
-		}
-	}
 
 	///
 	/// This method is called by the platform manager when the emulator is
@@ -498,25 +350,21 @@ public:
 	/// This method is called by the display driver.
 	///
 	void Blit(
+		TMemory& inMemory,
 		KUInt32 inPixelMapAddr,
 		SRect* inSrcRect,
 		SRect* inDstRect,
 		KUInt32 inMode);
 
 	///
-	/// Send a key down event to the Newton.
+	/// Map host screen coordinates to tablet sample coordinates.
+	/// In fullscreen mode, rotates according to the tablet orientation.
+	/// In windowed mode, leaves coordinates unchanged.
 	///
-	void KeyDown(KUInt8 inKeyCode);
-
-	///
-	/// Send a key up event to the Newton.
-	///
-	void KeyUp(KUInt8 inKeyCode);
-
-	///
-	/// Send a key repeat event to the Newton.
-	///
-	void KeyRepeat(KUInt8 inKeyCode);
+	void MapScreenPoint(
+		KUInt16& ioXCoord,
+		KUInt16& ioYCoord,
+		EOrientation inTabletOrientation) const;
 
 	///
 	/// Full screen emulators can use this to offer interactive host functionality.
@@ -582,24 +430,6 @@ public:
 
 protected:
 	///
-	/// Accessor on the interface to the interrupt manager.
-	///
-	TInterruptManager*
-	GetInterruptManager(void) const
-	{
-		return mInterruptManager;
-	}
-
-	///
-	/// Accessor on the interface to the memory.
-	///
-	TMemory*
-	GetMemory(void) const
-	{
-		return mMemory;
-	}
-
-	///
 	/// Set the orientation that the screen starts with, before the front end
 	/// creates its window. Does not call ScreenOrientationChanged().
 	///
@@ -610,28 +440,6 @@ protected:
 	}
 
 public:
-	///
-	///	Insert a sample with pen down.
-	/// The coordinates are rotated if required.
-	///
-	/// \param inXCoord			x coordinate of the pen (11 bits)
-	/// \param inYCoord			y coordinate of the pen (11 bits)
-	/// \param inPressure		pressure of the event (0-7)
-	/// \param inTimeInTicks	time of the event (in ticks, 0 ask IntMgr)
-	///
-	void PenDown(
-		KUInt16 inXCoord,
-		KUInt16 inYCoord,
-		KUInt8 inPressure = 4,
-		KUInt32 inTimeInTicks = 0);
-
-	///
-	///	The pen was lifted.
-	///
-	/// \param inTimeInTicks	time of the event (in ticks, 0 ask IntMgr)
-	///
-	void PenUp(KUInt32 inTimeInTicks = 0);
-
 	///
 	/// Accessor on the screen buffer.
 	///
@@ -657,22 +465,10 @@ private:
 	TScreenManager& operator=(const TScreenManager& inCopy) = delete;
 
 	///
-	/// Insert sample to the buffer.
-	///
-	/// \param inPackedSample	packed sample for the tablet journal.
-	/// \param inTimeInTicks	time in ticks (0 ask intMgr)
-	///
-	void InsertSample(KUInt32 inPackedSample, KUInt32 inTimeInTicks = 0);
-
-	///
-	/// Raise input to wake the tablet driver.
-	///
-	void RaiseTabletInterrupt(void) const;
-
-	///
 	/// Update some screen bits, with no rotation.
 	///
 	inline void Blit_0(
+		TMemory& inMemory,
 		KUInt32 inBaseAddy,
 		KUInt32 inSrcRowBytes,
 		KUInt16 inPixmapTop,
@@ -685,6 +481,7 @@ private:
 	/// Update some screen bits, with a 90 clockwise rotation.
 	///
 	inline void Blit_90(
+		TMemory& inMemory,
 		KUInt32 inBaseAddy,
 		KUInt32 inSrcRowBytes,
 		KUInt16 inPixmapTop,
@@ -697,6 +494,7 @@ private:
 	/// Update some screen bits, with a 180 clockwise rotation.
 	///
 	inline void Blit_180(
+		TMemory& inMemory,
 		KUInt32 inBaseAddy,
 		KUInt32 inSrcRowBytes,
 		KUInt16 inPixmapTop,
@@ -709,6 +507,7 @@ private:
 	/// Update some screen bits, with a 90 counter-clockwise rotation.
 	///
 	inline void Blit_270(
+		TMemory& inMemory,
 		KUInt32 inBaseAddy,
 		KUInt32 inSrcRowBytes,
 		KUInt16 inPixmapTop,
@@ -718,17 +517,6 @@ private:
 		KUInt32 inMode);
 
 	// \name Variables
-
-	/// Reference to the log.
-
-	/// Reference to the interrupt mgr.
-	TInterruptManager* mInterruptManager { nullptr };
-
-	/// Interface to the memory.
-	TMemory* mMemory { nullptr };
-
-	/// Reference to the platform mgr.
-	TPlatformManager* mPlatformManager { nullptr };
 
 	/// Width in portrait mode.
 	KUInt32 mPortraitWidth { 0 };
@@ -748,30 +536,6 @@ private:
 	/// Whether screen is landscape.
 	bool mScreenIsLandscape { false };
 
-	/// Whether we bypass the tablet.
-	bool mBypassTablet { false };
-
-	/// Whether the tablet is down.
-	bool mTabletIsDown { false };
-
-	/// If pen is down.
-	bool mPenIsDown { false };
-
-	/// Sample rate (in ticks) of the tablet.
-	KUInt32 mTabletSampleRate { kDefaultSampleRate };
-
-	/// (Circular) buffer for the tablet samples.
-	KUInt32* mTabletBuffer { nullptr };
-
-	/// Consumer buffer cursor (Newton)
-	KUInt32 mTabletBufCCrsr { 0 };
-
-	/// Producer buffer cursor (Host)
-	KUInt32 mTabletBufPCrsr { 0 };
-
-	/// Current tablet orientation.
-	EOrientation mTabletOrientation { kOrientation_Default };
-
 	/// Current screen orientation.
 	EOrientation mScreenOrientation { kOrientation_Default };
 
@@ -780,9 +544,6 @@ private:
 
 	/// Current screen backlight.
 	bool mBacklight { false };
-
-	/// If keyboard is connected.
-	bool mKbdIsConnected { true };
 
 	/// Buffer of the screen.
 	KUInt8* mScreenBuffer { nullptr };

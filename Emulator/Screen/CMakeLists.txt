@@ -7,6 +7,8 @@ list ( APPEND cmake_sources
 )
 
 list ( APPEND common_sources
+	Emulator/Screen/TInputManager.cpp
+	Emulator/Screen/TInputManager.h
 	Emulator/Screen/TNullScreenManager.cpp
 	Emulator/Screen/TNullScreenManager.h
 	Emulator/Screen/TScreenManager.cpp

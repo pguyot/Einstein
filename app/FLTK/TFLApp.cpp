@@ -254,6 +254,7 @@ Developer's Documentation: Basic Ideas, Basic Features, Detailed Class Reference
 #include "Emulator/ROM/TFlatROMImageWithREX.h"
 #include "Emulator/ROM/TROMImage.h"
 #include "Emulator/Screen/TFLScreenManager.h"
+#include "Emulator/Screen/TInputManager.h"
 #include "Emulator/Serial/TSerialPortDriver.h"
 #include "Emulator/Serial/TSerialPortDriverTcpClient.h"
 #include "Emulator/Serial/TSerialPorts.h"
@@ -331,6 +332,12 @@ TFLApp::~TFLApp(void)
 
  \todo Must urgently refactor this so it becomes readable again.
  */
+TInputManager*
+TFLApp::GetInputManager()
+{
+	return mEmulator ? mEmulator->GetInputManager() : nullptr;
+}
+
 void
 TFLApp::Run(int argc, char* argv[])
 {

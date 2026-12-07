@@ -9,6 +9,7 @@ list ( APPEND cmake_sources
 list ( APPEND test_sources
 	_Tests_/CircleBufferTests.cpp
 	_Tests_/EmulatorOwnershipTests.cpp
+	_Tests_/InputManagerTests.cpp
 	_Tests_/NetworkManagerTests.cpp
 	_Tests_/NullScreenManagerTests.cpp
 	_Tests_/EinsteinTests.cpp

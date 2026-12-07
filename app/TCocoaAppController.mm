@@ -42,6 +42,7 @@
 #include "Emulator/ROM/TROMImage.h"
 #include "Emulator/Screen/CocoaScreenProxy.h"
 #include "Emulator/Screen/TCocoaScreenManager.h"
+#include "Emulator/Screen/TInputManager.h"
 #include "Emulator/Serial/TSerialPortDriver.h"
 #include "Emulator/Serial/TSerialPortDriverTcpClient.h"
 #include "Emulator/Serial/TSerialPorts.h"
@@ -443,8 +444,6 @@ TCocoaAppController ()
 	mPlatformManager = mEmulator->GetPlatformManager();
 	if (indexScreenDriver == kCocoaScreenDriverTag)
 	{
-		((TCocoaScreenManager*) mScreenManager)
-			->SetPlatformManager(mPlatformManager);
 	}
 
 	mMonitorLog = new TBufferLog();
@@ -871,6 +870,19 @@ TCocoaAppController ()
 // -------------------------------------------------------------------------- //
 //  * (void) setEmulatorWindow: (NSWindow*) fullScreen: (BOOL)
 // -------------------------------------------------------------------------- //
+- (TInputManager*)getInputManager
+{
+	return mEmulator ? mEmulator->GetInputManager() : nullptr;
+}
+
+- (void)installPackageAtPath:(const char*)inPath
+{
+	if (mPlatformManager && inPath)
+	{
+		mPlatformManager->InstallPackage(inPath);
+	}
+}
+
 - (void)setEmulatorWindow:(NSWindow*)inWindow fullScreen:(BOOL)inFullScreen
 {
 	if (!inFullScreen)

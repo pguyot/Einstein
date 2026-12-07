@@ -44,6 +44,7 @@ typedef std::vector<std::string> StringList;
 class TROMImage;
 class TEmulator;
 class TSoundManager;
+class TInputManager;
 class TScreenManager;
 class TLog;
 class TBufferLog;
@@ -196,6 +197,9 @@ public:
 	{
 		return mPlatformManager;
 	}
+
+	TInputManager*
+	GetInputManager();
 
 	TFLSettingsUI*
 	GetSettings()

@@ -32,12 +32,10 @@
 #import <UIKit/UIKit.h>
 
 // CoreGraphics via ApplicationServices
-//#include <ApplicationServices/ApplicationServices.h>
+// #include <ApplicationServices/ApplicationServices.h>
 
 // ObjC
 #include <objc/objc.h>
-
-class TPlatformManager;
 
 ///
 /// Class for a screen manager for Cocoa.
@@ -72,15 +70,6 @@ public:
 	/// Destructeur.
 	///
 	virtual ~TIOSScreenManager(void);
-
-	///
-	/// Notify that the tablet orientation changed.
-	/// This method is called when the tablet driver calls SetTabletOrientation.
-	///
-	/// \param inNewOrientation	the new orientation of the screen.
-	///
-	virtual void TabletOrientationChanged(
-		EOrientation inNewOrientation);
 
 	///
 	/// This method is called by the platform manager when the emulator is
@@ -140,17 +129,6 @@ public:
 	virtual void UpdateScreenRect(SRect* inUpdatedRect);
 
 	///
-	/// Selector to the platform manager.
-	///
-	/// \param inPlatformManager a reference to the platform manager.
-	///
-	void
-	SetPlatformManager(TPlatformManager* inPlatformManager)
-	{
-		mPlatformManager = inPlatformManager;
-	}
-
-	///
 	/// Accessor to the data provider.
 	///
 	/// \return a reference to the data provider.
@@ -160,47 +138,6 @@ public:
 	{
 		return mDataProviderRef;
 	}
-
-	///
-	///	Insert a sample with pen down.
-	///
-	/// \param inXCoord			x coordinate of the pen (11 bits)
-	/// \param inYCoord			y coordinate of the pen (11 bits)
-	/// \param inPressure		pressure of the event (0-7)
-	/// \param inTimeInTicks	time of the event (in ticks, 0 ask IntMgr)
-	///
-	void
-	PenDown(
-		KUInt16 inXCoord,
-		KUInt16 inYCoord,
-		KUInt8 inPressure = 4,
-		KUInt32 inTimeInTicks = 0)
-	{
-		TScreenManager::PenDown(inXCoord, inYCoord, inPressure, inTimeInTicks);
-	}
-
-	///
-	///	The pen was lifted.
-	///
-	/// \param inTimeInTicks	time of the event (in ticks, 0 ask IntMgr)
-	///
-	void
-	PenUp(KUInt32 inTimeInTicks = 0)
-	{
-		TScreenManager::PenUp(inTimeInTicks);
-	}
-
-	///
-	///	The power switch was handled.
-	///
-	void PowerSwitch(void);
-
-	///
-	///	A file was dragged on the window.
-	///
-	/// \param inPath	path of the file.
-	///
-	void DraggedFile(const char* inPath);
 
 	///
 	/// Full screen emulators can use this to offer interactive host functionality.
@@ -216,7 +153,6 @@ private:
 	//	id						mEmulatorWindow;		///< Window of the emulator.
 	//	id						mEmulatorScreenView;	///< View of the emulator.
 	//	id						mEmulatorScreenText;	///< "Screen if off" text.
-	TPlatformManager* mPlatformManager; ///< Reference to the platform manager.
 	//	bool					mPowerIsOn;				///< Whether the window is opened.
 	KUInt32* mImageBuffer; ///< Image buffer.
 	CGDataProviderRef mDataProviderRef; ///< Direct access data provider.

@@ -48,6 +48,7 @@
 #include "Emulator/Log/TLog.h"
 #include "Emulator/Network/TNetworkManager.h"
 #include "Emulator/Printer/TPrinterManager.h"
+#include "Emulator/Screen/TInputManager.h"
 #include "Emulator/Screen/TScreenManager.h"
 #include "Emulator/Serial/TSerialHostPortDirect.h"
 #include "Emulator/Sound/TSoundManager.h"
@@ -126,6 +127,7 @@ TNativePrimitives::SetEmulator(TEmulator* inEmulator)
 		mNetworkManager = inEmulator->GetNetworkManager();
 		mPrinterManager = inEmulator->GetPrinterManager();
 		mSoundManager = inEmulator->GetSoundManager();
+		mInputManager = inEmulator->GetInputManager();
 		mScreenManager = inEmulator->GetScreenManager();
 		mPlatformManager = inEmulator->GetPlatformManager();
 		mEmulator = inEmulator;
@@ -135,6 +137,7 @@ TNativePrimitives::SetEmulator(TEmulator* inEmulator)
 		mNetworkManager = nullptr;
 		mPrinterManager = nullptr;
 		mSoundManager = nullptr;
+		mInputManager = nullptr;
 		mScreenManager = nullptr;
 		mPlatformManager = nullptr;
 		mEmulator = nullptr;
@@ -1325,6 +1328,7 @@ TNativePrimitives::ExecuteScreenDriverNative(KUInt32 inInstruction)
 			dstRect.fRight = (KUInt16) (tmp & 0x0000FFFF);
 
 			mScreenManager->Blit(
+				*mMemory,
 				mProcessor->GetRegister(1),
 				&srcRect,
 				&dstRect,
@@ -1445,13 +1449,13 @@ TNativePrimitives::ExecuteTabletDriverNative(KUInt32 inInstruction)
 
 		case 0x04:
 			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::WakeUp");
-			mScreenManager->WakeUpTablet();
+			mInputManager->WakeUpTablet();
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x05:
 			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::ShutDown");
-			mScreenManager->ShutDownTablet();
+			mInputManager->ShutDownTablet();
 			mProcessor->SetRegister(0, 0);
 			break;
 
@@ -1462,14 +1466,14 @@ TNativePrimitives::ExecuteTabletDriverNative(KUInt32 inInstruction)
 
 		case 0x07:
 			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::GetSampleRate");
-			mProcessor->SetRegister(0, mScreenManager->GetTabletSampleRate());
+			mProcessor->SetRegister(0, mInputManager->GetTabletSampleRate());
 			break;
 
 		case 0x08:
 			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::SetSampleRate( %.8X )",
 				(unsigned int) mProcessor->GetRegister(1));
 			// mEmulator->BreakInMonitor();
-			mScreenManager->SetTabletSampleRate(mProcessor->GetRegister(1));
+			mInputManager->SetTabletSampleRate(mProcessor->GetRegister(1));
 			mProcessor->SetRegister(0, 0);
 			break;
 
@@ -1535,14 +1539,14 @@ TNativePrimitives::ExecuteTabletDriverNative(KUInt32 inInstruction)
 
 		case 0x0D:
 			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::TabSetOrientation");
-			mScreenManager->SetTabletOrientation(
+			mInputManager->SetTabletOrientation(
 				(TScreenManager::EOrientation) mProcessor->GetRegister(1));
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x0E:
 			//				K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::GetTabletState");
-			mProcessor->SetRegister(0, (KUInt32) mScreenManager->GetTabletState());
+			mProcessor->SetRegister(0, (KUInt32) mInputManager->GetTabletState());
 			break;
 
 		case 0x0F:
@@ -1567,13 +1571,13 @@ TNativePrimitives::ExecuteTabletDriverNative(KUInt32 inInstruction)
 
 		case 0x13:
 			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::StartBypassTablet");
-			mScreenManager->StartBypassTablet();
+			mInputManager->StartBypassTablet();
 			mProcessor->SetRegister(0, 0);
 			break;
 
 		case 0x14:
 			K_LOG_TRACE(Einstein::Log::Tablet, "TMainTabletDriver::StopBypassTablet");
-			mScreenManager->StopBypassTablet();
+			mInputManager->StopBypassTablet();
 			mProcessor->SetRegister(0, 0);
 			break;
 
@@ -1588,7 +1592,7 @@ TNativePrimitives::ExecuteTabletDriverNative(KUInt32 inInstruction)
 				//				mEmulator->BreakInMonitor();
 				KUInt32 theSampleRecord = 0;
 				KUInt32 theSampleTime = 0;
-				bool gotSomeSample = mScreenManager->GetSample(&theSampleRecord, &theSampleTime);
+				bool gotSomeSample = mInputManager->GetSample(&theSampleRecord, &theSampleTime);
 				if (gotSomeSample)
 				{
 					(void) mMemory->Write(

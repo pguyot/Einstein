@@ -68,6 +68,7 @@
 #include "Platform/TNewt.h"
 #include "Platform/TPlatformManager.h"
 #include "Printer/TPrinterManager.h"
+#include "Screen/TInputManager.h"
 #include "Screen/TScreenManager.h"
 #include "Sound/TSoundManager.h"
 #include "app/Version.h"
@@ -98,7 +99,8 @@
 //             contents, flash) comes last in the file.
 // Version 14: a checksum of the Einstein version; fast start files only load
 //             into the same version.
-static const KUInt32 kStateFileVersion = 14;
+// Version 15: split TScreenManager (display) and TInputManager (tablet/input).
+static const KUInt32 kStateFileVersion = 15;
 
 // Largest state file we read: 16 MB of RAM, the 4 MB flash, and the contents
 // of two cards (ATA cards up to 128 MB each, linear cards up to 64 MB).
@@ -129,6 +131,7 @@ TEmulator::TEmulator(
 		mInterruptManager(std::make_unique<TInterruptManager>(&mProcessor)),
 		mDMAManager(std::make_unique<TDMAManager>(this, &mMemory, mInterruptManager.get())),
 		mPlatformManager(std::make_unique<TPlatformManager>(inScreenManager)),
+		mInputManager(std::make_unique<TInputManager>(mInterruptManager.get(), mPlatformManager.get(), inScreenManager)),
 		mNetworkManager(std::move(inNetworkManager)),
 		mSoundManager(std::move(inSoundManager)),
 		mPrinterManager(std::move(inPrinterManager)),
@@ -152,10 +155,6 @@ TEmulator::TEmulator(
 
 	if (mPrinterManager)
 		mPrinterManager->SetMemory(&mMemory);
-
-	mScreenManager->SetInterruptManager(mInterruptManager.get());
-	mScreenManager->SetMemory(&mMemory);
-	mScreenManager->SetPlatformManager(mPlatformManager.get());
 
 	mPlatformManager->SetEmulator(this);
 	mPlatformManager->SetInterruptManager(mInterruptManager.get());
@@ -947,6 +946,10 @@ TEmulator::TransferState(TStream* inStream)
 	// And the screen content.
 	StartSection("screen");
 	mScreenManager->TransferState(inStream);
+
+	// The input manager: tablet state, orientation, sample rate and pending samples.
+	StartSection("input");
+	mInputManager->TransferState(inStream);
 
 	// The sound manager: interrupt masks and volume.
 	StartSection("sound manager");
