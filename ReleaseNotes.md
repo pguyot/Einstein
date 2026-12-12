@@ -1,5 +1,9 @@
 # Binary Release (Upcoming)
 
+## User Release Notes
+
+- Build the Ubuntu targets (SDL and FLTK) on Ubuntu 24.04
+
 ## Developer Release Notes
 
 - Extract the input related functions from the screen manager in order to
