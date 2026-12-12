@@ -64,6 +64,11 @@ TPCMCIAController::TPCMCIAController(
 // -------------------------------------------------------------------------- //
 TPCMCIAController::~TPCMCIAController(void)
 {
+	std::lock_guard<std::mutex> lock(mCardMutex);
+	if (mCard)
+	{
+		mCard->Remove();
+	}
 }
 
 // -------------------------------------------------------------------------- //
@@ -72,6 +77,7 @@ TPCMCIAController::~TPCMCIAController(void)
 KUInt32
 TPCMCIAController::Read(KUInt32 inOffset)
 {
+	std::lock_guard<std::mutex> lock(mCardMutex);
 	KUInt32 theResult = 0;
 	if (!(inOffset & ~kAttrEndMask))
 	{
@@ -152,6 +158,7 @@ TPCMCIAController::Read(KUInt32 inOffset)
 void
 TPCMCIAController::Write(KUInt32 inOffset, KUInt32 inValue)
 {
+	std::lock_guard<std::mutex> lock(mCardMutex);
 	K_LOG_TRACE(Einstein::Log::PCMCIA, "TPCMCIAController: Write word access to PCMCIA #%i at +0x%.8X (%.8X)",
 		mSocketIx,
 		(unsigned int) inOffset,
@@ -242,6 +249,7 @@ TPCMCIAController::Write(KUInt32 inOffset, KUInt32 inValue)
 KUInt8
 TPCMCIAController::ReadB(KUInt32 inOffset)
 {
+	std::lock_guard<std::mutex> lock(mCardMutex);
 	K_LOG_TRACE(Einstein::Log::PCMCIA,
 		"TPCMCIAController: Read byte access to PCMCIA #%i at +0x%.8X",
 		mSocketIx,
@@ -276,6 +284,7 @@ TPCMCIAController::ReadB(KUInt32 inOffset)
 void
 TPCMCIAController::WriteB(KUInt32 inOffset, KUInt8 inValue)
 {
+	std::lock_guard<std::mutex> lock(mCardMutex);
 	K_LOG_TRACE(Einstein::Log::PCMCIA,
 		"TPCMCIAController: Write byte access to PCMCIA #%i at +0x%.8X (%.8X)",
 		mSocketIx,
@@ -306,13 +315,15 @@ TPCMCIAController::WriteB(KUInt32 inOffset, KUInt8 inValue)
 //  * InsertCard( TPCMCIACard* )
 // -------------------------------------------------------------------------- //
 void
-TPCMCIAController::InsertCard(TPCMCIACard* inCard)
+TPCMCIAController::InsertCard(std::unique_ptr<TPCMCIACard> inCard)
 {
+	std::lock_guard<std::mutex> lock(mCardMutex);
 	assert(mCard == nullptr);
+	assert(inCard != nullptr);
 
 	KUInt32 theOldPins = UpdatePins();
 
-	mCard = inCard;
+	mCard = std::move(inCard);
 
 	// Init the card.
 	mCard->Init(this);
@@ -331,6 +342,7 @@ TPCMCIAController::InsertCard(TPCMCIACard* inCard)
 void
 TPCMCIAController::TransferState(TStream* inStream)
 {
+	std::lock_guard<std::mutex> lock(mCardMutex);
 	// A reset clears pending and enabled interrupts. The other registers are
 	// kept, because they also show whether a card is inserted.
 	inStream->TransferInt32BE(mReg_0000, 0);
@@ -400,6 +412,7 @@ TPCMCIAController::TransferState(TStream* inStream)
 void
 TPCMCIAController::TransferCardContents(TStream* inStream)
 {
+	std::lock_guard<std::mutex> lock(mCardMutex);
 	KUInt32 theCardTag = mCard ? mCard->GetStateTag() : 0;
 	KUInt32 theContentsTag = theCardTag;
 	inStream->TransferInt32BE(theContentsTag);
@@ -415,13 +428,14 @@ TPCMCIAController::TransferCardContents(TStream* inStream)
 void
 TPCMCIAController::RemoveCard(void)
 {
+	std::lock_guard<std::mutex> lock(mCardMutex);
 	assert(mCard != nullptr);
 
 	KUInt32 theOldPins = UpdatePins();
 
 	mCard->Remove();
 
-	mCard = nullptr;
+	mCard.reset();
 
 	// The card lock/eject switch is wired to GPIO 2, 3, 13, 14 for sockets
 	// 0..3 (gpioIntVectorNumbers in the ROM).

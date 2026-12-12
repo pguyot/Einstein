@@ -26,6 +26,9 @@
 
 #include <K/Defines/KDefinitions.h>
 
+#include <memory>
+#include <mutex>
+
 class TLog;
 class TEmulator;
 class TInterruptManager;
@@ -184,7 +187,7 @@ public:
 	///
 	/// Insert a card.
 	///
-	void InsertCard(TPCMCIACard* inCard);
+	void InsertCard(std::unique_ptr<TPCMCIACard> inCard);
 
 	///
 	/// Remove the card.
@@ -207,7 +210,7 @@ public:
 	TPCMCIACard*
 	CurrentCard()
 	{
-		return mCard;
+		return mCard.get();
 	}
 
 	// Card Interface.
@@ -391,8 +394,11 @@ private:
 	/// Socket index [0-3]
 	int mSocketIx { 0 };
 
+	/// Guards mCard against concurrent access during eject/replace.
+	std::mutex mCardMutex;
+
 	/// Card, if any.
-	TPCMCIACard* mCard { nullptr };
+	std::unique_ptr<TPCMCIACard> mCard;
 
 	/// Value of xC000000 (r   - int, pending interrupts, ANDed with mIntCtrlReg by the dispatcher)
 	KUInt32 mReg_0000 { 0 };

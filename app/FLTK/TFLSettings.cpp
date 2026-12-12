@@ -165,37 +165,44 @@ TFLPCCardSettings::IsNewsCardFolder(const char* inFolder)
 	return inFolder && TNewsCard::IsFlashImage((std::string(inFolder) + "/flash.bin").c_str());
 }
 
-TPCMCIACard*
-TFLPCCardSettings::GetCard()
+bool
+TFLPCCardSettings::CanCreateCard() const
 {
-	if (!mCard)
+	return mType == CardType::kNetwork
+		|| mType == CardType::kNewsCard
+		|| mType == CardType::kLinear;
+}
+
+std::unique_ptr<TPCMCIACard>
+TFLPCCardSettings::CreateCard()
+{
+	std::unique_ptr<TPCMCIACard> card;
+	switch (mType)
 	{
-		switch (mType)
-		{
-			case CardType::kUndefined:
-				if (mImagePath)
-					mType = CardType::kLinear; // Fix an old bug that would create new linear cards as kUndefined
-				break;
-			case CardType::kNetwork:
-				mCard = new TNE2000Card();
-				break;
-			case CardType::kNewsCard:
-				mCard = new TNewsCard(mImagePath);
-				break;
-			case CardType::kLinear: {
-				const char* dot = strrchr(mImagePath, '.');
-				if (dot && strcmp(dot, ".ata") == 0)
-				{
-					mCard = new TATACard(mImagePath);
-				} else
-				{
-					mCard = new TLinearCard(mImagePath);
-				}
-			}
+		case CardType::kUndefined:
+			if (mImagePath)
+				mType = CardType::kLinear; // Fix an old bug that would create new linear cards as kUndefined
 			break;
+		case CardType::kNetwork:
+			card = std::make_unique<TNE2000Card>();
+			break;
+		case CardType::kNewsCard:
+			card = std::make_unique<TNewsCard>(mImagePath);
+			break;
+		case CardType::kLinear: {
+			const char* dot = strrchr(mImagePath, '.');
+			if (dot && strcmp(dot, ".ata") == 0)
+			{
+				card = std::make_unique<TATACard>(mImagePath);
+			} else
+			{
+				card = std::make_unique<TLinearCard>(mImagePath);
+			}
 		}
+		break;
 	}
-	return mCard;
+	mCard = card.get();
+	return card;
 }
 
 TFLPCCardSettings::~TFLPCCardSettings()
@@ -206,8 +213,6 @@ TFLPCCardSettings::~TFLPCCardSettings()
 		::free(mName);
 	if (mTag)
 		::free(mTag);
-	if (mCard)
-		delete mCard;
 }
 
 void

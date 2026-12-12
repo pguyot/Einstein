@@ -2601,9 +2601,8 @@ TSDLApp::SetNetworkCardInserted(bool inInserted)
 			if (!RemoveStorageCard())
 				return;
 		}
-		if (!mNetworkCard)
-			mNetworkCard = new TNE2000Card();
-		if (!WithEmulatorHalted([&] { mPlatformManager->InsertPCCard(0, mNetworkCard); }))
+		auto card = std::make_unique<TNE2000Card>();
+		if (!WithEmulatorHalted([&] { mPlatformManager->InsertPCCard(0, std::move(card)); }))
 			return;
 	} else if (!inInserted && mNetworkCardInserted)
 	{
@@ -2754,17 +2753,16 @@ TSDLApp::InsertStorageCard(const std::string& inFileName)
 	}
 	std::string ext = path.extension().string();
 	std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-	TPCMCIACard* card;
+	std::unique_ptr<TPCMCIACard> card;
 	if (ext == ".ata")
-		card = new TATACard(path.string().c_str());
+		card = std::make_unique<TATACard>(path.string().c_str());
 	else
-		card = new TLinearCard(path.string().c_str());
-	if (!WithEmulatorHalted([&] { mPlatformManager->InsertPCCard(StorageSlot(), card); }))
+		card = std::make_unique<TLinearCard>(path.string().c_str());
+	if (!WithEmulatorHalted([&] { mPlatformManager->InsertPCCard(StorageSlot(), std::move(card)); }))
 	{
-		delete card;
 		return false;
 	}
-	mStorageCard = card;
+	mStorageCard = true;
 	mStorageCardFile = inFileName;
 	if (mStorageCardWanted != inFileName)
 	{
@@ -2787,9 +2785,8 @@ TSDLApp::RemoveStorageCard()
 	// uses the card, and it can be deleted (which also closes its file).
 	if (!WithEmulatorHalted([&] { mPlatformManager->InsertPCCard(StorageSlot(), nullptr); }))
 		return false;
-	delete mStorageCard;
 	K_LOG_INFO(Einstein::Log::App, "Storage card %s removed", mStorageCardFile.c_str());
-	mStorageCard = nullptr;
+	mStorageCard = false;
 	mStorageCardFile.clear();
 	if (!mStorageCardWanted.empty())
 	{
