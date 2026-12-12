@@ -68,6 +68,7 @@
 #include <K/Defines/KDefinitions.h>
 
 #include <algorithm>
+#include <cmath>
 #ifdef __APPLE__
 #include <TargetConditionals.h>
 #endif
@@ -93,6 +94,7 @@
 #include "Emulator/Screen/TInputManager.h"
 #include "Emulator/Screen/TSDLScreenManager.h"
 #include "Emulator/Serial/TSerialPorts.h"
+#include "Emulator/Sound/TNullSoundManager.h"
 #include "app/SDL/TSDLSoundManager.h"
 #include <K/Streams/TFileStream.h>
 
@@ -333,10 +335,15 @@ TSDLApp::InitSDLGraphics()
 	SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, "60");
 #endif
 
-	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_EVENTS))
+	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS))
 	{
-		K_LOG_ERROR(Einstein::Log::App, "SDL_Init(SDL_INIT_VIDEO) failed: %s", SDL_GetError());
+		K_LOG_ERROR(Einstein::Log::App, "SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) failed: %s", SDL_GetError());
 		return SDL_APP_FAILURE;
+	}
+	mHasAudio = SDL_InitSubSystem(SDL_INIT_AUDIO);
+	if (!mHasAudio)
+	{
+		K_LOG_WARN(Einstein::Log::App, "SDL_InitSubSystem(SDL_INIT_AUDIO) failed: %s; continuing without sound", SDL_GetError());
 	}
 
 	mScreenWidth = (mScreenWidth + 1) & ~1; // Round up to an even number of pixels
@@ -734,7 +741,14 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 
 		case SDL_EVENT_KEY_DOWN:
 		case SDL_EVENT_KEY_UP:
+			if (mMenuOverlay.open && HandleMenuOverlayEvent(event))
+				return SDL_APP_CONTINUE;
 			HandleKey(event->key);
+			break;
+
+		case SDL_EVENT_MOUSE_WHEEL:
+			if (mMenuOverlay.open && HandleMenuOverlayEvent(event))
+				return SDL_APP_CONTINUE;
 			break;
 
 		case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -747,6 +761,8 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 			break;
 
 		case SDL_EVENT_MOUSE_MOTION: /* keep track of the latest mouse position */
+			if (mMenuOverlay.open && HandleMenuOverlayEvent(event))
+				return SDL_APP_CONTINUE;
 			if (gApp && gApp->GetScreenManager() && mSDLTexture)
 			{
 				SDL_MouseMotionEvent* e = (SDL_MouseMotionEvent*) event;
@@ -773,6 +789,8 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 			}
 			break;
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
+			if (mMenuOverlay.open && HandleMenuOverlayEvent(event))
+				return SDL_APP_CONTINUE;
 			if (gApp && gApp->GetScreenManager() && mSDLTexture)
 			{
 				SDL_MouseButtonEvent* e = (SDL_MouseButtonEvent*) event;
@@ -817,6 +835,8 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 			}
 			break;
 		case SDL_EVENT_MOUSE_BUTTON_UP:
+			if (mMenuOverlay.open && HandleMenuOverlayEvent(event))
+				return SDL_APP_CONTINUE;
 			if (gApp && gApp->GetScreenManager() && mSDLTexture)
 			{
 				SDL_MouseButtonEvent* e = (SDL_MouseButtonEvent*) event;
@@ -1309,10 +1329,16 @@ TSDLApp::Run()
 		mScreenHeight);
 
 	// Host networking for the NE2000 card (insert it from the menu).
+	std::unique_ptr<TSoundManager> soundManager;
+	if (mHasAudio)
+		soundManager = std::make_unique<TSDLSoundManager>();
+	else
+		soundManager = std::make_unique<TNullSoundManager>();
+
 	mEmulator = new TEmulator(
 		mROMImage, // TODO
 		mFlashPath.string().c_str(), // TODO
-		std::make_unique<TSDLSoundManager>(), // TODO
+		std::move(soundManager),
 		mScreenManager, // TODO
 		std::make_unique<TUsermodeNetwork>(), // TODO
 		(KUInt32) mRAMPages << 16, // RAM size, in 64 KB pages
@@ -1446,7 +1472,7 @@ TSDLApp::IterateSDL()
 		bool changed = mScreenManager->UpdateTexture(mSDLTexture, mTextureEncoding, mToolbarHeight);
 		if (mRefreshToolbar)
 			changed |= RedrawToolbar();
-		bool overlay = mShowLog;
+		bool overlay = mShowLog || mMenuOverlay.open;
 		if (changed || mRefreshScreen || overlay)
 		{
 			// Copy the texture to the screen (SDL_SCALEMODE_NEAREST or SDL_SCALEMODE_LINEAR)
@@ -1456,8 +1482,10 @@ TSDLApp::IterateSDL()
 			SDL_SetRenderTarget(mSDLRenderer, NULL);
 			if (sleeping)
 				DrawSleepOverlay();
-			if (overlay)
+			if (mShowLog)
 				DrawLogOverlay();
+			if (mMenuOverlay.open)
+				DrawMenuOverlay();
 			// Test having a menu button:
 			//			SDL_SetRenderDrawColor(mSDLRenderer, 255, 0, 0, 255);
 			//			SDL_FRect rf = {
@@ -1477,6 +1505,8 @@ TSDLApp::IterateSDL()
 		SDL_RenderClear(mSDLRenderer);
 		if (mShowLog)
 			DrawLogOverlay();
+		if (mMenuOverlay.open)
+			DrawMenuOverlay();
 		SDL_RenderPresent(mSDLRenderer);
 		presented = true;
 	}
@@ -1588,6 +1618,369 @@ TSDLApp::DrawLogOverlay()
 		SDL_RenderDebugText(mSDLRenderer, 2, (float) ((top + i) * 10 + 2), shown[i].c_str());
 	}
 	SDL_SetRenderScale(mSDLRenderer, 1, 1);
+}
+
+void
+TSDLApp::CloseMenuOverlay()
+{
+	if (!mMenuOverlay.open)
+		return;
+	mMenuOverlay.open = false;
+	mMenuOverlay.items.clear();
+	mMenuOverlay.hovered = -1;
+	mMenuOverlay.pointerDown = false;
+	mMenuOverlay.dragging = false;
+	mRefreshScreen = true;
+}
+
+void
+TSDLApp::ComputeMenuOverlayLayout(int outW, int outH, float& scale, SDL_FRect& panel,
+	float& headerH, float& rowH, int& visibleRows, int& maxScroll) const
+{
+	// Match the debug font scaling used in DrawSleepOverlay (1x at 320px, 2x on HiDPI).
+	scale = (float) std::max(1, outW / 320);
+	float scaledW = outW / scale;
+	float scaledH = outH / scale;
+	float toolbarH = (mToolbarHeight * mPixelScaleY / mScreenScaleY) / scale;
+	float areaTop = toolbarH + 8.0f;
+	float areaH = std::max(60.0f, scaledH - areaTop - 8.0f);
+
+	headerH = 22.0f;
+	rowH = 20.0f;
+	const int totalRows = (int) mMenuOverlay.items.size() + 1; // +1 for Cancel
+	int fitRows = std::max(1, (int) ((areaH - headerH - 4.0f) / rowH));
+	visibleRows = std::min(totalRows, fitRows);
+	maxScroll = std::max(0, totalRows - visibleRows);
+
+	float panelW = std::min(scaledW - 16.0f, std::max(260.0f, scaledW * 0.88f));
+	float panelH = headerH + visibleRows * rowH + 4.0f;
+	panel.x = (scaledW - panelW) * 0.5f;
+	panel.y = areaTop + std::max(0.0f, (areaH - panelH) * 0.5f);
+	panel.w = panelW;
+	panel.h = panelH;
+}
+
+int
+TSDLApp::MenuOverlayItemAt(float winX, float winY) const
+{
+	if (!mMenuOverlay.open || !mSDLRenderer)
+		return -1;
+	int outW = 0, outH = 0;
+	SDL_GetCurrentRenderOutputSize(mSDLRenderer, &outW, &outH);
+	if (outW <= 0 || outH <= 0)
+		return -1;
+
+	float scale = 1.0f;
+	SDL_FRect panel {};
+	float headerH = 0.0f, rowH = 0.0f;
+	int visibleRows = 0, maxScroll = 0;
+	ComputeMenuOverlayLayout(outW, outH, scale, panel, headerH, rowH, visibleRows, maxScroll);
+
+	float sx = (winX * mPixelScaleX) / scale;
+	float sy = (winY * mPixelScaleY) / scale;
+	if (sx < panel.x || sx >= panel.x + panel.w)
+		return -1;
+	float listTop = panel.y + headerH;
+	if (sy < listTop || sy >= listTop + visibleRows * rowH)
+		return -1;
+	int scroll = std::clamp(mMenuOverlay.scroll, 0, maxScroll);
+	int row = scroll + (int) ((sy - listTop) / rowH);
+	int totalRows = (int) mMenuOverlay.items.size() + 1;
+	return (row >= 0 && row < totalRows) ? row : -1;
+}
+
+void
+TSDLApp::DrawMenuOverlay()
+{
+	int outW = 0, outH = 0;
+	SDL_GetCurrentRenderOutputSize(mSDLRenderer, &outW, &outH);
+	if (outW <= 0 || outH <= 0)
+		return;
+
+	float scale = 1.0f;
+	SDL_FRect panel {};
+	float headerH = 0.0f, rowH = 0.0f;
+	int visibleRows = 0, maxScroll = 0;
+	ComputeMenuOverlayLayout(outW, outH, scale, panel, headerH, rowH, visibleRows, maxScroll);
+
+	float scaledW = outW / scale;
+	float scaledH = outH / scale;
+	float toolbarH = (mToolbarHeight * mPixelScaleY / mScreenScaleY) / scale;
+
+	SDL_SetRenderScale(mSDLRenderer, scale, scale);
+	SDL_SetRenderDrawBlendMode(mSDLRenderer, SDL_BLENDMODE_BLEND);
+
+	// Dim the screen below the toolbar.
+	SDL_SetRenderDrawColor(mSDLRenderer, 0, 0, 0, 150);
+	SDL_FRect scrim { 0.0f, toolbarH, scaledW, std::max(0.0f, scaledH - toolbarH) };
+	SDL_RenderFillRect(mSDLRenderer, &scrim);
+
+	// Panel background and border.
+	SDL_SetRenderDrawColor(mSDLRenderer, 40, 40, 44, 245);
+	SDL_RenderFillRect(mSDLRenderer, &panel);
+	SDL_SetRenderDrawColor(mSDLRenderer, 150, 150, 160, 255);
+	SDL_RenderRect(mSDLRenderer, &panel);
+
+	// Header bar.
+	SDL_FRect headerRect { panel.x + 1.0f, panel.y + 1.0f, panel.w - 2.0f, headerH - 1.0f };
+	SDL_SetRenderDrawColor(mSDLRenderer, 58, 58, 66, 255);
+	SDL_RenderFillRect(mSDLRenderer, &headerRect);
+	SDL_SetRenderDrawColor(mSDLRenderer, 110, 110, 120, 255);
+	SDL_RenderLine(mSDLRenderer, panel.x, panel.y + headerH, panel.x + panel.w, panel.y + headerH);
+
+	int maxChars = std::max(1, (int) ((panel.w - 20.0f) / 8.0f));
+	auto clipLabel = [maxChars](const std::string& text) -> std::string {
+		if ((int) text.size() <= maxChars)
+			return text;
+		if (maxChars <= 3)
+			return text.substr(0, maxChars);
+		int avail = maxChars - 3;
+		int tailLen = avail / 2;
+		int headLen = avail - tailLen;
+		return text.substr(0, headLen) + "..." + text.substr(text.size() - tailLen);
+	};
+
+	SDL_SetRenderDrawColor(mSDLRenderer, 255, 225, 110, 255);
+	std::string titleStr = clipLabel(mMenuOverlay.title);
+	SDL_RenderDebugText(mSDLRenderer, panel.x + 10.0f, panel.y + (headerH - 8.0f) * 0.5f, titleStr.c_str());
+
+	const int itemCount = (int) mMenuOverlay.items.size();
+	mMenuOverlay.scroll = std::clamp(mMenuOverlay.scroll, 0, maxScroll);
+	const int scroll = mMenuOverlay.scroll;
+	std::string highlightedFullLabel;
+	for (int i = 0; i < visibleRows; ++i)
+	{
+		int idx = scroll + i;
+		bool isCancel = (idx == itemCount);
+		float y = panel.y + headerH + i * rowH;
+
+		if (isCancel)
+		{
+			SDL_SetRenderDrawColor(mSDLRenderer, 90, 90, 100, 255);
+			SDL_RenderLine(mSDLRenderer, panel.x + 6.0f, y, panel.x + panel.w - 6.0f, y);
+		}
+
+		bool highlight = (idx == mMenuOverlay.hovered) || (mMenuOverlay.hovered < 0 && idx == mMenuOverlay.selected);
+		if (highlight)
+		{
+			SDL_FRect rowRect { panel.x + 3.0f, y + 1.0f, panel.w - 6.0f, rowH - 2.0f };
+			SDL_SetRenderDrawColor(mSDLRenderer, 72, 112, 176, 255);
+			SDL_RenderFillRect(mSDLRenderer, &rowRect);
+		}
+
+		std::string fullLabel;
+		if (isCancel)
+		{
+			fullLabel = "Cancel";
+		} else if (mMenuOverlay.checked >= 0)
+		{
+			fullLabel = (idx == mMenuOverlay.checked ? "* " : "  ") + mMenuOverlay.items[idx];
+		} else
+		{
+			fullLabel = mMenuOverlay.items[idx];
+		}
+		if (highlight && (int) fullLabel.size() > maxChars)
+			highlightedFullLabel = fullLabel;
+		std::string label = clipLabel(fullLabel);
+
+		if (isCancel)
+			SDL_SetRenderDrawColor(mSDLRenderer, 200, 200, 210, 255);
+		else
+			SDL_SetRenderDrawColor(mSDLRenderer, 245, 245, 245, 255);
+		SDL_RenderDebugText(mSDLRenderer, panel.x + 10.0f, y + (rowH - 8.0f) * 0.5f, label.c_str());
+	}
+
+	// Scroll indicator if not all rows fit.
+	if (maxScroll > 0)
+	{
+		float listTop = panel.y + headerH + 2.0f;
+		float listH = visibleRows * rowH - 4.0f;
+		int totalRows = itemCount + 1;
+		float thumbH = std::max(12.0f, listH * ((float) visibleRows / totalRows));
+		float thumbY = listTop + (listH - thumbH) * ((float) scroll / maxScroll);
+		SDL_FRect thumb { panel.x + panel.w - 5.0f, thumbY, 3.0f, thumbH };
+		SDL_SetRenderDrawColor(mSDLRenderer, 170, 170, 180, 220);
+		SDL_RenderFillRect(mSDLRenderer, &thumb);
+	}
+
+	// Show the full wrapped label for a truncated highlighted item.
+	if (!highlightedFullLabel.empty())
+	{
+		std::vector<std::string> lines;
+		for (size_t pos = 0; pos < highlightedFullLabel.size(); pos += (size_t) maxChars)
+			lines.push_back(highlightedFullLabel.substr(pos, (size_t) maxChars));
+		constexpr float kLineH = 12.0f;
+		float boxH = lines.size() * kLineH + 8.0f;
+		float boxY = panel.y + panel.h + 4.0f;
+		if (boxY + boxH > scaledH - 4.0f)
+			boxY = std::max(toolbarH + 2.0f, scaledH - boxH - 4.0f);
+		SDL_FRect tipRect { panel.x, boxY, panel.w, boxH };
+		SDL_SetRenderDrawColor(mSDLRenderer, 30, 30, 36, 245);
+		SDL_RenderFillRect(mSDLRenderer, &tipRect);
+		SDL_SetRenderDrawColor(mSDLRenderer, 150, 150, 160, 255);
+		SDL_RenderRect(mSDLRenderer, &tipRect);
+		SDL_SetRenderDrawColor(mSDLRenderer, 245, 245, 245, 255);
+		for (size_t i = 0; i < lines.size(); ++i)
+			SDL_RenderDebugText(mSDLRenderer, panel.x + 10.0f, boxY + 5.0f + i * kLineH, lines[i].c_str());
+	}
+
+	SDL_SetRenderScale(mSDLRenderer, 1.0f, 1.0f);
+}
+
+bool
+TSDLApp::HandleMenuOverlayEvent(const SDL_Event* event)
+{
+	if (!mMenuOverlay.open)
+		return false;
+
+	const int itemCount = (int) mMenuOverlay.items.size();
+	const int totalRows = itemCount + 1; // last row is Cancel
+
+	auto clampScrollForSelection = [&]() {
+		int outW = 0, outH = 0;
+		SDL_GetCurrentRenderOutputSize(mSDLRenderer, &outW, &outH);
+		if (outW <= 0 || outH <= 0)
+			return;
+		float scale = 1.0f;
+		SDL_FRect panel {};
+		float headerH = 0.0f, rowH = 0.0f;
+		int visibleRows = 0, maxScroll = 0;
+		ComputeMenuOverlayLayout(outW, outH, scale, panel, headerH, rowH, visibleRows, maxScroll);
+		if (mMenuOverlay.selected < mMenuOverlay.scroll)
+			mMenuOverlay.scroll = mMenuOverlay.selected;
+		else if (mMenuOverlay.selected >= mMenuOverlay.scroll + visibleRows)
+			mMenuOverlay.scroll = mMenuOverlay.selected - visibleRows + 1;
+		mMenuOverlay.scroll = std::clamp(mMenuOverlay.scroll, 0, maxScroll);
+	};
+
+	auto activateRow = [&](int row) {
+		int menuId = mMenuOverlay.menuId;
+		int choice = (row >= 0 && row < itemCount) ? row : -1;
+		CloseMenuOverlay();
+		if (choice >= 0)
+			HandleMenuChoice(menuId, choice);
+	};
+
+	switch (event->type)
+	{
+		case SDL_EVENT_MOUSE_MOTION: {
+			if (mMenuOverlay.pointerDown && (event->motion.state & SDL_BUTTON_LMASK))
+			{
+				int outW = 0, outH = 0;
+				SDL_GetCurrentRenderOutputSize(mSDLRenderer, &outW, &outH);
+				if (outW > 0 && outH > 0)
+				{
+					float scale = 1.0f;
+					SDL_FRect panel {};
+					float headerH = 0.0f, rowH = 0.0f;
+					int visibleRows = 0, maxScroll = 0;
+					ComputeMenuOverlayLayout(outW, outH, scale, panel, headerH, rowH, visibleRows, maxScroll);
+					float dyScaled = ((event->motion.y - mMenuOverlay.dragStartY) * mPixelScaleY) / scale;
+					if (maxScroll > 0 && (mMenuOverlay.dragging || std::abs(dyScaled) >= rowH * 0.5f))
+					{
+						mMenuOverlay.dragging = true;
+						int rowDelta = (int) std::round(-dyScaled / rowH);
+						int newScroll = std::clamp(mMenuOverlay.dragStartScroll + rowDelta, 0, maxScroll);
+						if (newScroll != mMenuOverlay.scroll)
+						{
+							mMenuOverlay.scroll = newScroll;
+							mRefreshScreen = true;
+						}
+						return true;
+					}
+				}
+			}
+			int hit = MenuOverlayItemAt(event->motion.x, event->motion.y);
+			if (hit != mMenuOverlay.hovered)
+			{
+				mMenuOverlay.hovered = hit;
+				if (hit >= 0)
+					mMenuOverlay.selected = hit;
+				mRefreshScreen = true;
+			}
+			return true;
+		}
+		case SDL_EVENT_MOUSE_WHEEL: {
+			int outW = 0, outH = 0;
+			SDL_GetCurrentRenderOutputSize(mSDLRenderer, &outW, &outH);
+			if (outW > 0 && outH > 0)
+			{
+				float scale = 1.0f;
+				SDL_FRect panel {};
+				float headerH = 0.0f, rowH = 0.0f;
+				int visibleRows = 0, maxScroll = 0;
+				ComputeMenuOverlayLayout(outW, outH, scale, panel, headerH, rowH, visibleRows, maxScroll);
+				int delta = (event->wheel.y > 0) ? -1 : (event->wheel.y < 0 ? 1 : 0);
+				if (delta != 0)
+				{
+					mMenuOverlay.scroll = std::clamp(mMenuOverlay.scroll + delta, 0, maxScroll);
+					mRefreshScreen = true;
+				}
+			}
+			return true;
+		}
+		case SDL_EVENT_MOUSE_BUTTON_DOWN:
+			if (event->button.button == SDL_BUTTON_LEFT)
+			{
+				int hit = MenuOverlayItemAt(event->button.x, event->button.y);
+				mMenuOverlay.pointerDown = (hit >= 0);
+				mMenuOverlay.dragging = false;
+				mMenuOverlay.dragStartY = event->button.y;
+				mMenuOverlay.dragStartScroll = mMenuOverlay.scroll;
+				mMenuOverlay.hovered = hit;
+				if (hit >= 0)
+					mMenuOverlay.selected = hit;
+				mRefreshScreen = true;
+			}
+			return true;
+		case SDL_EVENT_MOUSE_BUTTON_UP:
+			if (event->button.button == SDL_BUTTON_LEFT)
+			{
+				bool wasDragging = mMenuOverlay.dragging;
+				mMenuOverlay.pointerDown = false;
+				mMenuOverlay.dragging = false;
+				if (wasDragging)
+					return true;
+				int hit = MenuOverlayItemAt(event->button.x, event->button.y);
+				if (hit >= 0)
+					activateRow(hit);
+				else
+					CloseMenuOverlay();
+			}
+			return true;
+		case SDL_EVENT_KEY_DOWN:
+			switch (event->key.scancode)
+			{
+				case SDL_SCANCODE_ESCAPE:
+					if (!event->key.repeat)
+						CloseMenuOverlay();
+					return true;
+				case SDL_SCANCODE_UP:
+					mMenuOverlay.hovered = -1;
+					mMenuOverlay.selected = (mMenuOverlay.selected + totalRows - 1) % totalRows;
+					clampScrollForSelection();
+					mRefreshScreen = true;
+					return true;
+				case SDL_SCANCODE_DOWN:
+					mMenuOverlay.hovered = -1;
+					mMenuOverlay.selected = (mMenuOverlay.selected + 1) % totalRows;
+					clampScrollForSelection();
+					mRefreshScreen = true;
+					return true;
+				case SDL_SCANCODE_RETURN:
+				case SDL_SCANCODE_KP_ENTER:
+				case SDL_SCANCODE_SPACE:
+					if (!event->key.repeat)
+						activateRow(mMenuOverlay.selected);
+					return true;
+				default:
+					return true;
+			}
+		case SDL_EVENT_KEY_UP:
+			return true;
+		default:
+			return false;
+	}
 }
 
 /**
@@ -1962,7 +2355,7 @@ RAMChoiceIndex(int inPages)
 /**
  \brief Show a list of items; the choice comes back in HandleMenuChoice().
  On Android this is a native dialog (the choice arrives as an SDL event,
- mMenuEventType). Elsewhere SDL's message box offers the items as buttons.
+ mMenuEventType). Elsewhere an in-window SDL overlay presents the list.
  */
 void
 TSDLApp::ShowList(int inMenuId, const char* inTitle,
@@ -1976,18 +2369,25 @@ TSDLApp::ShowList(int inMenuId, const char* inTitle,
 		return;
 	}
 #endif
-	std::vector<std::string> labels = inItems;
-	if (inChecked >= 0 && inChecked < (int) labels.size())
-		labels[inChecked] = "* " + labels[inChecked];
-	std::vector<SDL_MessageBoxButtonData> buttons;
-	for (int i = 0; i < (int) labels.size(); ++i)
-		buttons.push_back({ 0, i, labels[i].c_str() });
-	buttons.push_back({ SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, -1, "Cancel" });
-	SDL_MessageBoxData data { SDL_MESSAGEBOX_INFORMATION, mSDLWindow, inTitle,
-		"Choose an item", (int) buttons.size(), buttons.data(), nullptr };
-	int choice = -1;
-	if (SDL_ShowMessageBox(&data, &choice))
-		HandleMenuChoice(inMenuId, choice);
+	ReleaseKeys();
+	if (mPenDown == 1)
+	{
+		if (TInputManager* input = GetInputManager())
+			input->PenUp();
+	}
+	mPenDown = 0;
+
+	mMenuOverlay.open = true;
+	mMenuOverlay.menuId = inMenuId;
+	mMenuOverlay.title = inTitle ? inTitle : "";
+	mMenuOverlay.items = inItems;
+	mMenuOverlay.checked = inChecked;
+	mMenuOverlay.hovered = -1;
+	mMenuOverlay.selected = (inChecked >= 0 && inChecked < (int) inItems.size()) ? inChecked : 0;
+	mMenuOverlay.scroll = 0;
+	mMenuOverlay.pointerDown = false;
+	mMenuOverlay.dragging = false;
+	mRefreshScreen = true;
 }
 
 /**
