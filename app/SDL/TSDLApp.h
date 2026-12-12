@@ -172,6 +172,13 @@ public:
 	void DrawLogOverlay();
 	// Dim the screen and show "Newton is sleeping..." while powered off.
 	void DrawSleepOverlay();
+	// In-window menu overlay (used by ShowList() on non-Android platforms).
+	void DrawMenuOverlay();
+	void CloseMenuOverlay();
+	bool HandleMenuOverlayEvent(const SDL_Event* event);
+	int MenuOverlayItemAt(float winX, float winY) const;
+	void ComputeMenuOverlayLayout(int outW, int outH, float& scale, SDL_FRect& panel,
+		float& headerH, float& rowH, int& visibleRows, int& maxScroll) const;
 
 	// --- User Actions
 
@@ -312,6 +319,7 @@ private:
 	Uint32 mToolbarColor { 0 };
 	bool mAdjustToScreenDPI { true };
 	bool mAdjustToAspectRatio { true };
+	bool mHasAudio { false };
 	bool mRefreshToolbar { true };
 	bool mRefreshScreen { true };
 	bool mWasSleeping { false };
@@ -324,6 +332,22 @@ private:
 	// Diagnostics: the log is hidden by default; a tap on the left part of
 	// the toolbar shows or hides it.
 	bool mShowLog { false };
+	// In-window menu overlay state (see ShowList(), DrawMenuOverlay()).
+	struct SMenuOverlay {
+		bool open { false };
+		int menuId { 0 };
+		std::string title;
+		std::vector<std::string> items;
+		int checked { -1 };
+		int hovered { -1 }; // -1 none, 0..items.size()-1 item, items.size() Cancel
+		int selected { 0 }; // keyboard highlight
+		int scroll { 0 };
+		bool pointerDown { false };
+		bool dragging { false };
+		float dragStartY { 0.0f };
+		int dragStartScroll { 0 };
+	};
+	SMenuOverlay mMenuOverlay;
 	// SDL event type for a menu choice made in a native Android dialog.
 	Uint32 mMenuEventType { 0 };
 	// SDL event type for a finished download (see DownloadAndInstall()).
