@@ -27,6 +27,7 @@
 #include <K/Defines/KDefinitions.h>
 
 #include <atomic>
+#include <memory>
 
 // Einstein
 #include "PlatformEvents.h"
@@ -242,7 +243,7 @@ public:
 	///
 	/// Insert or replace a PCCard in a given slot, or remove a PCCard
 	///
-	int InsertPCCard(KUInt32 inSLot, TPCMCIACard* inCard);
+	int InsertPCCard(KUInt32 inSLot, std::unique_ptr<TPCMCIACard> inCard);
 
 	///
 	/// Return the card that is currently in the given PCMCIA slot.

@@ -1370,10 +1370,14 @@ TFLApp::UserActionPCCard(int inSlot, long inIndex)
 {
 	int ret = -1;
 
+	int oldIndex = mFLSettings->CardToIndex(mPlatformManager->GetPCCard(inSlot));
+
 	if (inIndex == -1)
 	{
 		// Remove the current PC card from the slot.
 		ret = mPlatformManager->InsertPCCard(inSlot, nullptr);
+		if (ret == 0 && oldIndex >= 0)
+			GetSettings()->mCardList[oldIndex]->ClearCard();
 		mFLSettings->UnlockCard(inSlot);
 		mFLSettings->KeepPCCardInSlot(inSlot, -1);
 	} else
@@ -1381,12 +1385,20 @@ TFLApp::UserActionPCCard(int inSlot, long inIndex)
 		// Insert the selected PC card into the slot, unless another Einstein
 		// has its image (LockCard() tells the user).
 		TFLPCCardSettings* settings = GetSettings()->mCardList[inIndex];
-		TPCMCIACard* card = settings->GetCard();
-		if (card && !card->IsInserted() && mFLSettings->LockCard(inSlot, settings))
+		if (!settings->Card() && settings->CanCreateCard() && mFLSettings->LockCard(inSlot, settings))
 		{
-			ret = mPlatformManager->InsertPCCard(inSlot, card);
+			auto card = settings->CreateCard();
+			if (card)
+			{
+				ret = mPlatformManager->InsertPCCard(inSlot, std::move(card));
+				if (ret == 0 && oldIndex >= 0)
+					GetSettings()->mCardList[oldIndex]->ClearCard();
+			}
 			if (ret != 0)
+			{
+				settings->ClearCard();
 				mFLSettings->UnlockCard(inSlot);
+			}
 		}
 	}
 

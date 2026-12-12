@@ -52,7 +52,6 @@ class TBufferLog;
 class TPlatformManager;
 class TMonitor;
 class TSymbolList;
-class TNE2000Card;
 class TPCMCIACard;
 #if USE_TOOLKIT
 class TToolkit;
@@ -325,7 +324,6 @@ private:
 	std::atomic<Uint32> mDownloadBatch { 0 }; // the current DownloadAndInstall() call
 	Uint64 mDownloadStarted { 0 }; // SDL_GetTicks() when the downloads began
 	// The NE2000 card in slot 0 (kept while removed, inserted again later).
-	TNE2000Card* mNetworkCard { nullptr };
 	bool mNetworkCardInserted { false };
 	// Settings (see LoadSettings()).
 	int mRAMPages { 64 }; // 64 KB pages: 16, 64, 127 or 253
@@ -339,7 +337,7 @@ private:
 	bool mControlIsCommand { false };
 #endif
 	// The storage card that is inserted, and its file name in CardsFolder().
-	TPCMCIACard* mStorageCard { nullptr };
+	bool mStorageCard { false };
 	std::string mStorageCardFile;
 	std::string mStorageCardWanted; // insert this card at launch
 	std::vector<std::string> mCardMenuFiles; // cards listed in the storage menu

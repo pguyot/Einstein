@@ -87,6 +87,7 @@ public:
 	/// (message store, mailbox), config bytes, clock, switch, battery and
 	/// year mode are saved, and a reset keeps them. The flash and attribute
 	/// memory come from the card folder.
+	void Remove(void) override;
 	void TransferState(TStream* inStream) override;
 	KUInt32 GetVPCPins(void) override;
 	void SetVPCPins(KUInt32 inPins) override;
