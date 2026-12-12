@@ -1128,6 +1128,33 @@ TNewsCard::ProcessCommand(void)
 // ---- state (fast start, checkpoints) ----
 
 void
+TNewsCard::Remove(void)
+{
+	if (!mDir.empty() && mRAM.size() == kRAMSize)
+	{
+		std::string tmpPath = mDir + "/ram.bin.tmp";
+		std::string ramPath = mDir + "/ram.bin";
+		FILE* f = fopen(tmpPath.c_str(), "wb");
+		if (f)
+		{
+			size_t written = fwrite(mRAM.data(), 1, mRAM.size(), f);
+			int closed = fclose(f);
+			if (written == mRAM.size() && closed == 0)
+			{
+				if (!RenameReplacing(tmpPath, ramPath))
+				{
+					remove(tmpPath.c_str());
+				}
+			} else
+			{
+				remove(tmpPath.c_str());
+			}
+		}
+	}
+	TPCMCIACard::Remove();
+}
+
+void
 TNewsCard::TransferState(TStream* inStream)
 {
 	// A reset keeps everything: the card is battery-backed.
