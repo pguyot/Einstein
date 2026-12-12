@@ -138,6 +138,10 @@ public:
 	// Redraw the toolbar into the texture.
 	bool RedrawToolbar();
 
+	// Return the 1-based toolbar button index (1=install, 2=power, 3=menu) at
+	// (mx, my) in screen/toolbar coordinates, or -1 if outside all buttons.
+	int ToolbarButtonAt(int mx, int my) const;
+
 	// Redraw everything, and wake the Newton if it is asleep.
 	void RedrawAll();
 	void WakeNewton();
@@ -166,6 +170,8 @@ public:
 
 	// Draw recent log lines and the emulator state over the screen.
 	void DrawLogOverlay();
+	// Dim the screen and show "Newton is sleeping..." while powered off.
+	void DrawSleepOverlay();
 
 	// --- User Actions
 
@@ -308,6 +314,7 @@ private:
 	bool mAdjustToAspectRatio { true };
 	bool mRefreshToolbar { true };
 	bool mRefreshScreen { true };
+	bool mWasSleeping { false };
 	int mPenDownN { 0 };
 	int mPenMoveN { -1 };
 	int mPenDown { 0 }; // 0: up, 1: on screen, 2: on buttons
