@@ -108,6 +108,7 @@
 // The HTTP client of the FLTK app (http only, no https), used to download
 // Apple's packages from UNNA.
 #include "app/FLTK/HTTPRequest.hpp"
+#include <cstring>
 #include <thread>
 
 /**
@@ -764,9 +765,7 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 						}
 					} else if (mPenDown == 2)
 					{
-						mPenMoveN = (mScreenWidth - mx + mToolbarHeight / 4) / mToolbarHeight;
-						if ((my >= 0) || (my <= -mToolbarHeight))
-							mPenMoveN = -1;
+						mPenMoveN = ToolbarButtonAt(mx, my);
 						// K_LOG_INFO(Einstein::Log::App, "Pen moved to button %d", mPenMoveN);
 						// Visualize if the button is still selected
 					}
@@ -781,15 +780,15 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 				{
 					int mx = e->x * mScreenScaleX;
 					int my = e->y * mScreenScaleY - mToolbarHeight;
-					if (mPlatformManager && !mPlatformManager->IsPowerOn())
-					{
-						// A tap wakes a sleeping Newton, like its power switch.
-						WakeNewton();
-						RedrawAll();
-						break;
-					}
 					if (my >= 0)
 					{
+						if (mPlatformManager && !mPlatformManager->IsPowerOn())
+						{
+							// A tap on the screen wakes a sleeping Newton, like its power switch.
+							WakeNewton();
+							RedrawAll();
+							break;
+						}
 						mPenDown = 1;
 						mPenX = std::clamp(mx, 0, mScreenWidth - 1);
 						mPenY = std::clamp(my, 0, mScreenHeight - 1);
@@ -805,10 +804,14 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 						RedrawAll();
 					} else
 					{
-						mPenDown = 2;
-						mPenDownN = mPenMoveN = (mScreenWidth - mx + mToolbarHeight / 4) / mToolbarHeight;
-						// K_LOG_INFO(Einstein::Log::App, "Pen down on button %d", mPenDownN);
-						// Visualize if the button is still selected
+						int btn = ToolbarButtonAt(mx, my);
+						if (btn > 0)
+						{
+							mPenDown = 2;
+							mPenDownN = mPenMoveN = btn;
+							// K_LOG_INFO(Einstein::Log::App, "Pen down on button %d", mPenDownN);
+							// Visualize if the button is still selected
+						}
 					}
 				}
 			}
@@ -819,7 +822,7 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 				SDL_MouseButtonEvent* e = (SDL_MouseButtonEvent*) event;
 				if (e->button == SDL_BUTTON_LEFT)
 				{
-					// int mx = e->x * mScreenScaleX;
+					int mx = e->x * mScreenScaleX;
 					int my = e->y * mScreenScaleY - mToolbarHeight;
 					if (mPenDown == 1)
 					{
@@ -827,8 +830,7 @@ TSDLApp::HandleSDLEventNow(SDL_Event* event)
 							input->PenUp();
 					} else if (mPenDown == 2)
 					{
-						if ((mPenDownN == mPenMoveN)
-							&& (my < 0) && (my > -mToolbarHeight))
+						if (mPenDownN == mPenMoveN && ToolbarButtonAt(mx, my) == mPenDownN)
 						{
 							switch (mPenDownN)
 							{
@@ -1148,6 +1150,12 @@ TSDLApp::HandleKey(const SDL_KeyboardEvent& inEvent)
 		}
 		return;
 	}
+	if (inEvent.down && !inEvent.repeat && !mPlatformManager->IsPowerOn())
+	{
+		WakeNewton();
+		RedrawAll();
+		return;
+	}
 	int code = NewtonKeyCode(inEvent.scancode);
 	if (code < 0)
 		return;
@@ -1425,6 +1433,13 @@ TSDLApp::IterateSDL()
 		}
 	}
 
+	bool sleeping = (mBootState == BootState::Running) && mPlatformManager && !mPlatformManager->IsPowerOn();
+	if (sleeping != mWasSleeping)
+	{
+		mWasSleeping = sleeping;
+		mRefreshScreen = true;
+	}
+
 	bool presented = false;
 	if (mSDLTexture && mScreenManager)
 	{
@@ -1439,6 +1454,8 @@ TSDLApp::IterateSDL()
 			SDL_RenderTexture(mSDLRenderer, mSDLTexture, NULL, NULL);
 			// We can still do some overly rendering here if we like
 			SDL_SetRenderTarget(mSDLRenderer, NULL);
+			if (sleeping)
+				DrawSleepOverlay();
 			if (overlay)
 				DrawLogOverlay();
 			// Test having a menu button:
@@ -1479,6 +1496,30 @@ TSDLApp::IterateSDL()
 /**
  \brief Draw the emulator state and the last log lines over the screen.
  */
+void
+TSDLApp::DrawSleepOverlay()
+{
+	int out_w = 0, out_h = 0;
+	SDL_GetCurrentRenderOutputSize(mSDLRenderer, &out_w, &out_h);
+	if (out_w <= 0 || out_h <= 0)
+		return;
+	float toolbar_h = mToolbarHeight * mPixelScaleY / mScreenScaleY;
+	SDL_SetRenderDrawBlendMode(mSDLRenderer, SDL_BLENDMODE_BLEND);
+	SDL_SetRenderDrawColor(mSDLRenderer, 20, 20, 20, 235);
+	SDL_FRect bg { 0.0f, toolbar_h, (float) out_w, std::max(0.0f, (float) out_h - toolbar_h) };
+	SDL_RenderFillRect(mSDLRenderer, &bg);
+
+	const char* msg = "Newton is sleeping...";
+	float scale = (float) std::max(1, out_w / 320);
+	SDL_SetRenderScale(mSDLRenderer, scale, scale);
+	float text_w = (float) std::strlen(msg) * 8.0f;
+	float tx = (out_w / scale - text_w) * 0.5f;
+	float ty = (toolbar_h + ((float) out_h - toolbar_h) * 0.5f) / scale - 4.0f;
+	SDL_SetRenderDrawColor(mSDLRenderer, 220, 220, 220, 255);
+	SDL_RenderDebugText(mSDLRenderer, tx, ty, msg);
+	SDL_SetRenderScale(mSDLRenderer, 1.0f, 1.0f);
+}
+
 void
 TSDLApp::DrawLogOverlay()
 {
@@ -1610,6 +1651,18 @@ TSDLApp::SleepNewton(Uint32 inWaitMS)
  \brief Redraw the toolbar into the texture buffer.
  \return true if the toolbar was redrawn
  */
+int
+TSDLApp::ToolbarButtonAt(int mx, int my) const
+{
+	if (my >= 0 || my < -mToolbarHeight)
+		return -1;
+	int right = mScreenWidth - mToolbarHeight / 4;
+	if (mx >= right)
+		return -1;
+	int n = 1 + (right - 1 - mx) / mToolbarHeight;
+	return (n >= 1 && n <= 3) ? n : -1;
+}
+
 bool
 TSDLApp::RedrawToolbar()
 {
