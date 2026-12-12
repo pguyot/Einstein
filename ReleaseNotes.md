@@ -10,6 +10,8 @@
 
 - Changed the build configuraion to 'release' for Android builds and added
   offline signing scripts
+- Moved the ownership of the inserted PCMCIA cards to TPCMCIAController to
+  improve multi-threaded access
 
 # Binary Release v2026.12.12
 

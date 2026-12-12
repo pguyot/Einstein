@@ -2857,7 +2857,7 @@ TUsermodeNetwork::Enqueue(Packet* inPacket)
 		for (int i = 0; i < kNbSockets; i++)
 		{
 			TPCMCIAController* ctrl = mMemory->GetPCMCIAController(i);
-			if (ctrl && dynamic_cast<TNE2000Card*>(ctrl->CurrentCard()))
+			if (ctrl && ctrl->HasCard<TNE2000Card>())
 			{
 				ctrl->RaiseInterrupt(TPCMCIAController::kSocketCardIREQIntVector);
 			}

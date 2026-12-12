@@ -23,6 +23,8 @@
 #include "Emulator/TMemory.h"
 #include "Emulator/TMemoryConsts.h"
 #include "Emulator/Network/TNetworkManager.h"
+#include "Emulator/PCMCIA/TNE2000Card.h"
+#include "Emulator/Platform/TPlatformManager.h"
 #include "Emulator/Printer/TPrinterManager.h"
 #include "Emulator/ROM/TROMImage.h"
 #include "Emulator/Screen/TNullScreenManager.h"
@@ -267,3 +269,76 @@ TEST(EmulatorOwnershipTests, ArmedNetworkManagerStopsWithoutTrafficOnEmulatorTea
 	close(fds[1]);
 }
 #endif
+
+class TTrackingPCCard : public TNE2000Card
+{
+public:
+	TTrackingPCCard(int& inRemoved, int& inDestroyed) :
+			mRemoved(inRemoved),
+			mDestroyed(inDestroyed)
+	{
+	}
+
+	~TTrackingPCCard() override
+	{
+		++mDestroyed;
+	}
+
+	void
+	Remove() override
+	{
+		++mRemoved;
+		TNE2000Card::Remove();
+	}
+
+private:
+	int& mRemoved;
+	int& mDestroyed;
+};
+
+TEST(EmulatorOwnershipTests, PCMCIACardOwnershipOnEjectAndTeardown)
+{
+	TInMemoryROMImage rom;
+	TNullScreenManager screenManager;
+	TTempFlashFile flashFile("einstein_pcmcia_ownership_test.flash");
+
+	int card1Removed = 0;
+	int card1Destroyed = 0;
+	int card2Removed = 0;
+	int card2Destroyed = 0;
+
+	{
+		TEmulator emulator(
+			&rom,
+			flashFile.c_str(),
+			std::make_unique<TNullSoundManager>(),
+			&screenManager,
+			std::make_unique<TNullNetworkManager>(),
+			0x00400000);
+
+		TPlatformManager* platform = emulator.GetPlatformManager();
+		ASSERT_NE(platform, nullptr);
+
+		auto card1 = std::make_unique<TTrackingPCCard>(card1Removed, card1Destroyed);
+		TPCMCIACard* card1Raw = card1.get();
+		ASSERT_EQ(platform->InsertPCCard(0, std::move(card1)), 0);
+		EXPECT_EQ(platform->GetPCCard(0), card1Raw);
+		EXPECT_EQ(card1Removed, 0);
+		EXPECT_EQ(card1Destroyed, 0);
+
+		// Ejecting destroys the card.
+		ASSERT_EQ(platform->InsertPCCard(0, nullptr), 0);
+		EXPECT_EQ(platform->GetPCCard(0), nullptr);
+		EXPECT_EQ(card1Removed, 1);
+		EXPECT_EQ(card1Destroyed, 1);
+
+		// Inserting a second card and letting TEmulator tear down removes and destroys it.
+		auto card2 = std::make_unique<TTrackingPCCard>(card2Removed, card2Destroyed);
+		ASSERT_EQ(platform->InsertPCCard(0, std::move(card2)), 0);
+		EXPECT_EQ(card2Removed, 0);
+		EXPECT_EQ(card2Destroyed, 0);
+	}
+
+	EXPECT_EQ(card2Removed, 1);
+	EXPECT_EQ(card2Destroyed, 1);
+}

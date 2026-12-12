@@ -365,22 +365,18 @@ TPlatformManager::SendAEvent(EPort inPortId, KUInt32 inSize, const KUInt8* inDat
 void
 TPlatformManager::SendNetworkCardEvent(void)
 {
-	static TNE2000Card* theCard = NULL;
-
 	// FIXME: Change check mark in Menu.
 	if (mMemory)
 	{
 		TPCMCIAController* theController = mMemory->GetPCMCIAController(0);
 		if (theController)
 		{
-			if (theCard == 0L)
+			if (theController->CurrentCard() == nullptr)
 			{
-				theCard = new TNE2000Card();
-				theController->InsertCard(theCard);
+				theController->InsertCard(std::make_unique<TNE2000Card>());
 			} else
 			{
 				theController->RemoveCard();
-				theCard = NULL;
 			}
 		}
 	}
@@ -390,7 +386,7 @@ TPlatformManager::SendNetworkCardEvent(void)
  * Insert or replace a PCCard in a given slot, or remove a PCCard
  */
 int
-TPlatformManager::InsertPCCard(KUInt32 inSLot, TPCMCIACard* inCard)
+TPlatformManager::InsertPCCard(KUInt32 inSLot, std::unique_ptr<TPCMCIACard> inCard)
 {
 	if (!mMemory)
 		return -1;
@@ -411,7 +407,7 @@ TPlatformManager::InsertPCCard(KUInt32 inSLot, TPCMCIACard* inCard)
 
 	if (inCard)
 	{
-		controller->InsertCard(inCard);
+		controller->InsertCard(std::move(inCard));
 	}
 
 	return 0;

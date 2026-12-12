@@ -26,8 +26,9 @@
 
 #include <K/Defines/KDefinitions.h>
 
-#include <sys/types.h>
+#include <memory>
 #include <string>
+#include <sys/types.h>
 #include <vector>
 
 class Fl_Double_Window;
@@ -64,12 +65,19 @@ public:
 	static bool IsNewsCardFolder(const char* inFolder);
 	~TFLPCCardSettings();
 
-	TPCMCIACard* GetCard();
+	bool CanCreateCard() const;
+	std::unique_ptr<TPCMCIACard> CreateCard();
 
 	TPCMCIACard*
 	Card()
 	{
 		return mCard;
+	}
+
+	void
+	ClearCard()
+	{
+		mCard = nullptr;
 	}
 
 	void WritePrefs(Fl_Preferences&);
