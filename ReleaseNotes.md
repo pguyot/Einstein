@@ -3,6 +3,7 @@
 ## User Release Notes
 
 - Build the Ubuntu targets (SDL and FLTK) on Ubuntu 24.04
+- Fix the button bar for the SDL3 frontend and make sleep mode more visible
 
 ## Developer Release Notes
 
