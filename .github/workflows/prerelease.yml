@@ -75,7 +75,7 @@ jobs:
     if: needs.prepare.outputs.should_run == 'true'
     uses: ./.github/workflows/ubuntu.yml
     with:
-      runner: ubuntu-latest
+      runner: ubuntu-24.04
       version: ${{ needs.prepare.outputs.version }}
       artifact-name: preview-ubuntu-x64
       archive-name: Einstein_ubuntu_x64_fltk_${{ needs.prepare.outputs.release_tag }}.zip
