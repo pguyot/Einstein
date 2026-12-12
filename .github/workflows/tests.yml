@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest ]
+        os: [ ubuntu-24.04, ubuntu-24.04-arm, macos-latest, windows-latest ]
     runs-on: ${{ matrix.os }}
     steps:
     - name: Get dependencies
