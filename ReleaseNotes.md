@@ -1,3 +1,16 @@
+# Binary Release (Upcoming)
+
+## User Release Notes
+
+- Android releases are created in 'release' configuration, and should usually be
+  signed going forward (signing is offline and manual, if a signature is
+  missing, please create an issue)
+
+## Developer Release Notes
+
+- Changed the build configuraion to 'release' for Android builds and added
+  offline signing scripts
+
 # Binary Release v2026.12.12
 
 ## User Release Notes
