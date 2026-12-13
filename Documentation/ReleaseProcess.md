@@ -11,8 +11,8 @@ are shipped.
    - Add user-facing and developer-facing changes under the `Binary Release
      (Upcoming)` section at the top of `ReleaseNotes.md`.
 2. **Preview pre-releases (`.github/workflows/prerelease.yml`):**
-   - Runs regularly on a schedule (or manually via `workflow_dispatch`) and
-     builds all platforms using `VERSION="$(date -u +%Y.%m.%d)"` passed via
+   - Runs regularly on a daily schedule (or manually via `workflow_dispatch`)
+     and builds all platforms using `VERSION="$(date -u +%Y.%m.%d)"` passed via
      `-DEINSTEIN_VERSION=$VERSION`.
    - Publishes all platform archives and `SHA256SUMS.txt` under the rolling
      `preview` pre-release tag titled `Einstein Preview (YYYY.MM.DD)`.
@@ -47,7 +47,11 @@ Suppose the current `preview` release on GitHub is `Einstein Preview
    - Do **not** include code changes after the `preview` commit—otherwise the
      promotion workflow will fail and ask for a new preview build first. The
      idea is that code being released is first going through a pre-release step.
-2. **Dry-run (recommended):**
+2. **Offline-sign `preview` assets (recommended before tagging):**
+   - See [Offline Signing (macOS & Android)](#offline-signing-macos--android)
+     below to sign the macOS `.zip` archives and Android `.apk` on `preview`
+     before promotion.
+3. **Dry-run (recommended):**
    - Locally:
      ```bash
      .github/scripts/promote-release.sh --tag v2026.12.06 --dry-run
@@ -55,13 +59,44 @@ Suppose the current `preview` release on GitHub is `Einstein Preview
    - Or in GitHub Actions: run **Promote Preview to Release** (`release.yml`)
      via **Run workflow** with `tag: v2026.12.06` (manual `workflow_dispatch`
      runs are always dry-run only).
-3. **Tag and push:**
+4. **Tag and push:**
    ```bash
    git tag v2026.12.06
    git push origin master v2026.12.06
    ```
 Pushing the `v2026.12.06` tag triggers `.github/workflows/release.yml`, which
 validates everything and publishes the full GitHub Release.
+
+## Offline Signing (macOS & Android)
+
+No signing certificates or keystores are stored in GitHub Actions. Instead,
+maintainers sign the `preview` release assets locally and re-upload them (along
+with an updated `SHA256SUMS.txt`) before pushing the `vYYYY.MM.DD` tag so
+`release.yml` promotes the signed artifacts in place.
+
+- **macOS (`.github/scripts/sign-macos-release.sh`):**
+  - Requires macOS with a `Developer ID Application` certificate in Keychain and
+    either a `notarytool` keychain profile (`--profile`) or App Store Connect
+    API key (`--key` / `--key-id`).
+  - Downloads `Einstein_macOS_*.zip`, signs nested binaries and `.app` bundles
+    with hardened runtime, notarizes, staples, updates `SHA256SUMS.txt`, and
+    re-uploads with `gh release upload --clobber`:
+    ```bash
+    .github/scripts/sign-macos-release.sh preview
+    ```
+- **Android (`.github/scripts/sign-android-release.sh`):**
+  - Requires Android SDK `build-tools` (`apksigner`) and a local `.p12`/`.jks`
+    release keystore. (`android.yml` builds `assembleRelease` for preview/release
+    builds, and `apksigner` re-signs it with the persistent release key so users
+    can upgrade in place across releases.)
+  - Prompts interactively for the keystore password, verifies the signature,
+    updates `SHA256SUMS.txt`, and re-uploads with `gh release upload --clobber`:
+    ```bash
+    .github/scripts/sign-android-release.sh -k /path/to/einstein.p12 preview
+    ```
+  - Pass `-n` / `--dry-run` to either script to sign and verify locally without
+    uploading, or pass `vYYYY.MM.DD` instead of `preview` to sign an already
+    promoted release.
 
 ## Automated Validation Checks
 

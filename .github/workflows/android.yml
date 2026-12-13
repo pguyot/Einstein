@@ -45,12 +45,18 @@ jobs:
       - name: Install Android SDK CMake
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "cmake;3.31.6"
 
-      - name: Build debug APK (arm64)
+      - name: Build APK (arm64)
         working-directory: android-project
         env:
+          EVENT_NAME: ${{ github.event_name }}
           VERSION: ${{ inputs.version || '' }}
         run: |
-          GRADLE_ARGS=(--no-daemon assembleDebug -PeinsteinAbis=arm64-v8a)
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            TASK="assembleDebug"
+          else
+            TASK="assembleRelease"
+          fi
+          GRADLE_ARGS=(--no-daemon "$TASK" -PeinsteinAbis=arm64-v8a)
           if [ -n "$VERSION" ]; then
             GRADLE_ARGS+=("-PversionName=$VERSION" "-PversionCode=${VERSION//./}")
           fi
@@ -62,11 +68,11 @@ jobs:
           ARCHIVE_NAME: ${{ inputs.archive-name }}
         run: |
           mkdir -p artifacts
-          cp android-project/app/build/outputs/apk/debug/app-debug.apk "artifacts/$ARCHIVE_NAME"
+          cp android-project/app/build/outputs/apk/release/app-release.apk "artifacts/$ARCHIVE_NAME"
 
       - name: Upload APK
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.artifact-name || 'Einstein-android-arm64' }}
-          path: ${{ inputs.archive-name != '' && format('artifacts/{0}', inputs.archive-name) || 'android-project/app/build/outputs/apk/debug/*.apk' }}
+          path: ${{ inputs.archive-name != '' && format('artifacts/{0}', inputs.archive-name) || 'android-project/app/build/outputs/apk/release/*.apk' }}
