@@ -5,6 +5,7 @@
 - Android releases are created in 'release' configuration, and should usually be
   signed going forward (signing is offline and manual, if a signature is
   missing, please create an issue)
+- Allow setting the file paths of the ROM and flash images for the SDL app
 
 ## Developer Release Notes
 
