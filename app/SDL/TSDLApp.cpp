@@ -230,7 +230,46 @@ TSDLApp::Launch(int argc, char* argv[])
 	for (int i = 1; i < argc;)
 	{
 		int consumed = Einstein::Log::HandleArg(argc, argv, i);
-		i += (consumed > 0) ? consumed : 1;
+		if (consumed > 0)
+		{
+			i += consumed;
+			continue;
+		}
+		if (strcmp(argv[i], "--rom") == 0 && i + 1 < argc)
+		{
+			mROMPath = argv[i + 1];
+			i += 2;
+			continue;
+		}
+		if (strncmp(argv[i], "--rom=", 6) == 0)
+		{
+			mROMPath = argv[i] + 6;
+			i += 1;
+			continue;
+		}
+		if (strcmp(argv[i], "--flash") == 0 && i + 1 < argc)
+		{
+			mFlashPath = argv[i + 1];
+			i += 2;
+			continue;
+		}
+		if (strncmp(argv[i], "--flash=", 8) == 0)
+		{
+			mFlashPath = argv[i] + 8;
+			i += 1;
+			continue;
+		}
+		if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0)
+		{
+			SDL_Log("Usage: %s [options]\n"
+				"  --rom <path>        Path to Newton ROM image\n"
+				"  --flash <path>      Path to Newton Flash image\n"
+				"  --log-level <lvl>   Log level (trace, debug, info, warn, error)\n"
+				"  -h, --help          Show this help message and exit",
+				argv[0]);
+			return SDL_APP_SUCCESS;
+		}
+		++i;
 	}
 
 	//	mScreenWidth = 480;
@@ -246,7 +285,8 @@ TSDLApp::Launch(int argc, char* argv[])
 #ifdef __ANDROID__
 	mPrivateDataPath = SDL_GetAndroidInternalStoragePath();
 	mPublicDataPath = SDL_GetAndroidExternalStoragePath();
-	mROMPath = mPublicDataPath / "ROM.bin";
+	if (mROMPath.empty())
+		mROMPath = mPublicDataPath / "ROM.bin";
 #else
 	char* prefPath = SDL_GetPrefPath("org.messagepad", "einstein");
 	if (prefPath && *prefPath != '\0')
@@ -277,7 +317,8 @@ TSDLApp::Launch(int argc, char* argv[])
 			SDL_GetError(), mPrivateDataPath.string().c_str());
 		mPublicDataPath = mPrivateDataPath;
 	}
-	mROMPath = mPrivateDataPath / "ROM.bin";
+	if (mROMPath.empty())
+		mROMPath = mPrivateDataPath / "ROM.bin";
 #endif
 
 	// Load Settings
@@ -1289,7 +1330,8 @@ TSDLApp::GetInputManager()
 SDL_AppResult
 TSDLApp::Run()
 {
-	mFlashPath = mPublicDataPath / "einstein.flash";
+	if (mFlashPath.empty())
+		mFlashPath = mPublicDataPath / "einstein.flash";
 	SDL_CreateDirectory(mPublicDataPath.string().c_str());
 	{
 		// A backup chosen with Internal memory > Restore replaces the flash
