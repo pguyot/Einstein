@@ -24,8 +24,8 @@
 
 #include "TSerialHostPort.h"
 #include <K/Misc/TCircleBuffer.h>
-#include <K/Threads/TMutex.h>
 #include <atomic>
+#include <mutex>
 #include <thread>
 
 ///
@@ -83,7 +83,7 @@ protected:
 	std::atomic<bool> mQuitRequested { false };
 
 	/// Class wide mutex.
-	TMutex* mReadMutex { nullptr };
+	std::mutex mReadMutex;
 
 	/// Buffer for incoming data.
 	TCircleBuffer* mReadBuffer { nullptr };
