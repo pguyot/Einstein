@@ -38,7 +38,6 @@
 
 // K
 #include <K/Misc/TCircleBuffer.h>
-#include <K/Threads/TMutex.h>
 
 // Einstein.
 #include "Emulator/Log/EinsteinLog.h"
@@ -65,7 +64,6 @@ TPulseAudioSoundManager::TPulseAudioSoundManager(void/* = nullptr */) :
 		mPAContext(nullptr),
 		mOutputBuffer(new TCircleBuffer(
 			kNewtonBufferSizeInFrames * 4 * sizeof(KUInt16))),
-		mDataMutex(new TMutex()),
 		mOutputIsRunning(false),
 		mOutputRequestPending(false)
 {
@@ -260,10 +258,6 @@ TPulseAudioSoundManager::~TPulseAudioSoundManager(void)
 		pa_threaded_mainloop_stop(mPAMainLoop);
 		pa_threaded_mainloop_free(mPAMainLoop);
 	}
-	if (mDataMutex)
-	{
-		delete mDataMutex;
-	}
 	if (mOutputBuffer)
 	{
 		delete mOutputBuffer;
@@ -280,15 +274,17 @@ TPulseAudioSoundManager::ScheduleOutput(const KUInt8* inBuffer, KUInt32 inSize)
 	{
 		if (inSize > 0)
 		{
-			mDataMutex->Lock();
-			mOutputRequestPending = false;
-			mDataMutex->Unlock();
+			{
+				std::lock_guard<std::mutex> lock(mDataMutex);
+				mOutputRequestPending = false;
+			}
 			RequestOutputInterrupt();
 		} else if (mOutputIsRunning)
 		{
-			mDataMutex->Lock();
-			mOutputRequestPending = false;
-			mDataMutex->Unlock();
+			{
+				std::lock_guard<std::mutex> lock(mDataMutex);
+				mOutputRequestPending = false;
+			}
 			StopOutput();
 		}
 		return;
@@ -300,10 +296,11 @@ TPulseAudioSoundManager::ScheduleOutput(const KUInt8* inBuffer, KUInt32 inSize)
 		K_LOG_TRACE(Einstein::Log::Sound, "FROM NOS: ScheduleOutput size:%u, frames:%zu",
 			(unsigned) inSize, (size_t) (inSize / sizeof(KSInt16)));
 #endif
-		mDataMutex->Lock();
-		mOutputBuffer->Produce(inBuffer, inSize);
-		mOutputRequestPending = false;
-		mDataMutex->Unlock();
+		{
+			std::lock_guard<std::mutex> lock(mDataMutex);
+			mOutputBuffer->Produce(inBuffer, inSize);
+			mOutputRequestPending = false;
+		}
 
 		pa_threaded_mainloop_lock(mPAMainLoop);
 		PAStreamWriteQueuedOutput(mOutputStream, pa_stream_writable_size(mOutputStream), false);
@@ -313,9 +310,10 @@ TPulseAudioSoundManager::ScheduleOutput(const KUInt8* inBuffer, KUInt32 inSize)
 #ifdef DEBUG_SOUND
 		K_LOG_TRACE(Einstein::Log::Sound, "FROM NOS: ScheduleOutput no incoming data, STOP Output?");
 #endif
-		mDataMutex->Lock();
-		mOutputRequestPending = false;
-		mDataMutex->Unlock();
+		{
+			std::lock_guard<std::mutex> lock(mDataMutex);
+			mOutputRequestPending = false;
+		}
 		StopOutput();
 	}
 }
@@ -329,10 +327,11 @@ TPulseAudioSoundManager::StartOutput(void)
 #ifdef DEBUG_SOUND
 	K_LOG_TRACE(Einstein::Log::Sound, "StartOutput begin");
 #endif
-	mDataMutex->Lock();
-	mOutputIsRunning = true;
-	mOutputRequestPending = false;
-	mDataMutex->Unlock();
+	{
+		std::lock_guard<std::mutex> lock(mDataMutex);
+		mOutputIsRunning = true;
+		mOutputRequestPending = false;
+	}
 	if (!mOutputStream || !mPAMainLoop)
 	{
 		RequestOutputInterrupt();
@@ -376,19 +375,19 @@ TPulseAudioSoundManager::StopOutput(void)
 
 	if (!mOutputStream || !mPAMainLoop)
 	{
-		mDataMutex->Lock();
+		std::lock_guard<std::mutex> lock(mDataMutex);
 		mOutputIsRunning = false;
 		mOutputRequestPending = false;
-		mDataMutex->Unlock();
 		return;
 	}
 
 	pa_threaded_mainloop_lock(mPAMainLoop);
 
-	mDataMutex->Lock();
-	mOutputIsRunning = false;
-	mOutputRequestPending = false;
-	mDataMutex->Unlock();
+	{
+		std::lock_guard<std::mutex> lock(mDataMutex);
+		mOutputIsRunning = false;
+		mOutputRequestPending = false;
+	}
 
 	mPAOperationDescr = "DRAIN";
 	mPAOperation = pa_stream_drain(mOutputStream, &SPAStreamOpCB, this);
@@ -417,9 +416,10 @@ TPulseAudioSoundManager::OutputIsRunning(void)
 	}
 	bool streamCorked = (bool) pa_stream_is_corked(mOutputStream);
 	bool outputIsRunning;
-	mDataMutex->Lock();
-	outputIsRunning = mOutputIsRunning;
-	mDataMutex->Unlock();
+	{
+		std::lock_guard<std::mutex> lock(mDataMutex);
+		outputIsRunning = mOutputIsRunning;
+	}
 #ifdef DEBUG_SOUND
 	K_LOG_TRACE(Einstein::Log::Sound, "OutputIsRunning: corked=%s running=%s",
 		streamCorked ? "true" : "false", outputIsRunning ? "true" : "false");
@@ -500,14 +500,15 @@ TPulseAudioSoundManager::PAStreamWriteQueuedOutput(pa_stream* s, size_t requeste
 	{
 		return;
 	}
-	if (mOutputBuffer == NULL || mDataMutex == NULL)
+	if (mOutputBuffer == NULL)
 	{
 		return;
 	}
 
-	mDataMutex->Lock();
-	bytesToWrite = std::min<size_t>(mOutputBuffer->AvailableBytes(), bytesToWrite);
-	mDataMutex->Unlock();
+	{
+		std::lock_guard<std::mutex> lock(mDataMutex);
+		bytesToWrite = std::min<size_t>(mOutputBuffer->AvailableBytes(), bytesToWrite);
+	}
 
 	if (bytesToWrite == 0)
 	{
@@ -536,9 +537,10 @@ TPulseAudioSoundManager::PAStreamWriteQueuedOutput(pa_stream* s, size_t requeste
 		return;
 	}
 
-	mDataMutex->Lock();
-	bytesCopied = mOutputBuffer->Peek(outBuffer, bytesToWrite);
-	mDataMutex->Unlock();
+	{
+		std::lock_guard<std::mutex> lock(mDataMutex);
+		bytesCopied = mOutputBuffer->Peek(outBuffer, bytesToWrite);
+	}
 
 	if (bytesCopied == 0)
 	{
@@ -559,10 +561,12 @@ TPulseAudioSoundManager::PAStreamWriteQueuedOutput(pa_stream* s, size_t requeste
 		return;
 	}
 
-	mDataMutex->Lock();
-	mOutputBuffer->Discard(bytesCopied);
-	KUIntPtr bytesLeft = mOutputBuffer->AvailableBytes();
-	mDataMutex->Unlock();
+	KUIntPtr bytesLeft = 0;
+	{
+		std::lock_guard<std::mutex> lock(mDataMutex);
+		mOutputBuffer->Discard(bytesCopied);
+		bytesLeft = mOutputBuffer->AvailableBytes();
+	}
 
 	if (requestMoreOutput && bytesLeft < kNewtonBufferSize)
 	{
@@ -575,18 +579,14 @@ TPulseAudioSoundManager::RequestOutputInterrupt(void)
 {
 	bool requestOutput = false;
 
-	if (mDataMutex == NULL)
 	{
-		return;
+		std::lock_guard<std::mutex> lock(mDataMutex);
+		if (mOutputIsRunning && !mOutputRequestPending)
+		{
+			mOutputRequestPending = true;
+			requestOutput = true;
+		}
 	}
-
-	mDataMutex->Lock();
-	if (mOutputIsRunning && !mOutputRequestPending)
-	{
-		mOutputRequestPending = true;
-		requestOutput = true;
-	}
-	mDataMutex->Unlock();
 
 	if (requestOutput)
 	{
