@@ -1,0 +1,79 @@
+name: CI Headless & Smoke Tests
+
+on:
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+    inputs:
+      rom_url:
+        description: 'Optional URL to a Newton ROM image for real-ROM smoke testing'
+        required: false
+        default: ''
+      rom_sha256:
+        description: 'Optional SHA-256 checksum for the downloaded ROM'
+        required: false
+        default: ''
+
+concurrency:
+  group: headless-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  headless-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-24.04, macos-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Get dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpulse-dev ninja-build
+
+      - name: Get sources
+        uses: actions/checkout@v7
+
+      - name: Configure Headless + Tests
+        run: |
+          CMAKE_ARGS=(
+            --preset headless
+            -D EINSTEIN_BUILD_TESTS=ON
+            -D CMAKE_BUILD_TYPE=Release
+          )
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            CMAKE_ARGS+=(-D CMAKE_OSX_DEPLOYMENT_TARGET=13.0)
+          fi
+          cmake "${CMAKE_ARGS[@]}"
+
+      - name: Build Einstein & EinsteinTests
+        run: cmake --build build/headless -j
+
+      - name: Cache optional real ROM
+        if: ${{ (inputs.rom_url || vars.NEWTON_ROM_URL) != '' }}
+        uses: actions/cache@v4
+        with:
+          path: .cache/roms
+          key: newton-rom-${{ inputs.rom_sha256 || vars.NEWTON_ROM_SHA256 || 'no-sha256' }}-${{ inputs.rom_url || vars.NEWTON_ROM_URL }}
+
+      - name: Provision optional real ROM
+        if: ${{ (inputs.rom_url || vars.NEWTON_ROM_URL) != '' }}
+        env:
+          ROM_URL: ${{ inputs.rom_url || vars.NEWTON_ROM_URL }}
+          ROM_SHA256: ${{ inputs.rom_sha256 || vars.NEWTON_ROM_SHA256 }}
+        run: |
+          mkdir -p .cache/roms
+          if [ ! -f .cache/roms/717006.rom ]; then
+            curl -fsSL "$ROM_URL" -o .cache/roms/717006.rom
+          fi
+          if [ -n "$ROM_SHA256" ]; then
+            echo "$ROM_SHA256  .cache/roms/717006.rom" | sha256sum -c -
+          fi
+
+      - name: Run headless smoke & unit tests
+        env:
+          EINSTEIN_BIN: ${{ github.workspace }}/build/headless/Einstein
+          BUILD_DIR: ${{ github.workspace }}/build/headless
+          NEWTON_ROM_PATH: ${{ ((inputs.rom_url || vars.NEWTON_ROM_URL) != '') && format('{0}/.cache/roms/717006.rom', github.workspace) || '' }}
+        run: ./_Tests_/run_headless_smoke.sh

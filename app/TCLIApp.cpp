@@ -26,8 +26,12 @@
 
 // ANSI C & POSIX
 #include <Emulator/Serial/TSerialPortDriverTcpClient.h>
+#include <algorithm>
 #include <chrono>
+#include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -62,8 +66,21 @@
 #include "Emulator/Sound/TNullSoundManager.h"
 
 // -------------------------------------------------------------------------- //
-// Constantes
+// Constantes & Signal Handling
 // -------------------------------------------------------------------------- //
+
+static int sSignalPipe[2] = { -1, -1 };
+
+static void
+HandleTerminationSignal(int)
+{
+	if (sSignalPipe[1] >= 0)
+	{
+		char sig = 'S';
+		ssize_t ignored = ::write(sSignalPipe[1], &sig, 1);
+		(void) ignored;
+	}
+}
 
 // -------------------------------------------------------------------------- //
 //  * TCLIApp( void )
@@ -158,12 +175,12 @@ TCLIApp::Run(int argc, char* argv[])
 	while (indexArgs < argc)
 	{
 		// TODO: add code for network manager
-		if ((::strcmp(argv[1], "--help") == 0)
-			|| (::strcmp(argv[1], "-h") == 0))
+		if ((::strcmp(argv[indexArgs], "--help") == 0)
+			|| (::strcmp(argv[indexArgs], "-h") == 0))
 		{
 			Help();
-		} else if ((::strcmp(argv[1], "--version") == 0)
-			|| (::strcmp(argv[1], "-v") == 0))
+		} else if ((::strcmp(argv[indexArgs], "--version") == 0)
+			|| (::strcmp(argv[indexArgs], "-v") == 0))
 		{
 			Version();
 		} else if (::strcmp(argv[indexArgs], "-a") == 0)
@@ -454,9 +471,6 @@ TCLIApp::Run(int argc, char* argv[])
 			theDataPath, theMachineString);
 		mSymbolList = new TSymbolList(theSymbolListPath);
 		mMonitor = new TMonitor((TBufferLog*) mLog, mEmulator, mSymbolList, theDataPath);
-	} else
-	{
-		(void) ::printf("Booting...\n");
 	}
 
 	pthread_t theThread;
@@ -467,13 +481,80 @@ TCLIApp::Run(int argc, char* argv[])
 		::exit(2);
 	}
 
+	if (::pipe(sSignalPipe) == 0)
+	{
+		(void) ::fcntl(sSignalPipe[0], F_SETFL, O_NONBLOCK);
+		(void) ::fcntl(sSignalPipe[1], F_SETFL, O_NONBLOCK);
+		struct sigaction sa = {};
+		sa.sa_handler = HandleTerminationSignal;
+		sigemptyset(&sa.sa_mask);
+		sa.sa_flags = SA_RESTART;
+		(void) ::sigaction(SIGINT, &sa, nullptr);
+		(void) ::sigaction(SIGTERM, &sa, nullptr);
+	}
+
+	if (!useMonitor)
+	{
+		(void) ::printf("Booting...\n");
+		(void) ::fflush(stdout);
+	}
+
 	if (!faceless)
 	{
 		MenuLoop();
+	} else
+	{
+		while (true)
+		{
+			fd_set watchFDs;
+			FD_ZERO(&watchFDs);
+			int maxFD = -1;
+			if (mCmdPipe[0] >= 0)
+			{
+				FD_SET(mCmdPipe[0], &watchFDs);
+				maxFD = std::max(maxFD, mCmdPipe[0]);
+			}
+			if (sSignalPipe[0] >= 0)
+			{
+				FD_SET(sSignalPipe[0], &watchFDs);
+				maxFD = std::max(maxFD, sSignalPipe[0]);
+			}
+			if (maxFD < 0)
+			{
+				break;
+			}
+			int ret = ::select(maxFD + 1, &watchFDs, nullptr, nullptr, nullptr);
+			if (ret < 0)
+			{
+				if (errno == EINTR)
+					continue;
+				break;
+			}
+			if (sSignalPipe[0] >= 0 && FD_ISSET(sSignalPipe[0], &watchFDs))
+			{
+				mEmulator->Quit();
+				break;
+			}
+			if (mCmdPipe[0] >= 0 && FD_ISSET(mCmdPipe[0], &watchFDs))
+			{
+				break;
+			}
+		}
 	}
 
 	// Wait for the thread to finish.
 	(void) ::pthread_join(theThread, NULL);
+
+	if (sSignalPipe[0] >= 0)
+	{
+		::close(sSignalPipe[0]);
+		sSignalPipe[0] = -1;
+	}
+	if (sSignalPipe[1] >= 0)
+	{
+		::close(sSignalPipe[1]);
+		sSignalPipe[1] = -1;
+	}
 }
 
 // -------------------------------------------------------------------------- //
@@ -585,10 +666,19 @@ TCLIApp::MonitorMenuLoop(void)
 		FD_SET(STDIN_FILENO, &theSocketSet);
 		FD_SET(monitor_fd, &theSocketSet);
 		FD_SET(mCmdPipe[0], &theSocketSet);
+		if (sSignalPipe[0] >= 0)
+		{
+			FD_SET(sSignalPipe[0], &theSocketSet);
+		}
 
 		int readyFd = ::select(FD_SETSIZE, &theSocketSet, NULL, NULL, NULL);
 		if (readyFd > 0)
 		{
+			if (sSignalPipe[0] >= 0 && FD_ISSET(sSignalPipe[0], &theSocketSet))
+			{
+				mQuit = true;
+				break;
+			}
 			if (FD_ISSET(STDIN_FILENO, &theSocketSet))
 			{
 				// Read one byte.
@@ -682,48 +772,82 @@ void
 TCLIApp::AppMenuLoop(void)
 {
 	char theCommand[2048];
+	size_t theIndex = 0;
+	bool showPrompt = true;
 	while (!mQuit)
 	{
-		// Prompt.
-		(void) ::printf("einstein> ");
-		(void) ::fflush(stdout);
+		if (showPrompt)
+		{
+			// Prompt.
+			(void) ::printf("einstein> ");
+			(void) ::fflush(stdout);
+			showPrompt = false;
+		}
 
-		// This input loop blocks until the user enters text or we receive anything through the mCmdPipe
+		// This input loop blocks until the user enters text, receives a command pipe event, or gets a termination signal.
 		fd_set watchFDs;
 		FD_ZERO(&watchFDs);
 		FD_SET(STDIN_FILENO, &watchFDs);
-		FD_SET(mCmdPipe[0], &watchFDs);
-		int ret = select(FD_SETSIZE, &watchFDs, 0L, 0L, nullptr);
-		if (ret == -1)
-			continue;
-		if (FD_ISSET(mCmdPipe[0], &watchFDs))
+		int maxFD = STDIN_FILENO;
+		if (mCmdPipe[0] >= 0)
+		{
+			FD_SET(mCmdPipe[0], &watchFDs);
+			maxFD = std::max(maxFD, mCmdPipe[0]);
+		}
+		if (sSignalPipe[0] >= 0)
+		{
+			FD_SET(sSignalPipe[0], &watchFDs);
+			maxFD = std::max(maxFD, sSignalPipe[0]);
+		}
+		int ret = ::select(maxFD + 1, &watchFDs, nullptr, nullptr, nullptr);
+		if (ret < 0)
+		{
+			if (errno == EINTR)
+				continue;
+			mQuit = true;
+			break;
+		}
+		if (sSignalPipe[0] >= 0 && FD_ISSET(sSignalPipe[0], &watchFDs))
+		{
+			mQuit = true;
+			break;
+		}
+		if (mCmdPipe[0] >= 0 && FD_ISSET(mCmdPipe[0], &watchFDs))
 		{
 			mQuit = true;
 			return;
 		}
 		if (FD_ISSET(STDIN_FILENO, &watchFDs))
 		{
-			if (::fgets(theCommand, 2048, stdin) == NULL)
+			char ch = 0;
+			ssize_t amount = ::read(STDIN_FILENO, &ch, 1);
+			if (amount <= 0)
 			{
+				if (amount < 0 && errno == EINTR)
+					continue;
 				mQuit = true;
 				break;
 			}
-		}
-
-		// Strip the end line.
-		auto theLength = ::strlen(theCommand);
-		if (theLength > 1)
-		{
-			theCommand[theLength - 1] = '\0';
-
-			bool knownCommand = ExecuteCommand(theCommand);
-			if (!knownCommand)
+			if (ch == '\n' || theIndex == sizeof(theCommand) - 1)
 			{
-				char buffer[256];
-				(void) ::snprintf(buffer, sizeof(buffer), "Unknown command '%s'", theCommand);
-				PrintLine(buffer);
+				theCommand[theIndex] = '\0';
+				if (theIndex > 0)
+				{
+					bool knownCommand = ExecuteCommand(theCommand);
+					if (!knownCommand)
+					{
+						char buffer[256];
+						(void) ::snprintf(buffer, sizeof(buffer), "Unknown command '%s'", theCommand);
+						PrintLine(buffer);
+					}
+				} // else: ignore empty lines.
+				theIndex = 0;
+				showPrompt = true;
+			} else if (ch != '\r')
+			{
+				theCommand[theIndex++] = ch;
 			}
-		} // else: ignore empty lines.
+		}
 	}
 
 	mEmulator->Quit();
@@ -924,7 +1048,7 @@ TCLIApp::Help(void)
 		"  --aif                           read aif files\n");
 	(void) ::printf(
 		"  --faceless                      run without interactive console menu\n");
-	::exit(1);
+	::exit(0);
 }
 
 // -------------------------------------------------------------------------- //
