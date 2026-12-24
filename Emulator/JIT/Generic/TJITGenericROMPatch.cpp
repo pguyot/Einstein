@@ -273,6 +273,20 @@ TJITGenericPatch ignoreSettingTime(0x0008A20C, 0x0008B458, 0x00086A44, 0x0008A73
 TJITGenericPatch adjustRealTimeClock(0x00045314, 0x00045BE4, 0x00044BA8, 0x00045320,
 	0xe1a0f00e, "AdjustRealTimeClock upper bound"); // mov pc, lr
 
+/*
+ * CheckSerialNumber is a NewtonScript function run at boot. It compares the
+ * serial number with the signature of the internal store, but its ExtractLong
+ * throws if the low word of the NewtonID does not fit a 30-bit integer. The
+ * default, "Newton", does not. The boot scripts after it are then skipped,
+ * among them ReadPreferences: the pen size stays 0, and ink vanishes while
+ * writing. Return at once; an emulator does not need the check.
+ * The eMate and Watson addresses are not known yet.
+ */
+static KUInt32 checkSerialNumberKey[] = { 3, 0x270D3B30, 0xA3182820, 0xC21938A4 };
+static KUInt32 checkSerialNumberSkip[] = { 1, 0x22023B30 }; // push nil; return
+TJITGenericPatchFindAndReplace checkSerialNumber(0x005691F0, 0x005891A4, kROMPatchVoid, kROMPatchVoid,
+	checkSerialNumberKey, checkSerialNumberSkip, "Skip CheckSerialNumber");
+
 // Disable the Schlumberger signature verification for Watson ROMs.
 TJITGenericPatch watsonSig1(kROMPatchVoid, kROMPatchVoid, kROMPatchVoid, 0x007F3284,
 	0xE3A00000, "Disable Watson Signature Check (1/2)"); // mov r0, #0
