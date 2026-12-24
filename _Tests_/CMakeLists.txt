@@ -12,6 +12,7 @@ list ( APPEND test_sources
 	_Tests_/InputManagerTests.cpp
 	_Tests_/NetworkManagerTests.cpp
 	_Tests_/NullScreenManagerTests.cpp
+	_Tests_/ROMPatchTests.cpp
 	_Tests_/EinsteinTests.cpp
 	_Tests_/ExecuteInstructionTests.t
 	_Tests_/UProcessorTests.cpp
