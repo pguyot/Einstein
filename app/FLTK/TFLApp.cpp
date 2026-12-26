@@ -1830,12 +1830,16 @@ TFLApp::StartRemoteControl(const char* inPath)
 			delete action;
 		return result == 0;
 	});
+	// Refuse while a save or restore from the menu waits for its result: it reads
+	// LastStateRequestSucceeded(), which our transfer would overwrite.
 	mRemote->SetStateHandlers(
 		[this](const char* inPath, TRemoteControl::StateDone inDone) {
-			return mMonitor && mMonitor->RequestSaveState(inPath, false, false, std::move(inDone));
+			return mMonitor && mStateAction == EStateAction::kIdle
+				&& mMonitor->RequestSaveState(inPath, false, false, std::move(inDone));
 		},
 		[this](const char* inPath, TRemoteControl::StateDone inDone) {
-			return mMonitor && mMonitor->RequestLoadState(inPath, false, std::move(inDone));
+			return mMonitor && mStateAction == EStateAction::kIdle
+				&& mMonitor->RequestLoadState(inPath, false, std::move(inDone));
 		});
 	mRemote->SetQuitHandler([this]() { UserActionQuit(); });
 	if (!mRemote->StartListening(inPath))
