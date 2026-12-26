@@ -148,6 +148,31 @@ TRemoteControl::CheckPoint(long inX, long inY) const
 }
 
 // -------------------------------------------------------------------------- //
+//  * OpenScript( const char* )
+// Only opens regular files: reading a pipe, such as our own control pipe, could
+// block forever, and StopListening() with it.
+// -------------------------------------------------------------------------- //
+static FILE*
+OpenScript(const char* inPath)
+{
+#ifdef _WIN32
+	return ::fopen(inPath, "rb");
+#else
+	// O_NONBLOCK: don't wait for a writer if this is a pipe
+	int fd = ::open(inPath, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	if (fd < 0)
+		return nullptr;
+	struct stat st;
+	FILE* f = nullptr;
+	if (::fstat(fd, &st) == 0 && S_ISREG(st.st_mode))
+		f = ::fdopen(fd, "rb");
+	if (f == nullptr)
+		::close(fd);
+	return f;
+#endif
+}
+
+// -------------------------------------------------------------------------- //
 //  * Execute( const char* )
 // -------------------------------------------------------------------------- //
 bool
@@ -164,7 +189,7 @@ TRemoteControl::Execute(const char* inCommand)
 	} else if (::strncmp(inCommand, "nsfile ", 7) == 0)
 	{
 		// A whole file of NewtonScript, which may span several lines.
-		FILE* f = ::fopen(inCommand + 7, "rb");
+		FILE* f = OpenScript(inCommand + 7);
 		if (f == nullptr)
 		{
 			mPrinter("Cannot open the NewtonScript file");
@@ -352,7 +377,9 @@ TRemoteControl::StartListening(const char* inPath)
 		return false;
 	}
 	// Read and write, so the pipe never reports end-of-file between writers.
-	mPipe = ::open(inPath, O_RDWR | O_CLOEXEC);
+	// Nonblocking, in case another reader empties the pipe between our select()
+	// and read(): StopListening() could not end that read.
+	mPipe = ::open(inPath, O_RDWR | O_NONBLOCK | O_CLOEXEC);
 	if (mPipe < 0)
 		return false;
 	// Whoever can write to the pipe can write files as us. Check the pipe we
@@ -410,7 +437,7 @@ TRemoteControl::ListenLoop()
 		// returned are used.
 		ssize_t n = ::read(mPipe, buf, sizeof(buf)); // Flawfinder: ignore
 		if (n <= 0)
-			continue;
+			continue; // nothing to read after all (EAGAIN): wait again
 		line.append(buf, (size_t) n);
 		size_t eol;
 		while (mListening && (eol = line.find('\n')) != std::string::npos)
