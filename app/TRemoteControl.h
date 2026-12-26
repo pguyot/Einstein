@@ -23,7 +23,10 @@
 #include <K/Defines/KDefinitions.h>
 
 #include <atomic>
+#include <condition_variable>
 #include <functional>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -44,9 +47,11 @@ class TRemoteControl
 public:
 	using Action = std::function<void()>;
 	/// Runs an action on the thread that owns the emulator's input (the UI thread).
-	using Dispatcher = std::function<void(Action)>;
+	/// Returns false if it can't take the action now.
+	using Dispatcher = std::function<bool(Action)>;
 	using Printer = std::function<void(const char*)>;
 	using StateHandler = std::function<bool(const char*)>;
+	using StateQuery = std::function<bool()>;
 
 	TRemoteControl(TEmulator* inEmulator, TScreenManager* inScreenManager, Printer inPrinter);
 	~TRemoteControl();
@@ -54,10 +59,15 @@ public:
 	/// By default actions run on the calling thread.
 	void SetDispatcher(Dispatcher inDispatcher) { mDispatcher = std::move(inDispatcher); }
 
-	/// Enables "save path" and "restore path".
+	/// Enables "save path" and "restore path". The handlers run through the
+	/// dispatcher and return true if the request was accepted. The queries are
+	/// called on the thread that runs the commands: is the request still
+	/// pending, and did it succeed?
 	void
-	SetStateHandlers(StateHandler inSave, StateHandler inRestore)
+	SetStateHandlers(StateHandler inSave, StateHandler inRestore, StateQuery inPending, StateQuery inSucceeded)
 	{
+		mStatePending = std::move(inPending);
+		mStateSucceeded = std::move(inSucceeded);
 		mSaveState = std::move(inSave);
 		mRestoreState = std::move(inRestore);
 	}
@@ -73,11 +83,13 @@ public:
 
 	///
 	/// Read commands, one per line, from the named pipe at inPath (created if
-	/// needed) on a thread of our own.
+	/// needed) on a thread of our own. The pipe must belong to the user, and
+	/// others must not be able to write to it. Not supported on Windows.
 	///
 	bool StartListening(const char* inPath);
 
-	/// Stop reading the pipe.
+	/// Stop reading the pipe. Ends a running command, and drops actions that
+	/// were dispatched but did not run yet. Call this on the UI thread.
 	void StopListening();
 
 	/// Print the commands.
@@ -87,6 +99,19 @@ public:
 	static bool WriteScreenshot(TScreenManager* inScreenManager, const char* inPath);
 
 private:
+	/// Shared with the dispatched actions, which may outlive us.
+	struct SSync {
+		std::mutex fMutex;
+		std::condition_variable fCondVar;
+		bool fCancelled { false };
+	};
+
+	/// Run an action through the dispatcher and wait until it is done.
+	/// \return false if we stopped listening meanwhile.
+	bool Dispatch(Action inAction);
+	/// Sleep. \return false if we stopped listening meanwhile.
+	bool Wait(int inMilliseconds);
+	void TransferState(const StateHandler& inRequest, const char* inPath, const char* inSuccess, const char* inFailure);
 	void Tap(int inX, int inY);
 	void Stroke(const std::vector<int>& inPoints);
 	void ListenLoop();
@@ -97,8 +122,11 @@ private:
 	Dispatcher mDispatcher;
 	StateHandler mSaveState;
 	StateHandler mRestoreState;
+	StateQuery mStatePending;
+	StateQuery mStateSucceeded;
 	Action mQuit;
 
+	std::shared_ptr<SSync> mSync;
 	int mPipe { -1 };
 	std::thread mListener;
 	std::atomic<bool> mListening { false };
