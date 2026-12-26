@@ -108,19 +108,43 @@ TRemoteControl::Wait(int inMilliseconds)
 void
 TRemoteControl::TransferState(const StateHandler& inRequest, const char* inPath, const char* inSuccess, const char* inFailure)
 {
+	enum class EResult { kPending,
+		kFailed,
+		kSucceeded };
 	std::string path(inPath);
-	auto accepted = std::make_shared<bool>(false);
-	if (!Dispatch([inRequest, path, accepted]() { *accepted = inRequest(path.c_str()); }))
+	std::shared_ptr<SSync> sync = mSync;
+	auto result = std::make_shared<EResult>(EResult::kPending);
+	auto done = [sync, result](bool inSucceeded) {
+		std::lock_guard<std::mutex> lock(sync->fMutex);
+		*result = inSucceeded ? EResult::kSucceeded : EResult::kFailed;
+		sync->fCondVar.notify_all();
+	};
+	if (!Dispatch([inRequest, path, done]() {
+			if (!inRequest(path.c_str(), done))
+				done(false);
+		}))
 		return;
-	if (*accepted)
+	bool succeeded;
 	{
-		while (mStatePending())
-		{
-			if (!Wait(10))
-				return;
-		}
+		std::unique_lock<std::mutex> lock(sync->fMutex);
+		sync->fCondVar.wait(lock, [&]() { return *result != EResult::kPending || sync->fCancelled; });
+		if (*result == EResult::kPending)
+			return;
+		succeeded = *result == EResult::kSucceeded;
 	}
-	mPrinter(*accepted && mStateSucceeded() ? inSuccess : inFailure);
+	mPrinter(succeeded ? inSuccess : inFailure);
+}
+
+// -------------------------------------------------------------------------- //
+//  * CheckPoint( long, long )
+// -------------------------------------------------------------------------- //
+bool
+TRemoteControl::CheckPoint(long inX, long inY) const
+{
+	if (inX >= 0 && inY >= 0 && inX < (long) mScreenManager->GetScreenWidth() && inY < (long) mScreenManager->GetScreenHeight())
+		return true;
+	mPrinter("The point is not on the screen");
+	return false;
 }
 
 // -------------------------------------------------------------------------- //
@@ -168,25 +192,33 @@ TRemoteControl::Execute(const char* inCommand)
 		mPrinter(WriteScreenshot(mScreenManager, inCommand + 11) ? "Screenshot saved" : "Saving the screenshot failed");
 	} else if (::sscanf(inCommand, "tap %i %i", &x, &y) == 2)
 	{
-		Tap(x, y);
+		if (CheckPoint(x, y))
+			Tap(x, y);
 	} else if (::strncmp(inCommand, "stroke ", 7) == 0)
 	{
-		std::vector<int> points;
+		std::vector<long> values;
 		const char* p = inCommand + 7;
 		char* end;
 		for (long v = ::strtol(p, &end, 10); end != p; v = ::strtol(p, &end, 10))
 		{
-			points.push_back((int) v);
+			values.push_back(v);
 			p = end;
 		}
-		if (points.size() < 4 || (points.size() & 1))
+		if (values.size() < 4 || (values.size() & 1))
 		{
 			mPrinter("stroke takes at least two x y pairs");
 			return true;
 		}
-		Stroke(points);
+		for (size_t i = 0; i < values.size(); i += 2)
+		{
+			if (!CheckPoint(values[i], values[i + 1]))
+				return true;
+		}
+		Stroke(std::vector<int>(values.begin(), values.end()));
 	} else if (::sscanf(inCommand, "pendown %i %i", &x, &y) == 2)
 	{
+		if (!CheckPoint(x, y))
+			return true;
 		TInputManager* input = mEmulator->GetInputManager();
 		Dispatch([input, x, y]() { input->PenDown((KUInt16) x, (KUInt16) y); });
 	} else if (::strcmp(inCommand, "penup") == 0)
@@ -373,7 +405,10 @@ TRemoteControl::ListenLoop()
 			break;
 		if (ready <= 0)
 			continue;
-		ssize_t n = ::read(mPipe, buf, sizeof(buf));
+		// Codacy (flawfinder) warns about any read() in a loop. This one is
+		// safe: it reads at most sizeof(buf) bytes, and only the n bytes it
+		// returned are used.
+		ssize_t n = ::read(mPipe, buf, sizeof(buf)); // Flawfinder: ignore
 		if (n <= 0)
 			continue;
 		line.append(buf, (size_t) n);

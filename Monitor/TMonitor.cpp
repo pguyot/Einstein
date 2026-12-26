@@ -609,24 +609,24 @@ TMonitor::Stop()
 // RequestSaveState( const char* )
 // -------------------------------------------------------------------------- //
 bool
-TMonitor::RequestSaveState(const char* inPath, bool inFastStart, bool inHaltAfter)
+TMonitor::RequestSaveState(const char* inPath, bool inFastStart, bool inHaltAfter, StateRequestDone inDone)
 {
 	if (mStateRequest != kStateRequestNone)
 		return false;
 	mStateRequestFastStart = inFastStart;
-	return RequestStateTransfer(kStateRequestSave, inPath, inHaltAfter);
+	return RequestStateTransfer(kStateRequestSave, inPath, inHaltAfter, std::move(inDone));
 }
 
 // -------------------------------------------------------------------------- //
 // RequestLoadState( const char* )
 // -------------------------------------------------------------------------- //
 bool
-TMonitor::RequestLoadState(const char* inPath, bool inOverwriteCards)
+TMonitor::RequestLoadState(const char* inPath, bool inOverwriteCards, StateRequestDone inDone)
 {
 	if (mStateRequest != kStateRequestNone)
 		return false;
 	mStateRequestOverwriteCards = inOverwriteCards;
-	return RequestStateTransfer(kStateRequestLoad, inPath);
+	return RequestStateTransfer(kStateRequestLoad, inPath, false, std::move(inDone));
 }
 
 // -------------------------------------------------------------------------- //
@@ -718,7 +718,7 @@ TMonitor::ResumeEmulator(KUInt32 inTimeoutMS)
 // Called from the UI thread. The monitor thread holds mMutex at all times,
 // except while it waits for a command.
 bool
-TMonitor::RequestStateTransfer(EStateRequest inRequest, const char* inPath, bool inHaltAfter)
+TMonitor::RequestStateTransfer(EStateRequest inRequest, const char* inPath, bool inHaltAfter, StateRequestDone inDone)
 {
 	// Only one request at a time.
 	if (mStateRequest != kStateRequestNone)
@@ -729,7 +729,10 @@ TMonitor::RequestStateTransfer(EStateRequest inRequest, const char* inPath, bool
 		// The emulator is halted and the monitor thread waits for a command.
 		// It can't start the emulator while we hold the mutex.
 		DoStateTransfer(inRequest, inPath);
+		bool succeeded = mLastStateRequestOK;
 		mMutex->Unlock();
+		if (inDone)
+			inDone(succeeded);
 		return true;
 	}
 
@@ -747,6 +750,7 @@ TMonitor::RequestStateTransfer(EStateRequest inRequest, const char* inPath, bool
 	// stays halted if inHaltAfter is set.
 	mStateRequestPath = inPath;
 	mStateRequestHaltAfter = inHaltAfter;
+	mStateRequestDone = std::move(inDone);
 	mStateRequest = inRequest;
 	mEmulator->Stop();
 	return true;
@@ -895,7 +899,14 @@ TMonitor::ProcessStateRequest()
 	if (theRequest == kStateRequestNone)
 		return false;
 	DoStateTransfer(theRequest, mStateRequestPath.c_str());
+	// The UI may queue the next request once this one is cleared, so take
+	// what belongs to this one first.
+	bool succeeded = mLastStateRequestOK;
+	StateRequestDone done = std::move(mStateRequestDone);
+	mStateRequestDone = nullptr;
 	mStateRequest = kStateRequestNone;
+	if (done)
+		done(succeeded);
 	return true;
 }
 

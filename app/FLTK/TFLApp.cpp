@@ -1831,10 +1831,12 @@ TFLApp::StartRemoteControl(const char* inPath)
 		return result == 0;
 	});
 	mRemote->SetStateHandlers(
-		[this](const char* inPath) { return mMonitor && mMonitor->RequestSaveState(inPath); },
-		[this](const char* inPath) { return mMonitor && mMonitor->RequestLoadState(inPath, false); },
-		[this]() { return mMonitor->IsStateRequestPending(); },
-		[this]() { return mMonitor->LastStateRequestSucceeded(); });
+		[this](const char* inPath, TRemoteControl::StateDone inDone) {
+			return mMonitor && mMonitor->RequestSaveState(inPath, false, false, std::move(inDone));
+		},
+		[this](const char* inPath, TRemoteControl::StateDone inDone) {
+			return mMonitor && mMonitor->RequestLoadState(inPath, false, std::move(inDone));
+		});
 	mRemote->SetQuitHandler([this]() { UserActionQuit(); });
 	if (!mRemote->StartListening(inPath))
 		K_LOG_ERROR(Einstein::Log::App, "Can't read commands from %s", inPath);

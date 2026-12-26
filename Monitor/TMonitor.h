@@ -112,6 +112,9 @@ public:
 	///
 	void Stop(void);
 
+	/// Receives the result of a save or load request.
+	using StateRequestDone = std::function<void(bool inSucceeded)>;
+
 	///
 	/// Save the emulator state to a file. Call this from the UI thread, while
 	/// the emulator runs or while it is halted. A running emulator is stopped,
@@ -119,9 +122,11 @@ public:
 	/// The save is done by the monitor thread, use IsStateRequestPending() to
 	/// see when it is done. A fast start file holds a checksum of the flash
 	/// instead of its contents (see TEmulator::EStateKind).
+	/// If the request is accepted, inDone is called with the result of this
+	/// very request when it is done, on the thread that did it.
 	/// \return false if the monitor is busy and the state was not saved.
 	///
-	bool RequestSaveState(const char* inPath, bool inFastStart = false, bool inHaltAfter = false);
+	bool RequestSaveState(const char* inPath, bool inFastStart = false, bool inHaltAfter = false, StateRequestDone inDone = nullptr);
 
 	///
 	/// True while a request from RequestSaveState() and friends waits for the
@@ -150,7 +155,7 @@ public:
 	/// cards that changed since it was saved (see TEmulator::LoadState()).
 	/// \return false if the monitor is busy and the state was not loaded.
 	///
-	bool RequestLoadState(const char* inPath, bool inOverwriteCards = false);
+	bool RequestLoadState(const char* inPath, bool inOverwriteCards = false, StateRequestDone inDone = nullptr);
 
 	///
 	/// Check that saving and loading the state is symmetric: save the state
@@ -497,6 +502,7 @@ protected:
 	std::atomic<EStateRequest> mStateRequest { kStateRequestNone }; ///< Pending request for the monitor thread.
 	std::mutex mStateRequestMutex; ///< Held while the UI queues a request, and while the monitor thread sets mHalted after running.
 	std::string mStateRequestPath; ///< File for mStateRequest, set before mStateRequest.
+	StateRequestDone mStateRequestDone; ///< Called when mStateRequest is done, set before mStateRequest.
 	bool mStateRequestFastStart { false }; ///< Save a fast start file, set before mStateRequest.
 	bool mStateRequestHaltAfter { false }; ///< Stay halted after mStateRequest, set before it.
 	bool mSaveFastStart { false }; ///< Kind of file for the "save" command, set before kSaveState.
@@ -506,7 +512,7 @@ protected:
 	std::atomic<bool> mLastStateRequestOK { true }; ///< Result of the last save or load request, see LastStateRequestSucceeded().
 
 	/// Hand a save or load request to the monitor thread, or do it right away if halted.
-	bool RequestStateTransfer(EStateRequest inRequest, const char* inPath, bool inHaltAfter = false);
+	bool RequestStateTransfer(EStateRequest inRequest, const char* inPath, bool inHaltAfter = false, StateRequestDone inDone = nullptr);
 
 	/// Save or load the state now. The emulator must not be running.
 	void DoStateTransfer(EStateRequest inRequest, const char* inPath);
