@@ -31,6 +31,7 @@
 #include "Version.h"
 
 class TROMImage;
+class TRemoteControl;
 class TEmulator;
 class TNetworkManager;
 class TSoundManager;
@@ -173,6 +174,7 @@ private:
 	TPlatformManager* mPlatformManager; ///< Reference to the platform manager.
 	TLog* mLog; ///< Log.
 	TMonitor* mMonitor; ///< Monitor.
+	TRemoteControl* mRemote { nullptr }; ///< Commands shared with the windowed app.
 	TSymbolList* mSymbolList; ///< List of symbols.
 	bool mQuit; ///< If we should quit.
 	int mCmdPipe[2] { -1, -1 }; ///< Make the command line wait for keyboard an a possible Quit event

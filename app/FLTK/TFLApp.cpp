@@ -178,6 +178,7 @@ Developer's Documentation: Basic Ideas, Basic Features, Detailed Class Reference
 #include <K/Defines/KDefinitions.h>
 
 #include "TFLApp.h"
+#include "app/TRemoteControl.h"
 #include "TFLAppUI.h"
 #include "TFLAppWindow.h"
 #include "TFLNE2KImage.h"
@@ -300,6 +301,8 @@ TFLApp* gApp = nullptr;
 
 // The machine given with --machine <uuid or name>, empty if none.
 static std::string sRequestedMachine;
+// --control: a named pipe that scripts write commands to (see TRemoteControl)
+static std::string sControlPath;
 
 // MARK: - Public: -
 // --- Constructor and destructor
@@ -523,6 +526,9 @@ TFLApp::Run(int argc, char* argv[])
 	// launch the actual emulation in the background
 	mEmulatorThread = new std::thread(&TFLApp::EmulatorThreadEntry, this);
 
+	if (!sControlPath.empty())
+		StartRemoteControl(sControlPath.c_str());
+
 	// The fast start state was saved while the Newton was asleep. Wake it up.
 	if (theFastStart == kFastStartLoaded)
 	{
@@ -555,6 +561,10 @@ TFLApp::EndEmulation()
 	if (mEmulationEnded)
 		return;
 	mEmulationEnded = true;
+
+	// no more script commands
+	if (mRemote)
+		mRemote->StopListening();
 
 	// if the emulator does not know yet, tell it to wrap things up and quit
 	mEmulator->Quit();
@@ -1797,6 +1807,33 @@ TFLApp::ResizeFromNewton(int w, int h)
 	Fl::unlock();
 }
 
+/**
+ Read commands from a named pipe, so a script drives the emulator while the
+ user watches. Every action runs on the UI thread, as the user's own input
+ does. Saving and restoring skip the dialogs.
+ */
+void
+TFLApp::StartRemoteControl(const char* inPath)
+{
+	mRemote = new TRemoteControl(mEmulator, mScreenManager,
+		[](const char* inLine) { K_LOG_INFO(Einstein::Log::App, "%s", inLine); });
+	mRemote->SetDispatcher([](TRemoteControl::Action inAction) {
+		auto* action = new TRemoteControl::Action(std::move(inAction));
+		Fl::awake([](void* inData) {
+			auto* action = static_cast<TRemoteControl::Action*>(inData);
+			(*action)();
+			delete action;
+		},
+			action);
+	});
+	mRemote->SetStateHandlers(
+		[this](const char* inPath) { return mMonitor && mMonitor->RequestSaveState(inPath); },
+		[this](const char* inPath) { return mMonitor && mMonitor->RequestLoadState(inPath, false); });
+	mRemote->SetQuitHandler([this]() { UserActionQuit(); });
+	if (!mRemote->StartListening(inPath))
+		K_LOG_ERROR(Einstein::Log::App, "Can't read commands from %s", inPath);
+}
+
 // MARK: - Private: -
 
 /**
@@ -1809,6 +1846,12 @@ HandleArgument(int argc, char** argv, int& i)
 	if ((strcmp(argv[i], "--machine") == 0 || strcmp(argv[i], "-machine") == 0) && i + 1 < argc)
 	{
 		sRequestedMachine = argv[i + 1];
+		i += 2;
+		return 2;
+	}
+	if (strcmp(argv[i], "--control") == 0 && i + 1 < argc)
+	{
+		sControlPath = argv[i + 1];
 		i += 2;
 		return 2;
 	}
@@ -1827,7 +1870,7 @@ TFLApp::InitFLTK(int argc, char** argv)
 	Fl::scheme("gtk+");
 	int i = 1;
 	if (Fl::args(argc, argv, i, HandleArgument) < argc)
-		Fl::error("Options are:\n --machine <uuid or name>\n --log-level=<spec> or --log-level <spec>\n --log=<path>, --log <path>, or -l <path> (default: stderr)\n%s", Fl::help);
+		Fl::error("Options are:\n --machine <uuid or name>\n --control <named pipe for script commands>\n --log-level=<spec> or --log-level <spec>\n --log=<path>, --log <path>, or -l <path> (default: stderr)\n%s", Fl::help);
 	Fl::get_system_colors();
 	Fl::use_high_res_GL(1);
 	Fl::visual(FL_RGB);
