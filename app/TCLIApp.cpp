@@ -23,6 +23,7 @@
 
 #include <K/Defines/KDefinitions.h>
 #include "TCLIApp.h"
+#include "TRemoteControl.h"
 
 // ANSI C & POSIX
 #include <Emulator/Serial/TSerialPortDriverTcpClient.h>
@@ -395,6 +396,7 @@ TCLIApp::Run(int argc, char* argv[])
 		std::move(mSoundManager), mScreenManager, std::make_unique<TNullNetworkManager>(), ramSize << 16);
 
 	mPlatformManager = mEmulator->GetPlatformManager();
+	mRemote = new TRemoteControl(mEmulator, mScreenManager, [this](const char* inLine) { PrintLine(inLine); });
 	mNextStopCount = mEmulator->GetStopCount();
 
 	if (!useMonitor)
@@ -861,6 +863,12 @@ TCLIApp::ExecuteCommand(const char* inCommand)
 {
 	char theArg[2048];
 
+	// save and quit stay here: the console handles them with its monitor
+	if (mRemote && ::strncmp(inCommand, "save ", 5) != 0 && mRemote->Execute(inCommand))
+	{
+		return true;
+	}
+
 	bool knownCommand = true;
 	if (::strcmp(inCommand, "help") == 0)
 	{
@@ -944,10 +952,11 @@ void
 TCLIApp::PrintHelp(void)
 {
 	PrintLine("help               show this help");
-	PrintLine("install path       install package");
-	PrintLine("power              press the power button");
 	PrintLine("backlight          press the power button (long)");
-	PrintLine("ns command         compile and execute NewtonScript command");
+	if (mRemote)
+	{
+		mRemote->PrintHelp();
+	}
 	PrintLine("save path          save state to file");
 	if (mMonitor)
 	{

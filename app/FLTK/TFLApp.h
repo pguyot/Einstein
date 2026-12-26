@@ -52,6 +52,7 @@ class TPlatformManager;
 class TNetworkManager;
 class TPrinterManager;
 class TMonitor;
+class TRemoteControl;
 class TSymbolList;
 #if USE_TOOLKIT
 class TToolkit;
@@ -299,6 +300,7 @@ private:
 
 	std::string CurrentStatePath();
 	void SaveStateTo(const std::string& inPath);
+	void StartRemoteControl(const char* inPath);
 	void RestoreStateFrom(const std::string& inPath);
 	void WaitForStateAction(EStateAction inAction, const std::string& inPath);
 	static void StateActionTimer(void* inData);
@@ -347,6 +349,7 @@ private:
 	TFLSpecialKeys* mSpecialKeys = nullptr;
 	// held while this Einstein runs its machine (Machine.lock in its folder)
 	TFLFileLock* mMachineLock = nullptr;
+	TRemoteControl* mRemote = nullptr; ///< reads commands from the --control pipe
 	// runs the emulator or the monitor, see EmulatorThreadEntry()
 	std::thread* mEmulatorThread = nullptr;
 	int mWindowedX = 150;

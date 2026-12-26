@@ -23,6 +23,8 @@ list ( APPEND cmake_sources
 )
 
 list ( APPEND common_sources
+	app/TRemoteControl.cpp
+	app/TRemoteControl.h
 	app/TPathHelper.cpp
 	app/TPathHelper.h
 )
