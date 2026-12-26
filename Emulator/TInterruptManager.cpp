@@ -1084,20 +1084,29 @@ HostUTCOffset(time_t inTime, bool* outIsDST)
 // -------------------------------------------------------------------------- //
 //  * GetHostLocalTime( void )
 // -------------------------------------------------------------------------- //
+static long sHostClockShift = 0;
+
 KUInt32
 TInterruptManager::GetHostLocalTime(void)
 {
 	time_t t = time(NULL);
-	return (KUInt32) (t + HostUTCOffset(t, nullptr) + kEpochInNewtonBase);
+	return (KUInt32) (t + sHostClockShift + HostUTCOffset(t, nullptr) + kEpochInNewtonBase);
 }
 
 // -------------------------------------------------------------------------- //
 //  * GetHostUTCTime( void )
 // -------------------------------------------------------------------------- //
+
+void
+TInterruptManager::SetHostClockShift(long inSeconds)
+{
+	sHostClockShift = inSeconds;
+}
+
 KUInt32
 TInterruptManager::GetHostUTCTime(void)
 {
-	return (KUInt32) (time(NULL) + kEpochInNewtonBase);
+	return (KUInt32) (time(NULL) + sHostClockShift + kEpochInNewtonBase);
 }
 
 // -------------------------------------------------------------------------- //
