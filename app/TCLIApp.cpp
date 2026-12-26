@@ -53,6 +53,7 @@
 #include "Emulator/Sound/TPulseAudioSoundManager.h"
 #endif
 #include "Emulator/TEmulator.h"
+#include "Emulator/TInterruptManager.h"
 #include "Emulator/TMemory.h"
 #include "Monitor/TMonitor.h"
 #include "Monitor/TSymbolList.h"
@@ -243,6 +244,18 @@ TCLIApp::Run(int argc, char* argv[])
 			}
 
 			theRestoreFile = argv[indexArgs];
+		} else if (::strncmp(argv[indexArgs], "--clock=", 8) == 0)
+		{
+			// --clock=YYYY-MM-DD: the Newton's clock starts at that date
+			struct tm when = {};
+			if (::sscanf(&argv[indexArgs][8], "%d-%d-%d", &when.tm_year, &when.tm_mon, &when.tm_mday) != 3)
+			{
+				SyntaxError(argv[indexArgs]);
+			}
+			when.tm_year -= 1900;
+			when.tm_mon -= 1;
+			when.tm_hour = 12;
+			TInterruptManager::SetHostClockShift((long) (::timegm(&when) - ::time(nullptr)));
 		} else if (::strncmp(argv[indexArgs], "--restore=", 10) == 0)
 		{
 			if (theRestoreFile != nullptr)
@@ -1037,6 +1050,7 @@ TCLIApp::Help(void)
 	(void) ::printf(
 		"  --log-level=spec                (e.g. debug, App=trace)\n");
 	(void) ::printf(
+		"  --clock=YYYY-MM-DD              start the Newton's clock at that date (default: now)\n"
 		"  -r | --restore=restore file     (default to start from scratch)\n");
 	(void) ::printf(
 		"  -m | --machine=machine string   (717006, 737041, 747129)\n");

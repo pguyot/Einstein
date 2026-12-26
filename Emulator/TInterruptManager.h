@@ -283,6 +283,13 @@ public:
 	static KUInt32 GetHostUTCTime(void);
 
 	///
+	/// Run the Newton's clock this many seconds off the host's (for testing
+	/// software with an expiry date). Call before the machine boots or a
+	/// state is restored.
+	///
+	static void SetHostClockShift(long inSeconds);
+
+	///
 	/// The host's time zone in seconds east of UTC: the standard offset and
 	/// the daylight saving offset in effect now. The patched GMTOffset() and
 	/// DaylightSavingsOffset() return them instead of the Newton's home city,
