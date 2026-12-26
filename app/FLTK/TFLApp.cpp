@@ -1819,16 +1819,22 @@ TFLApp::StartRemoteControl(const char* inPath)
 		[](const char* inLine) { K_LOG_INFO(Einstein::Log::App, "%s", inLine); });
 	mRemote->SetDispatcher([](TRemoteControl::Action inAction) {
 		auto* action = new TRemoteControl::Action(std::move(inAction));
-		Fl::awake([](void* inData) {
+		int result = Fl::awake([](void* inData) {
 			auto* action = static_cast<TRemoteControl::Action*>(inData);
 			(*action)();
 			delete action;
 		},
 			action);
+		// FLTK's queue is full
+		if (result != 0)
+			delete action;
+		return result == 0;
 	});
 	mRemote->SetStateHandlers(
 		[this](const char* inPath) { return mMonitor && mMonitor->RequestSaveState(inPath); },
-		[this](const char* inPath) { return mMonitor && mMonitor->RequestLoadState(inPath, false); });
+		[this](const char* inPath) { return mMonitor && mMonitor->RequestLoadState(inPath, false); },
+		[this]() { return mMonitor->IsStateRequestPending(); },
+		[this]() { return mMonitor->LastStateRequestSucceeded(); });
 	mRemote->SetQuitHandler([this]() { UserActionQuit(); });
 	if (!mRemote->StartListening(inPath))
 		K_LOG_ERROR(Einstein::Log::App, "Can't read commands from %s", inPath);

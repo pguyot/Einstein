@@ -23,13 +23,16 @@
 #include <cstdlib>
 #include <chrono>
 #include <errno.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <vector>
+
+#ifndef _WIN32
+#include <fcntl.h>
 #include <sys/select.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include <vector>
+#endif
 
 #include "Emulator/TEmulator.h"
 #include "Emulator/Platform/TPlatformManager.h"
@@ -40,13 +43,84 @@ TRemoteControl::TRemoteControl(TEmulator* inEmulator, TScreenManager* inScreenMa
 		mEmulator(inEmulator),
 		mScreenManager(inScreenManager),
 		mPrinter(std::move(inPrinter)),
-		mDispatcher([](Action inAction) { inAction(); })
+		mSync(std::make_shared<SSync>())
 {
 }
 
 TRemoteControl::~TRemoteControl()
 {
 	StopListening();
+}
+
+// -------------------------------------------------------------------------- //
+//  * Dispatch( Action )
+// Waits for the action, so commands take effect in the order they are given.
+// StopListening() ends the wait; an action that did not start by then is
+// dropped. It may run after we are gone, so it only uses what it holds.
+// -------------------------------------------------------------------------- //
+bool
+TRemoteControl::Dispatch(Action inAction)
+{
+	if (!mDispatcher)
+	{
+		inAction();
+		return true;
+	}
+	std::shared_ptr<SSync> sync = mSync;
+	auto done = std::make_shared<bool>(false);
+	Action action = [sync, done, inAction]() {
+		{
+			std::lock_guard<std::mutex> lock(sync->fMutex);
+			if (sync->fCancelled)
+				return;
+		}
+		inAction();
+		std::lock_guard<std::mutex> lock(sync->fMutex);
+		*done = true;
+		sync->fCondVar.notify_all();
+	};
+	// refused if the UI thread has too much to do: try again
+	while (!mDispatcher(action))
+	{
+		if (!Wait(10))
+			return false;
+	}
+	std::unique_lock<std::mutex> lock(sync->fMutex);
+	sync->fCondVar.wait(lock, [&]() { return *done || sync->fCancelled; });
+	return *done;
+}
+
+// -------------------------------------------------------------------------- //
+//  * Wait( int )
+// -------------------------------------------------------------------------- //
+bool
+TRemoteControl::Wait(int inMilliseconds)
+{
+	std::unique_lock<std::mutex> lock(mSync->fMutex);
+	return !mSync->fCondVar.wait_for(lock, std::chrono::milliseconds(inMilliseconds),
+		[this]() { return mSync->fCancelled; });
+}
+
+// -------------------------------------------------------------------------- //
+//  * TransferState( const StateHandler&, const char*, const char*, const char* )
+// The handler only hands the request to the monitor. Wait until it is done.
+// -------------------------------------------------------------------------- //
+void
+TRemoteControl::TransferState(const StateHandler& inRequest, const char* inPath, const char* inSuccess, const char* inFailure)
+{
+	std::string path(inPath);
+	auto accepted = std::make_shared<bool>(false);
+	if (!Dispatch([inRequest, path, accepted]() { *accepted = inRequest(path.c_str()); }))
+		return;
+	if (*accepted)
+	{
+		while (mStatePending())
+		{
+			if (!Wait(10))
+				return;
+		}
+	}
+	mPrinter(*accepted && mStateSucceeded() ? inSuccess : inFailure);
 }
 
 // -------------------------------------------------------------------------- //
@@ -62,7 +136,7 @@ TRemoteControl::Execute(const char* inCommand)
 	if (::strncmp(inCommand, "ns ", 3) == 0)
 	{
 		std::string code(inCommand + 3);
-		mDispatcher([platform, code]() { platform->EvalNewtonScript(code.c_str()); });
+		Dispatch([platform, code]() { platform->EvalNewtonScript(code.c_str()); });
 	} else if (::strncmp(inCommand, "nsfile ", 7) == 0)
 	{
 		// A whole file of NewtonScript, which may span several lines.
@@ -77,12 +151,18 @@ TRemoteControl::Execute(const char* inCommand)
 		size_t n;
 		while ((n = ::fread(buf, 1, sizeof(buf), f)) > 0)
 			code.append(buf, n);
+		bool failed = ::ferror(f) != 0;
 		::fclose(f);
-		mDispatcher([platform, code]() { platform->EvalNewtonScript(code.c_str()); });
+		if (failed)
+		{
+			mPrinter("Cannot read the NewtonScript file");
+			return true;
+		}
+		Dispatch([platform, code]() { platform->EvalNewtonScript(code.c_str()); });
 	} else if (::strncmp(inCommand, "install ", 8) == 0)
 	{
 		std::string path(inCommand + 8);
-		mDispatcher([platform, path]() { platform->InstallPackage(path.c_str()); });
+		Dispatch([platform, path]() { platform->InstallPackage(path.c_str()); });
 	} else if (::strncmp(inCommand, "screenshot ", 11) == 0)
 	{
 		mPrinter(WriteScreenshot(mScreenManager, inCommand + 11) ? "Screenshot saved" : "Saving the screenshot failed");
@@ -108,32 +188,26 @@ TRemoteControl::Execute(const char* inCommand)
 	} else if (::sscanf(inCommand, "pendown %i %i", &x, &y) == 2)
 	{
 		TInputManager* input = mEmulator->GetInputManager();
-		mDispatcher([input, x, y]() { input->PenDown((KUInt16) x, (KUInt16) y); });
+		Dispatch([input, x, y]() { input->PenDown((KUInt16) x, (KUInt16) y); });
 	} else if (::strcmp(inCommand, "penup") == 0)
 	{
 		TInputManager* input = mEmulator->GetInputManager();
-		mDispatcher([input]() { input->PenUp(); });
+		Dispatch([input]() { input->PenUp(); });
 	} else if (::strcmp(inCommand, "power") == 0)
 	{
-		mDispatcher([platform]() { platform->SendPowerSwitchEvent(); });
+		Dispatch([platform]() { platform->SendPowerSwitchEvent(); });
 	} else if (::sscanf(inCommand, "sleep %i", &ms) == 1)
 	{
-		std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+		Wait(ms);
 	} else if (mSaveState && ::strncmp(inCommand, "save ", 5) == 0)
 	{
-		std::string path(inCommand + 5);
-		auto save = mSaveState;
-		auto print = mPrinter;
-		mDispatcher([save, print, path]() { print(save(path.c_str()) ? "State saved" : "Saving the state failed"); });
+		TransferState(mSaveState, inCommand + 5, "State saved", "Saving the state failed");
 	} else if (mRestoreState && ::strncmp(inCommand, "restore ", 8) == 0)
 	{
-		std::string path(inCommand + 8);
-		auto restore = mRestoreState;
-		auto print = mPrinter;
-		mDispatcher([restore, print, path]() { print(restore(path.c_str()) ? "State restored" : "Restoring the state failed"); });
+		TransferState(mRestoreState, inCommand + 8, "State restored", "Restoring the state failed");
 	} else if (mQuit && ::strcmp(inCommand, "quit") == 0)
 	{
-		mDispatcher(mQuit);
+		Dispatch(mQuit);
 	} else
 	{
 		return false;
@@ -152,10 +226,10 @@ TRemoteControl::Tap(int inX, int inY)
 	TInputManager* input = mEmulator->GetInputManager();
 	for (int i = 0; i < 5; i++)
 	{
-		mDispatcher([input, inX, inY]() { input->PenDown((KUInt16) inX, (KUInt16) inY); });
-		std::this_thread::sleep_for(std::chrono::milliseconds(20));
+		if (!Dispatch([input, inX, inY]() { input->PenDown((KUInt16) inX, (KUInt16) inY); }) || !Wait(20))
+			return;
 	}
-	mDispatcher([input]() { input->PenUp(); });
+	Dispatch([input]() { input->PenUp(); });
 }
 
 // -------------------------------------------------------------------------- //
@@ -168,22 +242,28 @@ TRemoteControl::Stroke(const std::vector<int>& inPoints)
 	// 10 ms apart, as a hand would draw.
 	TInputManager* input = mEmulator->GetInputManager();
 	auto sample = [this, input](int inX, int inY) {
-		mDispatcher([input, inX, inY]() { input->PenDown((KUInt16) inX, (KUInt16) inY); });
-		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		return Dispatch([input, inX, inY]() { input->PenDown((KUInt16) inX, (KUInt16) inY); }) && Wait(10);
 	};
-	sample(inPoints[0], inPoints[1]);
+	if (!sample(inPoints[0], inPoints[1]))
+		return;
 	for (size_t i = 2; i + 1 < inPoints.size(); i += 2)
 	{
 		int x0 = inPoints[i - 2], y0 = inPoints[i - 1];
 		int x1 = inPoints[i], y1 = inPoints[i + 1];
-		int steps = std::max(1, std::max(std::abs(x1 - x0), std::abs(y1 - y0)) / 2);
+		int steps = std::max<int>(1, std::max<int>(std::abs(x1 - x0), std::abs(y1 - y0)) / 2);
 		for (int s = 1; s <= steps; s++)
-			sample(x0 + (x1 - x0) * s / steps, y0 + (y1 - y0) * s / steps);
+		{
+			if (!sample(x0 + (x1 - x0) * s / steps, y0 + (y1 - y0) * s / steps))
+				return;
+		}
 	}
 	// rest a moment at the end, then lift
 	for (int i = 0; i < 3; i++)
-		sample(inPoints[inPoints.size() - 2], inPoints[inPoints.size() - 1]);
-	mDispatcher([input]() { input->PenUp(); });
+	{
+		if (!sample(inPoints[inPoints.size() - 2], inPoints[inPoints.size() - 1]))
+			return;
+	}
+	Dispatch([input]() { input->PenUp(); });
 }
 
 // -------------------------------------------------------------------------- //
@@ -211,6 +291,20 @@ TRemoteControl::PrintHelp() const
 // -------------------------------------------------------------------------- //
 //  * StartListening( const char* )
 // -------------------------------------------------------------------------- //
+#ifdef _WIN32
+// Windows has no FIFOs in the file system, so there is nothing to listen to.
+bool
+TRemoteControl::StartListening(const char*)
+{
+	mPrinter("Remote control through a named pipe is not supported on Windows");
+	return false;
+}
+
+void
+TRemoteControl::StopListening()
+{
+}
+#else
 bool
 TRemoteControl::StartListening(const char* inPath)
 {
@@ -229,6 +323,17 @@ TRemoteControl::StartListening(const char* inPath)
 	mPipe = ::open(inPath, O_RDWR | O_CLOEXEC);
 	if (mPipe < 0)
 		return false;
+	// Whoever can write to the pipe can write files as us. Check the pipe we
+	// opened, the path may lead somewhere else by now.
+	if (::fstat(mPipe, &st) != 0 || !S_ISFIFO(st.st_mode)
+		|| st.st_uid != ::geteuid() || (st.st_mode & (S_IWGRP | S_IWOTH)) != 0)
+	{
+		mPrinter("The control pipe must be yours, and not writable by others");
+		::close(mPipe);
+		mPipe = -1;
+		return false;
+	}
+	mSync = std::make_shared<SSync>();
 	mListening = true;
 	mListener = std::thread(&TRemoteControl::ListenLoop, this);
 	return true;
@@ -240,6 +345,12 @@ TRemoteControl::StopListening()
 	if (!mListening)
 		return;
 	mListening = false;
+	{
+		// end a sleep, a stroke, or the wait for an action
+		std::lock_guard<std::mutex> lock(mSync->fMutex);
+		mSync->fCancelled = true;
+		mSync->fCondVar.notify_all();
+	}
 	if (mListener.joinable())
 		mListener.join();
 	::close(mPipe);
@@ -267,7 +378,7 @@ TRemoteControl::ListenLoop()
 			continue;
 		line.append(buf, (size_t) n);
 		size_t eol;
-		while ((eol = line.find('\n')) != std::string::npos)
+		while (mListening && (eol = line.find('\n')) != std::string::npos)
 		{
 			std::string command = line.substr(0, eol);
 			line.erase(0, eol + 1);
@@ -278,6 +389,7 @@ TRemoteControl::ListenLoop()
 		}
 	}
 }
+#endif
 
 // -------------------------------------------------------------------------- //
 //  * WriteScreenshot( TScreenManager*, const char* )
@@ -327,12 +439,25 @@ PNGPutChunk(std::vector<KUInt8>& ioOut, const char* inType, const std::vector<KU
 bool
 TRemoteControl::WriteScreenshot(TScreenManager* inScreenManager, const char* inPath)
 {
-	const KUInt8* screen = inScreenManager->GetScreenBuffer();
-	if (screen == nullptr)
+	const KUInt8* buffer = inScreenManager->GetScreenBuffer();
+	if (buffer == nullptr)
 		return false;
-	// 4 bits per pixel, the left pixel in the high nibble, 0 is black
-	const KUInt32 width = inScreenManager->GetScreenWidth();
-	const KUInt32 height = inScreenManager->GetScreenHeight();
+	// 4 bits per pixel, the left pixel in the high nibble, 0 is black.
+	// NewtonOS may rotate the screen meanwhile. The buffer keeps its size, so
+	// copy all of it, and get width and height from one orientation.
+	const KUInt32 portraitWidth = inScreenManager->GetPortraitWidth();
+	const KUInt32 portraitHeight = inScreenManager->GetPortraitHeight();
+	std::vector<KUInt8> screen;
+	TScreenManager::EOrientation orientation;
+	int tries = 0;
+	do
+	{
+		orientation = inScreenManager->GetScreenOrientation();
+		screen.assign(buffer, buffer + portraitWidth * portraitHeight / 2);
+	} while (orientation != inScreenManager->GetScreenOrientation() && ++tries < 10);
+	const bool landscape = (orientation & TScreenManager::kOrientation_LandscapeBit) != 0;
+	const KUInt32 width = landscape ? portraitHeight : portraitWidth;
+	const KUInt32 height = landscape ? portraitWidth : portraitHeight;
 	const KUInt32 srcPitch = width / 2;
 
 	// scanlines, each after its filter type (0, none)
@@ -341,7 +466,7 @@ TRemoteControl::WriteScreenshot(TScreenManager* inScreenManager, const char* inP
 	for (KUInt32 y = 0; y < height; y++)
 	{
 		raw.push_back(0);
-		const KUInt8* row = screen + y * srcPitch;
+		const KUInt8* row = screen.data() + y * srcPitch;
 		for (KUInt32 x = 0; x < width; x++)
 		{
 			KUInt8 nibble = (x & 1) ? (row[x / 2] & 0x0F) : (row[x / 2] >> 4);
@@ -387,12 +512,27 @@ TRemoteControl::WriteScreenshot(TScreenManager* inScreenManager, const char* inP
 	PNGPutChunk(png, "IEND", {});
 
 	// Write a temporary file, then rename it, so a reader never sees half a file.
-	std::string tmp = std::string(inPath) + ".tmp";
-	FILE* f = ::fopen(tmp.c_str(), "wb");
+	// "x" never opens a file, or follows a link, that is already there.
+	std::string tmp;
+	FILE* f = nullptr;
+	for (int i = 0; i < 100 && f == nullptr; i++)
+	{
+		tmp = std::string(inPath) + "." + std::to_string(i) + ".tmp";
+		f = ::fopen(tmp.c_str(), "wbx");
+		if (f == nullptr && errno != EEXIST)
+			return false;
+	}
 	if (f == nullptr)
 		return false;
 	bool ok = ::fwrite(png.data(), 1, png.size(), f) == png.size();
 	ok = (::fclose(f) == 0) && ok;
+#ifdef _WIN32
+	// rename() does not replace a file on Windows
+	if (ok)
+		(void) ::remove(inPath);
+#endif
 	ok = ok && ::rename(tmp.c_str(), inPath) == 0;
+	if (!ok)
+		(void) ::remove(tmp.c_str());
 	return ok;
 }
