@@ -50,8 +50,9 @@ public:
 	/// Returns false if it can't take the action now.
 	using Dispatcher = std::function<bool(Action)>;
 	using Printer = std::function<void(const char*)>;
-	using StateHandler = std::function<bool(const char*)>;
-	using StateQuery = std::function<bool()>;
+	/// Receives the result of a save or restore, on any thread.
+	using StateDone = std::function<void(bool)>;
+	using StateHandler = std::function<bool(const char*, StateDone)>;
 
 	TRemoteControl(TEmulator* inEmulator, TScreenManager* inScreenManager, Printer inPrinter);
 	~TRemoteControl();
@@ -60,14 +61,11 @@ public:
 	void SetDispatcher(Dispatcher inDispatcher) { mDispatcher = std::move(inDispatcher); }
 
 	/// Enables "save path" and "restore path". The handlers run through the
-	/// dispatcher and return true if the request was accepted. The queries are
-	/// called on the thread that runs the commands: is the request still
-	/// pending, and did it succeed?
+	/// dispatcher and return true if the request was accepted. Then they must
+	/// call the StateDone with the result.
 	void
-	SetStateHandlers(StateHandler inSave, StateHandler inRestore, StateQuery inPending, StateQuery inSucceeded)
+	SetStateHandlers(StateHandler inSave, StateHandler inRestore)
 	{
-		mStatePending = std::move(inPending);
-		mStateSucceeded = std::move(inSucceeded);
 		mSaveState = std::move(inSave);
 		mRestoreState = std::move(inRestore);
 	}
@@ -112,6 +110,8 @@ private:
 	/// Sleep. \return false if we stopped listening meanwhile.
 	bool Wait(int inMilliseconds);
 	void TransferState(const StateHandler& inRequest, const char* inPath, const char* inSuccess, const char* inFailure);
+	/// Is the point on the screen? Prints a message if not.
+	bool CheckPoint(long inX, long inY) const;
 	void Tap(int inX, int inY);
 	void Stroke(const std::vector<int>& inPoints);
 	void ListenLoop();
@@ -122,8 +122,6 @@ private:
 	Dispatcher mDispatcher;
 	StateHandler mSaveState;
 	StateHandler mRestoreState;
-	StateQuery mStatePending;
-	StateQuery mStateSucceeded;
 	Action mQuit;
 
 	std::shared_ptr<SSync> mSync;
