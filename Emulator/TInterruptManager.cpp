@@ -1078,16 +1078,20 @@ HostUTCOffset(time_t inTime, bool* outIsDST)
 	struct tm local;
 #ifdef _WIN32
 	gmtime_s(&gm, &inTime);
-	gm.tm_isdst = -1;
 	localtime_s(&local, &inTime);
 #else
 	gmtime_r(&inTime, &gm);
-	gm.tm_isdst = -1;
 	localtime_r(&inTime, &local);
 #endif
 	if (outIsDST)
 		*outIsDST = (local.tm_isdst > 0);
-	return (KSInt32) difftime(mktime(&local), mktime(&gm));
+	// Compare the fields. mktime() would take the UTC time for a local time,
+	// which may be on the other side of a daylight saving change.
+	KSInt32 days = local.tm_yday - gm.tm_yday;
+	if (local.tm_year != gm.tm_year)
+		days = (local.tm_year > gm.tm_year) ? 1 : -1;
+	return ((days * 24 + local.tm_hour - gm.tm_hour) * 60 + local.tm_min - gm.tm_min) * 60
+		+ local.tm_sec - gm.tm_sec;
 }
 
 // -------------------------------------------------------------------------- //
