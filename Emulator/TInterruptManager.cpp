@@ -251,6 +251,8 @@ TInterruptManager::GetRealTimeClock(void) const
 
 // Seconds the Newton's clock runs off the host's, see SetHostClockShift().
 static long sHostClockShift = 0;
+// The user chose the date. The shift may be 0 then, too.
+static bool sHostClockIsSet = false;
 
 // -------------------------------------------------------------------------- //
 //  * SetRealTimeClock( KUInt32 )
@@ -261,7 +263,7 @@ TInterruptManager::SetRealTimeClock(KUInt32 inValue)
 	// The user chose the date. AdjustRealTimeClock in the ROM would set the
 	// RTC to July 1996 at boot if it is earlier, and alarms, which use the RTC,
 	// would no longer match RealClockSeconds().
-	if (sHostClockShift != 0)
+	if (sHostClockIsSet)
 		return;
 
 	mMutex->Lock();
@@ -1111,6 +1113,7 @@ void
 TInterruptManager::SetHostClockShift(long inSeconds)
 {
 	sHostClockShift = inSeconds;
+	sHostClockIsSet = true;
 }
 
 // -------------------------------------------------------------------------- //
@@ -1169,7 +1172,7 @@ TInterruptManager::TransferState(TStream* inStream)
 	inStream->TransferInt32BE(mCalendarDelta);
 	// The user chose the date, see SetRealTimeClock(). The state may be from a
 	// Newton that ran at another date.
-	if (inStream->IsReading() && sHostClockShift != 0)
+	if (inStream->IsReading() && sHostClockIsSet)
 		mCalendarDelta = 0;
 
 	inStream->TransferInt32BE(mAlarmRegister, 0);
