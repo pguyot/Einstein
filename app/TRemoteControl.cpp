@@ -125,6 +125,8 @@ TRemoteControl::Dispatch(Action inAction)
 bool
 TRemoteControl::Wait(int inMilliseconds)
 {
+	if (mWaiter)
+		return mWaiter(inMilliseconds);
 	std::unique_lock<std::mutex> lock(mSync->fMutex);
 	return !mSync->fCondVar.wait_for(lock, std::chrono::milliseconds(inMilliseconds),
 		[this]() { return mSync->fCancelled; });
@@ -202,12 +204,12 @@ TRemoteControl::CheckPoint(int inX, int inY) const
 }
 
 // -------------------------------------------------------------------------- //
-//  * OpenScript( const char* )
+//  * OpenRegularFile( const char* )
 // Only opens regular files: reading a pipe, such as our own control pipe, could
 // block forever, and StopListening() with it.
 // -------------------------------------------------------------------------- //
 static FILE*
-OpenScript(const char* inPath)
+OpenRegularFile(const char* inPath)
 {
 #ifdef _WIN32
 	return std::fopen(inPath, "rb");
@@ -227,26 +229,53 @@ OpenScript(const char* inPath)
 }
 
 // -------------------------------------------------------------------------- //
+//  * ReadRegularFile( const std::string&, std::string& )
+// -------------------------------------------------------------------------- //
+static bool
+ReadRegularFile(const std::string& inPath, std::string& outData)
+{
+	outData.clear();
+	FILE* f = OpenRegularFile(inPath.c_str());
+	if (f == nullptr)
+		return false;
+	char buf[4096];
+	std::size_t n;
+	while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0)
+		outData.append(buf, n);
+	const bool succeeded = std::ferror(f) == 0;
+	std::fclose(f);
+	return succeeded;
+}
+
+// -------------------------------------------------------------------------- //
+//  * InstallFile( const std::string& )
+// Reads the package here, so the UI thread never waits for a file.
+// -------------------------------------------------------------------------- //
+void
+TRemoteControl::InstallFile(const std::string& inPath)
+{
+	auto package = std::make_shared<std::string>();
+	if (!ReadRegularFile(inPath, *package))
+	{
+		Error("Cannot read the package file");
+		return;
+	}
+	TPlatformManager* platform = mEmulator->GetPlatformManager();
+	Dispatch([platform, package]() {
+		platform->InstallPackage(reinterpret_cast<const uint8_t*>(package->data()),
+			static_cast<uint32_t>(package->size()));
+	});
+}
+
+// -------------------------------------------------------------------------- //
 //  * EvalFile( const std::string& )
 // A whole file of NewtonScript, which may span several lines.
 // -------------------------------------------------------------------------- //
 void
 TRemoteControl::EvalFile(const std::string& inPath)
 {
-	FILE* f = OpenScript(inPath.c_str());
-	if (f == nullptr)
-	{
-		Error("Cannot open the NewtonScript file");
-		return;
-	}
 	std::string code;
-	char buf[4096];
-	std::size_t n;
-	while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0)
-		code.append(buf, n);
-	const bool failed = std::ferror(f) != 0;
-	std::fclose(f);
-	if (failed)
+	if (!ReadRegularFile(inPath, code))
 	{
 		Error("Cannot read the NewtonScript file");
 		return;
@@ -263,8 +292,9 @@ TRemoteControl::Execute(std::string_view inCommand)
 {
 	const std::size_t blank = inCommand.find(' ');
 	const std::string_view name = inCommand.substr(0, blank);
-	// The rest of the line, spaces included.
-	const std::string_view rest = (blank == std::string_view::npos) ? std::string_view() : inCommand.substr(blank + 1);
+	// The rest of the line, with the spaces inside.
+	std::string_view rest = (blank == std::string_view::npos) ? std::string_view() : inCommand.substr(blank);
+	rest.remove_prefix(std::min(rest.find_first_not_of(" \t"), rest.size()));
 	std::vector<int> numbers;
 
 	if (name == "ns" || name == "nsfile" || name == "install" || name == "screenshot"
@@ -285,8 +315,7 @@ TRemoteControl::Execute(std::string_view inCommand)
 			EvalFile(argument);
 		} else if (name == "install")
 		{
-			TPlatformManager* platform = mEmulator->GetPlatformManager();
-			Dispatch([platform, argument]() { platform->InstallPackage(argument.c_str()); });
+			InstallFile(argument);
 		} else if (name == "screenshot")
 		{
 			if (mScreenManager->TakeSnapshot(argument) == 0)

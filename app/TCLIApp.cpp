@@ -31,6 +31,7 @@
 #include <chrono>
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -400,6 +401,7 @@ TCLIApp::Run(int argc, char* argv[])
 	mPlatformManager = mEmulator->GetPlatformManager();
 	mRemote = std::make_unique<TRemoteControl>(mEmulator, mScreenManager,
 		[this](K::LogLevel, const char* inLine) { PrintLine(inLine); });
+	mRemote->SetWaiter([this](int inMilliseconds) { return WaitForQuit(inMilliseconds); });
 	mNextStopCount = mEmulator->GetStopCount();
 
 	if (!useMonitor)
@@ -612,6 +614,30 @@ TCLIApp::ThreadEntry(void)
 	}
 	// Quit if the emulator quitted.
 	mQuit = true;
+}
+
+// -------------------------------------------------------------------------- //
+// WaitForQuit( int )
+// Leaves the pipes unread, so the menu loops see why the wait ended.
+// -------------------------------------------------------------------------- //
+bool
+TCLIApp::WaitForQuit(int inMilliseconds)
+{
+	using Clock = std::chrono::steady_clock;
+	const Clock::time_point end = Clock::now() + std::chrono::milliseconds(inMilliseconds);
+	// poll() ignores negative descriptors
+	struct pollfd fds[2] = { { sSignalPipe[0], POLLIN, 0 }, { mCmdPipe[0], POLLIN, 0 } };
+	while (true)
+	{
+		const auto left = std::chrono::ceil<std::chrono::milliseconds>(end - Clock::now()).count();
+		const int ready = ::poll(fds, 2, static_cast<int>(std::max<long long>(left, 0)));
+		if (ready > 0)
+			return false;
+		if (ready == 0)
+			return true;
+		if (errno != EINTR)
+			return false;
+	}
 }
 
 // -------------------------------------------------------------------------- //

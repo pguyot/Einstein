@@ -23,12 +23,15 @@
 #define _TTEMPDIR_H
 
 #include <cstdio>
+#include <cstdlib>
 #include <gtest/gtest.h>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #ifdef _WIN32
 #include <direct.h>
+#include <io.h>
 #else
 #include <sys/stat.h>
 #include <unistd.h>
@@ -44,8 +47,16 @@ public:
 	TTempDir()
 	{
 		const ::testing::TestInfo* test = ::testing::UnitTest::GetInstance()->current_test_info();
-		mPath = ::testing::TempDir() + "einstein_" + test->test_suite_name() + "_" + test->name();
-		(void) MakeDirectory(mPath);
+		mPath = ::testing::TempDir() + "einstein_" + test->test_suite_name() + "_" + test->name() + "_XXXXXX";
+		// A new directory of our own: others may write to the parent.
+#ifdef _WIN32
+		const bool created = ::_mktemp_s(mPath.data(), mPath.size() + 1) == 0 && MakeDirectory(mPath);
+#else
+		const bool created = ::mkdtemp(mPath.data()) != nullptr;
+#endif
+		// Fails the test. The destructor does not run, so nothing gets deleted.
+		if (!created)
+			throw std::runtime_error("cannot create a directory for the test");
 	}
 
 	~TTempDir()

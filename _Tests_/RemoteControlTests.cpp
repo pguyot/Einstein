@@ -217,6 +217,51 @@ TEST_F(RemoteControlTests, ReportsFilesWithTheirSeverity)
 	EXPECT_EQ(mInfos.size(), 1U);
 }
 
+TEST_F(RemoteControlTests, SkipsBlanksBeforeAnArgument)
+{
+	EXPECT_TRUE(mRemote->Execute("screenshot  \t" + mDir.Path("a shot.png")));
+	EXPECT_TRUE(mDir.Exists("a shot.png"));
+	EXPECT_TRUE(TakeErrors().empty());
+	ExpectRefused("screenshot  ");
+	ExpectRefused("install  ");
+}
+
+TEST_F(RemoteControlTests, DispatchesPackagesThatCanBeRead)
+{
+	int dispatched = 0;
+	mRemote->SetDispatcher([&dispatched](TRemoteControl::Action inAction) {
+		dispatched++;
+		inAction();
+		return true;
+	});
+	ExpectRefused(("install " + mDir.Path("missing.pkg")).c_str());
+	EXPECT_EQ(dispatched, 0);
+#if HAVE_MKFIFO
+	// would block without a writer
+	const std::string pipe = mDir.Path("pipe.pkg");
+	ASSERT_EQ(::mkfifo(pipe.c_str(), 0600), 0);
+	ExpectRefused(("install " + pipe).c_str());
+	ExpectRefused(("nsfile " + pipe).c_str());
+	EXPECT_EQ(dispatched, 0);
+#endif
+	const std::string path = mDir.Path("a package.pkg");
+	FILE* file = std::fopen(path.c_str(), "wb");
+	ASSERT_NE(file, nullptr);
+	std::fputs("package0", file);
+	std::fclose(file);
+	EXPECT_TRUE(mRemote->Execute("install  " + path));
+	EXPECT_TRUE(TakeErrors().empty());
+	EXPECT_EQ(dispatched, 1);
+}
+
+TEST_F(RemoteControlTests, WaiterCanEndAStroke)
+{
+	int waits = 0;
+	mRemote->SetWaiter([&waits](int) { return ++waits < 2; });
+	EXPECT_TRUE(mRemote->Execute("stroke 10 10 300 10 300 400"));
+	EXPECT_EQ(waits, 2);
+}
+
 TEST_F(RemoteControlTests, WaitsForStateHandlers)
 {
 	std::string saved;

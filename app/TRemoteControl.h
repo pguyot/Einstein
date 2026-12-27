@@ -77,6 +77,15 @@ public:
 		mRestoreState = std::move(inRestore);
 	}
 
+	/// Replaces the wait of "sleep" and between the points of a stroke. Takes
+	/// milliseconds and returns false if something ended the wait early.
+	using Waiter = std::function<bool(int)>;
+	void
+	SetWaiter(Waiter inWaiter)
+	{
+		mWaiter = std::move(inWaiter);
+	}
+
 	/// Enables "quit".
 	void
 	SetQuitHandler(Action inQuit)
@@ -115,13 +124,14 @@ private:
 	/// Run an action through the dispatcher and wait until it is done.
 	/// \return false if we stopped listening meanwhile.
 	bool Dispatch(Action inAction);
-	/// Sleep. \return false if we stopped listening meanwhile.
+	/// Sleep. \return false if we stopped listening, or the waiter ended it.
 	bool Wait(int inMilliseconds);
 	void TransferState(const StateHandler& inRequest, std::string_view inPath, const char* inSuccess, const char* inFailure);
 	void Info(const char* inMessage) const;
 	void Error(const char* inMessage) const;
 	/// Is the point on the screen? Prints a message if not.
 	bool CheckPoint(int inX, int inY) const;
+	void InstallFile(const std::string& inPath);
 	void EvalFile(const std::string& inPath);
 	void Tap(int inX, int inY);
 	void Stroke(const std::vector<int>& inPoints);
@@ -135,6 +145,7 @@ private:
 	StateHandler mSaveState;
 	StateHandler mRestoreState;
 	Action mQuit;
+	Waiter mWaiter;
 
 	std::shared_ptr<SSync> mSync;
 	int mPipe { -1 };
