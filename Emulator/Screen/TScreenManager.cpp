@@ -65,9 +65,27 @@
 #include "TScreenManager.h"
 
 // ANSI C / C++
+#include <algorithm>
+#include <array>
 #include <bit>
+#include <cerrno>
 #include <cstddef>
-#include <stdlib.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <vector>
+
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <sys/stat.h>
+#include <windows.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 // K
 #include <K/Defines/UByteSex.h>
@@ -122,6 +140,8 @@ TScreenManager::TScreenManager(
 void
 TScreenManager::ChangeScreenSize(int inPortraitWidth, int inPortraitHeight)
 {
+	std::lock_guard<std::mutex> lock(mScreenMutex);
+
 	mPortraitWidth = inPortraitWidth;
 	mPortraitHeight = inPortraitHeight;
 
@@ -307,14 +327,15 @@ TScreenManager::Blit_0(
 	KUInt32 srcRowAddy = inBaseAddy
 		+ (srcTop * inSrcRowBytes)
 		+ (srcLeft * kBitsPerPixel / 8);
+	UpdateScreenRect(inDstRect);
+
+	std::unique_lock<std::mutex> lock(mScreenMutex);
 	KUInt8* dstPixelsRow = mScreenBuffer
 		+ (inDstRect->fTop * dstRowBytes)
 		+ (dstLeft * kBitsPerPixel / 8);
 	KUInt32 srcWidthInBytes = (srcRight - srcLeft)
 		* kBitsPerPixel / 8;
 	KUInt32 chunk;
-
-	UpdateScreenRect(inDstRect);
 
 	if (srcWidthInBytes <= 4)
 	{
@@ -398,6 +419,8 @@ TScreenManager::Blit_0(
 			dstPixelsRow += dstRowBytes;
 		}
 	}
+
+	lock.unlock();
 
 	// Tell the implementation that the screen was updated.
 	UpdateScreenRect(inDstRect);
@@ -444,6 +467,7 @@ TScreenManager::Blit_90(
 	KUInt32 srcRowAddy = inBaseAddy
 		+ (srcTop * inSrcRowBytes)
 		+ (srcLeft * kBitsPerPixel / 8);
+	std::unique_lock<std::mutex> lock(mScreenMutex);
 	KUInt8* dstPixelsRow = mScreenBuffer
 		+ (inDstRect->fTop * dstRowBytes)
 		+ (dstLeft * kBitsPerPixel / 8);
@@ -533,6 +557,8 @@ TScreenManager::Blit_90(
 			dstPixelsRow += dstRowBytes;
 		}
 	}
+
+	lock.unlock();
 
 	// Tell the implementation that the screen was updated.
 	UpdateScreenRect(inDstRect);
@@ -580,6 +606,7 @@ TScreenManager::Blit_180(
 	KUInt32 srcRowAddy = inBaseAddy
 		+ (srcTop * inSrcRowBytes)
 		+ (srcLeft * kBitsPerPixel / 8);
+	std::unique_lock<std::mutex> lock(mScreenMutex);
 	KUInt8* dstPixelsRow = mScreenBuffer
 		+ ((mPhysicalHeight - inDstRect->fTop - 1) * dstRowBytes)
 		+ ((mPhysicalWidth - dstLeft) * kBitsPerPixel / 8);
@@ -678,6 +705,8 @@ TScreenManager::Blit_180(
 		}
 	}
 
+	lock.unlock();
+
 	// Tell the implementation that the screen was updated.
 	SRect theDstRect;
 	theDstRect.fTop = mPhysicalHeight - inDstRect->fBottom;
@@ -728,6 +757,7 @@ TScreenManager::Blit_270(
 	KUInt32 srcRowAddy = inBaseAddy
 		+ (srcTop * inSrcRowBytes)
 		+ (srcLeft * kBitsPerPixel / 8);
+	std::unique_lock<std::mutex> lock(mScreenMutex);
 	KUInt8* dstPixelsRow = mScreenBuffer
 		+ (inDstRect->fTop * dstRowBytes)
 		+ (dstLeft * kBitsPerPixel / 8);
@@ -818,6 +848,8 @@ TScreenManager::Blit_270(
 		}
 	}
 
+	lock.unlock();
+
 	// Tell the implementation that the screen was updated.
 	UpdateScreenRect(inDstRect);
 }
@@ -880,7 +912,10 @@ TScreenManager::TransferState(TStream* inStream)
 
 	// Screen pixel buffer
 	KUInt32 count = mPortraitWidth * mPortraitHeight * kBitsPerPixel / 8;
-	inStream->Transfer(mScreenBuffer, &count);
+	{
+		std::lock_guard<std::mutex> lock(mScreenMutex);
+		inStream->Transfer(mScreenBuffer, &count);
+	}
 
 	ContrastChanged(mContrast);
 	BacklightChanged(mBacklight);
@@ -1119,10 +1154,192 @@ KUInt8 TScreenManager::mFontData[128][13] = {
 	{ 0x00, 0x7F, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x7f, 0x00, 0x00 }, // DEL
 };
 
-int
-TScreenManager::TakeSnapshot(const std::string& /*filename*/)
+// -------------------------------------------------------------------------- //
+// PNG
+// The image is not compressed (stored deflate blocks), so no library is needed.
+// -------------------------------------------------------------------------- //
+
+/// CRC-32 of IEEE 802.3, which PNG uses.
+static constexpr auto kPNGCRCTable = []() {
+	std::array<uint32_t, 256> table {};
+	for (uint32_t n = 0; n < 256; n++)
+	{
+		uint32_t c = n;
+		for (int k = 0; k < 8; k++)
+			c = (c & 1) ? 0xEDB88320U ^ (c >> 1) : c >> 1;
+		table[n] = c;
+	}
+	return table;
+}();
+
+static void
+PNGPutBE32(std::vector<uint8_t>& ioOut, uint32_t inValue)
 {
-	return 0;
+	for (int shift = 24; shift >= 0; shift -= 8)
+		ioOut.push_back(static_cast<uint8_t>(inValue >> shift));
+}
+
+static void
+PNGPutChunk(std::vector<uint8_t>& ioOut, const char* inType, const std::vector<uint8_t>& inData)
+{
+	PNGPutBE32(ioOut, static_cast<uint32_t>(inData.size()));
+	const std::size_t start = ioOut.size();
+	ioOut.insert(ioOut.end(), inType, inType + 4);
+	ioOut.insert(ioOut.end(), inData.begin(), inData.end());
+	uint32_t crc = 0xFFFFFFFFU;
+	for (std::size_t i = start; i < ioOut.size(); i++)
+		crc = kPNGCRCTable[(crc ^ ioOut[i]) & 0xFF] ^ (crc >> 8);
+	PNGPutBE32(ioOut, crc ^ 0xFFFFFFFFU);
+}
+
+/// inScanlines holds the filter type (0) and the 8-bit gray pixels of each row.
+static std::vector<uint8_t>
+MakeGrayscalePNG(uint32_t inWidth, uint32_t inHeight, const std::vector<uint8_t>& inScanlines)
+{
+	std::vector<uint8_t> zlib = { 0x78, 0x01 };
+	uint32_t adlerA = 1, adlerB = 0;
+	std::size_t pos = 0;
+	do
+	{
+		const std::size_t len = std::min<std::size_t>(65535, inScanlines.size() - pos);
+		const bool last = (pos + len == inScanlines.size());
+		zlib.push_back(last ? 1 : 0);
+		zlib.push_back(static_cast<uint8_t>(len));
+		zlib.push_back(static_cast<uint8_t>(len >> 8));
+		zlib.push_back(static_cast<uint8_t>(~len));
+		zlib.push_back(static_cast<uint8_t>(~len >> 8));
+		for (std::size_t i = 0; i < len; i++)
+		{
+			const uint8_t b = inScanlines[pos + i];
+			zlib.push_back(b);
+			adlerA = (adlerA + b) % 65521;
+			adlerB = (adlerB + adlerA) % 65521;
+		}
+		pos += len;
+	} while (pos < inScanlines.size());
+	PNGPutBE32(zlib, (adlerB << 16) | adlerA);
+
+	std::vector<uint8_t> ihdr;
+	PNGPutBE32(ihdr, inWidth);
+	PNGPutBE32(ihdr, inHeight);
+	// 8 bits, grayscale, deflate, adaptive filtering, no interlace
+	ihdr.insert(ihdr.end(), { 8, 0, 0, 0, 0 });
+
+	std::vector<uint8_t> png = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n' };
+	PNGPutChunk(png, "IHDR", ihdr);
+	PNGPutChunk(png, "IDAT", zlib);
+	PNGPutChunk(png, "IEND", {});
+	return png;
+}
+
+#ifdef _WIN32
+static std::wstring
+WidePath(const std::string& inPath)
+{
+	const int size = ::MultiByteToWideChar(CP_UTF8, 0, inPath.c_str(), -1, nullptr, 0);
+	std::wstring wide(size > 0 ? size : 1, L'\0');
+	(void) ::MultiByteToWideChar(CP_UTF8, 0, inPath.c_str(), -1, wide.data(), size);
+	return wide;
+}
+#endif
+
+/// Create a file for writing. Never opens a file, or follows a link, that is
+/// already there. fopen()'s "x" does this too, but not in msvcrt.dll.
+static FILE*
+CreateNewFile(const std::string& inPath)
+{
+#ifdef _WIN32
+	const int fd = ::_wopen(WidePath(inPath).c_str(),
+		_O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY, _S_IREAD | _S_IWRITE);
+	if (fd < 0)
+		return nullptr;
+	FILE* file = ::_fdopen(fd, "wb");
+	if (file == nullptr)
+		::_close(fd);
+#else
+	const int fd = ::open(inPath.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+	if (fd < 0)
+		return nullptr;
+	FILE* file = ::fdopen(fd, "wb");
+	if (file == nullptr)
+		::close(fd);
+#endif
+	return file;
+}
+
+static bool
+ReplaceFile(const std::string& inFrom, const std::string& inTo)
+{
+#ifdef _WIN32
+	return ::MoveFileExW(WidePath(inFrom).c_str(), WidePath(inTo).c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+	return std::rename(inFrom.c_str(), inTo.c_str()) == 0;
+#endif
+}
+
+static void
+DeleteFileAt(const std::string& inPath)
+{
+#ifdef _WIN32
+	(void) ::DeleteFileW(WidePath(inPath).c_str());
+#else
+	(void) ::unlink(inPath.c_str());
+#endif
+}
+
+// -------------------------------------------------------------------------- //
+//  * TakeSnapshot( const std::string& ) const
+// -------------------------------------------------------------------------- //
+int
+TScreenManager::TakeSnapshot(const std::string& inPath) const
+{
+	static_assert(kBitsPerPixel == 4, "TakeSnapshot() expects 16 grays");
+
+	// Only copy the screen while we hold the mutex.
+	std::vector<uint8_t> screen;
+	uint32_t width, height;
+	{
+		std::lock_guard<std::mutex> lock(mScreenMutex);
+		if (mScreenBuffer == nullptr)
+			return -1;
+		width = GetActualScreenWidth();
+		height = GetActualScreenHeight();
+		screen.assign(mScreenBuffer, mScreenBuffer + width * height / 2);
+	}
+
+	// The left pixel is in the high nibble, 0 is black.
+	std::vector<uint8_t> scanlines;
+	scanlines.reserve((width + 1) * height);
+	for (uint32_t y = 0; y < height; y++)
+	{
+		scanlines.push_back(0);
+		const uint8_t* row = screen.data() + y * (width / 2);
+		for (uint32_t x = 0; x < width; x++)
+		{
+			const uint8_t gray = (x & 1) ? (row[x / 2] & 0x0F) : (row[x / 2] >> 4);
+			scanlines.push_back(static_cast<uint8_t>(gray * 17));
+		}
+	}
+	const std::vector<uint8_t> png = MakeGrayscalePNG(width, height, scanlines);
+
+	// Write a temporary file, then rename it, so a reader never sees half a file.
+	std::string tmp;
+	FILE* file = nullptr;
+	for (int i = 0; i < 100 && file == nullptr; i++)
+	{
+		tmp = inPath + "." + std::to_string(i) + ".tmp";
+		file = CreateNewFile(tmp);
+		if (file == nullptr && errno != EEXIST)
+			return -1;
+	}
+	if (file == nullptr)
+		return -1;
+	bool ok = std::fwrite(png.data(), 1, png.size(), file) == png.size();
+	ok = (std::fclose(file) == 0) && ok;
+	ok = ok && ReplaceFile(tmp, inPath);
+	if (!ok)
+		DeleteFileAt(tmp);
+	return ok ? 0 : -1;
 }
 
 // ======================================================================= //

@@ -138,11 +138,6 @@ public:
 
 	Fl_Widget* GetWidget();
 
-	///
-	/// Take a screenshot and save it to a png file
-	///
-	virtual int TakeSnapshot(const std::string& filename) override;
-
 private:
 	///
 	/// Constructeur par copie volontairement indisponible.

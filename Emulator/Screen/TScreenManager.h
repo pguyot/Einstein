@@ -26,6 +26,8 @@
 
 #include <K/Defines/KDefinitions.h>
 
+#include <atomic>
+#include <mutex>
 #include <string>
 
 class TMemory;
@@ -184,7 +186,10 @@ public:
 	{
 		if (mScreenOrientation != inOrientation)
 		{
-			mScreenOrientation = inOrientation;
+			{
+				std::lock_guard<std::mutex> lock(mScreenMutex);
+				mScreenOrientation = inOrientation;
+			}
 			ScreenOrientationChanged(inOrientation);
 		}
 	}
@@ -424,9 +429,13 @@ public:
 	void OverlayPrintProgress(KSInt32 y, KUInt32 percent);
 
 	///
-	/// Take a screenshot and save it to a png file
+	/// Take a screenshot and save it to an 8-bit grayscale PNG file. Can be
+	/// called from any thread.
 	///
-	virtual int TakeSnapshot(const std::string& filename);
+	/// \param inPath	path of the file, in UTF-8. An existing file is replaced.
+	/// \return 0, or -1 if the file could not be written.
+	///
+	int TakeSnapshot(const std::string& inPath) const;
 
 protected:
 	///
@@ -536,8 +545,13 @@ private:
 	/// Whether screen is landscape.
 	bool mScreenIsLandscape { false };
 
+	/// Held while the screen buffer, its size, or the orientation change, and
+	/// while TakeSnapshot() copies them. Never held during a callback to the
+	/// front end.
+	mutable std::mutex mScreenMutex;
+
 	/// Current screen orientation.
-	EOrientation mScreenOrientation { kOrientation_Default };
+	std::atomic<EOrientation> mScreenOrientation { kOrientation_Default };
 
 	/// Current screen contrast.
 	KUInt32 mContrast { (KUInt32) kDefaultContrast };
