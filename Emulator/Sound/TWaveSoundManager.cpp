@@ -32,7 +32,6 @@
 // K
 #include <K/Defines/UByteSex.h>
 #include <K/Misc/TCircleBuffer.h>
-#include <K/Threads/TMutex.h>
 
 // Einstein.
 #include "Emulator/TMemory.h"
@@ -53,17 +52,16 @@ TWaveSoundManager::TWaveSoundManager(void/* = nullptr */) :
 		nextAvailable(0),
 		isPlaying(false),
 		volume(32768),
-		mutex(0L),
 		doneEvent(0L),
 		doneThread(0L),
 		quitDoneThread(false)
 {
-	mutex = new TMutex();
 	K_LOG_TRACE(Einstein::Log::Sound, "v WAVE constructor");
-	mutex->Lock();
-	for (int i = 0; i < NWaveBuffer; i++)
-		initWaveBuffer(i);
-	mutex->Unlock();
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		for (int i = 0; i < NWaveBuffer; i++)
+			initWaveBuffer(i);
+	}
 	doneEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 	doneThread = new std::thread(&TWaveSoundManager::doneThreadEntry, this);
 	K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE constructor");
@@ -82,16 +80,15 @@ TWaveSoundManager::~TWaveSoundManager(void)
 	doneThread->join();
 	delete doneThread;
 
-	mutex->Lock();
-	for (int i = 0; i < NWaveBuffer; i++)
-		freeWaveBuffer(i);
-	mutex->Unlock();
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		for (int i = 0; i < NWaveBuffer; i++)
+			freeWaveBuffer(i);
+	}
 
 	if (waveOut)
 		waveOutClose(waveOut);
 	CloseHandle(doneEvent);
-
-	delete mutex;
 
 	K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE destructor");
 }
@@ -112,50 +109,48 @@ TWaveSoundManager::ScheduleOutputBuffer(KUInt32 inBufferAddr, KUInt32 inSize)
 
 	K_LOG_TRACE(Einstein::Log::Sound, "v WAVE schedule %d bytes", inSize);
 
-	mutex->Lock();
-
-	// find an available buffer
-	if (wb[nextAvailable].state != available)
 	{
-		K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE schedule (no available buffer)");
-		mutex->Unlock();
-		return;
-	}
+		std::lock_guard<std::mutex> lock(mutex);
 
-	if (!waveOut)
-	{
-		openWaveOut();
-		if (!waveOut)
+		// find an available buffer
+		if (wb[nextAvailable].state != available)
 		{
-			K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE schedule (no available audio device)");
-			mutex->Unlock();
+			K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE schedule (no available buffer)");
 			return;
 		}
-	}
 
-	// now fill the available buffer
-	int thisBuffer = nextAvailable;
-	nextAvailable = next(nextAvailable);
-
-	fillWaveBuffer(thisBuffer, inBufferAddr, inSize);
-
-	if (!OutputIsRunning())
-	{
-		playNext = thisBuffer;
-	} else
-	{
-		while (wb[playNext].state == pending)
+		if (!waveOut)
 		{
-			sendWaveBuffer(playNext);
+			openWaveOut();
+			if (!waveOut)
+			{
+				K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE schedule (no available audio device)");
+				return;
+			}
+		}
+
+		// now fill the available buffer
+		int thisBuffer = nextAvailable;
+		nextAvailable = next(nextAvailable);
+
+		fillWaveBuffer(thisBuffer, inBufferAddr, inSize);
+
+		if (!OutputIsRunning())
+		{
+			playNext = thisBuffer;
+		} else
+		{
+			while (wb[playNext].state == pending)
+			{
+				sendWaveBuffer(playNext);
+			}
+		}
+
+		if (wb[nextAvailable].state == available)
+		{
+			RaiseOutputInterrupt();
 		}
 	}
-
-	if (wb[nextAvailable].state == available)
-	{
-		RaiseOutputInterrupt();
-	}
-
-	mutex->Unlock();
 
 	K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE schedule %d bytes", inSize);
 }
@@ -168,21 +163,20 @@ TWaveSoundManager::StartOutput(void)
 {
 	K_LOG_TRACE(Einstein::Log::Sound, "v WAVE start");
 
-	mutex->Lock();
-
-	if (playNext == -1)
 	{
-		K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE start (nothing to play)");
-		mutex->Unlock();
-		return;
-	}
+		std::lock_guard<std::mutex> lock(mutex);
 
-	while (wb[playNext].state == pending)
-	{
-		sendWaveBuffer(playNext);
-	}
+		if (playNext == -1)
+		{
+			K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE start (nothing to play)");
+			return;
+		}
 
-	mutex->Unlock();
+		while (wb[playNext].state == pending)
+		{
+			sendWaveBuffer(playNext);
+		}
+	}
 
 	K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE start");
 }
@@ -195,22 +189,22 @@ TWaveSoundManager::StopOutput(void)
 {
 	K_LOG_TRACE(Einstein::Log::Sound, "v WAVE stop");
 
-	mutex->Lock();
-
-	// Nothing waits for the done thread here, so the mutex can be held.
-	if (waveOut)
-		waveOutReset(waveOut);
-
-	for (int i = 0; i < NWaveBuffer; i++)
 	{
-		WaveBuffer& b = wb[i];
-		if (waveOut && (b.waveHdr.dwFlags & WHDR_PREPARED))
-			waveOutUnprepareHeader(waveOut, &b.waveHdr, sizeof(b.waveHdr));
-		b.state = available;
-	}
-	isPlaying = false;
+		std::lock_guard<std::mutex> lock(mutex);
 
-	mutex->Unlock();
+		// Nothing waits for the done thread here, so the mutex can be held.
+		if (waveOut)
+			waveOutReset(waveOut);
+
+		for (int i = 0; i < NWaveBuffer; i++)
+		{
+			WaveBuffer& b = wb[i];
+			if (waveOut && (b.waveHdr.dwFlags & WHDR_PREPARED))
+				waveOutUnprepareHeader(waveOut, &b.waveHdr, sizeof(b.waveHdr));
+			b.state = available;
+		}
+		isPlaying = false;
+	}
 
 	K_LOG_TRACE(Einstein::Log::Sound, "^ WAVE stop");
 }
@@ -242,7 +236,7 @@ TWaveSoundManager::doneThreadEntry()
 		WaitForSingleObject(doneEvent, INFINITE);
 		if (quitDoneThread)
 			break;
-		mutex->Lock();
+		std::lock_guard<std::mutex> lock(mutex);
 		// Oldest buffer first: the one after the next buffer to fill.
 		for (int k = 0; k < NWaveBuffer; k++)
 		{
@@ -250,7 +244,6 @@ TWaveSoundManager::doneThreadEntry()
 			if (wb[ix].state == playing && (wb[ix].waveHdr.dwFlags & WHDR_DONE))
 				bufferDone(ix);
 		}
-		mutex->Unlock();
 	}
 }
 
