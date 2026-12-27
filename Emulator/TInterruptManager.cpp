@@ -1096,8 +1096,8 @@ HostUTCOffset(time_t inTime, bool* outIsDST)
 KUInt32
 TInterruptManager::GetHostLocalTime(void)
 {
-	time_t t = time(NULL);
-	return (KUInt32) (t + sHostClockShift + HostUTCOffset(t, nullptr) + kEpochInNewtonBase);
+	time_t t = time(NULL) + sHostClockShift;
+	return (KUInt32) (t + HostUTCOffset(t, nullptr) + kEpochInNewtonBase);
 }
 
 // -------------------------------------------------------------------------- //
@@ -1125,7 +1125,7 @@ void
 TInterruptManager::GetHostTimeZone(KSInt32& outGMTOffset, KSInt32& outDSTOffset)
 {
 	bool isDST = false;
-	KSInt32 theOffset = HostUTCOffset(time(NULL), &isDST);
+	KSInt32 theOffset = HostUTCOffset(time(NULL) + sHostClockShift, &isDST);
 	outDSTOffset = isDST ? 3600 : 0;
 	outGMTOffset = theOffset - outDSTOffset;
 }
@@ -1163,6 +1163,10 @@ TInterruptManager::TransferState(TStream* inStream)
 	inStream->TransferInt32BE(mGPIORaised, 0);
 	inStream->TransferInt32BE(mGPIOCtrlReg, 0);
 	inStream->TransferInt32BE(mCalendarDelta);
+	// The user chose the date, see SetRealTimeClock(). The state may be from a
+	// Newton that ran at another date.
+	if (inStream->IsReading() && sHostClockShift != 0)
+		mCalendarDelta = 0;
 
 	inStream->TransferInt32BE(mAlarmRegister, 0);
 	if (inStream->IsReading() || inStream->IsResetting())
