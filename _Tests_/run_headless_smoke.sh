@@ -104,6 +104,22 @@ run_rom_smoke() {
 		"quit\n" \
 		env -u EINSTEIN_HOME "$EINSTEIN_BIN" --audio=null --screen=null --restore="$work_dir/state.bin" "$work_dir"
 
+	echo "==> [$label] Tap -> sleep -> screenshot -> quit"
+	run_with_timeout "$label" "Tap -> sleep -> screenshot -> quit" "$work_dir/remote.log" \
+		"tap 010 020\nsleep 100\nscreenshot $work_dir/screen.png\ntap 9999 0\nquit\n" \
+		env -u EINSTEIN_HOME "$EINSTEIN_BIN" --audio=null --screen=null "$work_dir"
+	if ! python3 "$SCRIPT_DIR/check_png.py" "$work_dir/screen.png"; then
+		echo "ERROR: [$label] the screenshot is not a valid PNG file" >&2
+		cat "$work_dir/remote.log" >&2
+		exit 1
+	fi
+	if ! grep -q "Screenshot saved" "$work_dir/remote.log" \
+		|| [ "$(grep -c "The point is not on the screen" "$work_dir/remote.log")" -ne 1 ]; then
+		echo "ERROR: [$label] unexpected output of the remote commands" >&2
+		cat "$work_dir/remote.log" >&2
+		exit 1
+	fi
+
 	echo "==> [$label] Faceless + SIGTERM"
 	local faceless_log="$work_dir/faceless.log"
 	env -u EINSTEIN_HOME "$EINSTEIN_BIN" --audio=null --screen=null --faceless "$work_dir" > "$faceless_log" 2>&1 &
