@@ -9,6 +9,7 @@
 #include <TargetConditionals.h>
 #define HAVE_PTY (!TARGET_OS_IPHONE)
 #define HAVE_SOCKETS 1
+#define HAVE_MKFIFO 1
 #define HAVE_COREAUDIO 1
 #define HAVE_PULSEAUDIO 0
 #define HAVE_WAVEOUT 0

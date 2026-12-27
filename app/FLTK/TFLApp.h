@@ -35,6 +35,7 @@
 #include <FL/Fl_Widget.H>
 #include <FL/x.H>
 
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -349,7 +350,7 @@ private:
 	TFLSpecialKeys* mSpecialKeys = nullptr;
 	// held while this Einstein runs its machine (Machine.lock in its folder)
 	TFLFileLock* mMachineLock = nullptr;
-	TRemoteControl* mRemote = nullptr; ///< reads commands from the --control pipe
+	std::unique_ptr<TRemoteControl> mRemote; ///< reads commands from the --control pipe
 	// runs the emulator or the monitor, see EmulatorThreadEntry()
 	std::thread* mEmulatorThread = nullptr;
 	int mWindowedX = 150;

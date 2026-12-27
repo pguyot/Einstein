@@ -20,7 +20,7 @@
 #ifndef _TREMOTECONTROL_H
 #define _TREMOTECONTROL_H
 
-#include <K/Defines/KDefinitions.h>
+#include <K/Log/KLog.h>
 
 #include <atomic>
 #include <condition_variable>
@@ -28,7 +28,9 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 class TEmulator;
@@ -49,7 +51,8 @@ public:
 	/// Runs an action on the thread that owns the emulator's input (the UI thread).
 	/// Returns false if it can't take the action now.
 	using Dispatcher = std::function<bool(Action)>;
-	using Printer = std::function<void(const char*)>;
+	/// Shows a message: LogLevel::Error if a command failed, else LogLevel::Info.
+	using Printer = std::function<void(K::LogLevel, const char*)>;
 	/// Receives the result of a save or restore, on any thread.
 	using StateDone = std::function<void(bool)>;
 	using StateHandler = std::function<bool(const char*, StateDone)>;
@@ -58,7 +61,11 @@ public:
 	~TRemoteControl();
 
 	/// By default actions run on the calling thread.
-	void SetDispatcher(Dispatcher inDispatcher) { mDispatcher = std::move(inDispatcher); }
+	void
+	SetDispatcher(Dispatcher inDispatcher)
+	{
+		mDispatcher = std::move(inDispatcher);
+	}
 
 	/// Enables "save path" and "restore path". The handlers run through the
 	/// dispatcher and return true if the request was accepted. Then they must
@@ -71,18 +78,22 @@ public:
 	}
 
 	/// Enables "quit".
-	void SetQuitHandler(Action inQuit) { mQuit = std::move(inQuit); }
+	void
+	SetQuitHandler(Action inQuit)
+	{
+		mQuit = std::move(inQuit);
+	}
 
 	///
 	/// Run a command line.
 	/// \return false if the command is not one of ours.
 	///
-	bool Execute(const char* inCommand);
+	bool Execute(std::string_view inCommand);
 
 	///
 	/// Read commands, one per line, from the named pipe at inPath (created if
 	/// needed) on a thread of our own. The pipe must belong to the user, and
-	/// others must not be able to write to it. Not supported on Windows.
+	/// others must not be able to write to it. Needs HAVE_MKFIFO.
 	///
 	bool StartListening(const char* inPath);
 
@@ -92,9 +103,6 @@ public:
 
 	/// Print the commands.
 	void PrintHelp() const;
-
-	/// Write the screen to inPath as an 8-bit grayscale PNG.
-	static bool WriteScreenshot(TScreenManager* inScreenManager, const char* inPath);
 
 private:
 	/// Shared with the dispatched actions, which may outlive us.
@@ -109,12 +117,16 @@ private:
 	bool Dispatch(Action inAction);
 	/// Sleep. \return false if we stopped listening meanwhile.
 	bool Wait(int inMilliseconds);
-	void TransferState(const StateHandler& inRequest, const char* inPath, const char* inSuccess, const char* inFailure);
+	void TransferState(const StateHandler& inRequest, std::string_view inPath, const char* inSuccess, const char* inFailure);
+	void Info(const char* inMessage) const;
+	void Error(const char* inMessage) const;
 	/// Is the point on the screen? Prints a message if not.
-	bool CheckPoint(long inX, long inY) const;
+	bool CheckPoint(int inX, int inY) const;
+	void EvalFile(const std::string& inPath);
 	void Tap(int inX, int inY);
 	void Stroke(const std::vector<int>& inPoints);
 	void ListenLoop();
+	void ClosePipes();
 
 	TEmulator* mEmulator;
 	TScreenManager* mScreenManager;
@@ -126,9 +138,10 @@ private:
 
 	std::shared_ptr<SSync> mSync;
 	int mPipe { -1 };
+	int mWakeUpPipe[2] { -1, -1 }; ///< ends the poll() in ListenLoop()
 	std::thread mListener;
 	std::atomic<bool> mListening { false };
 };
 
 #endif
-		// _TREMOTECONTROL_H
+// _TREMOTECONTROL_H

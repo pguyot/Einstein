@@ -178,11 +178,11 @@ Developer's Documentation: Basic Ideas, Basic Features, Detailed Class Reference
 #include <K/Defines/KDefinitions.h>
 
 #include "TFLApp.h"
-#include "app/TRemoteControl.h"
 #include "TFLAppUI.h"
 #include "TFLAppWindow.h"
 #include "TFLNE2KImage.h"
 #include "TFLSettingsUI.h"
+#include "app/TRemoteControl.h"
 #if USE_TOOLKIT
 #include "Toolkit/TToolkit.h"
 #endif
@@ -317,6 +317,8 @@ TFLApp::TFLApp(void) = default;
  */
 TFLApp::~TFLApp(void)
 {
+	// it uses the emulator and the screen manager
+	mRemote.reset();
 	delete mEmulator;
 	delete mScreenManager;
 	delete mMonitor;
@@ -563,8 +565,7 @@ TFLApp::EndEmulation()
 	mEmulationEnded = true;
 
 	// no more script commands
-	if (mRemote)
-		mRemote->StopListening();
+	mRemote.reset();
 
 	// if the emulator does not know yet, tell it to wrap things up and quit
 	mEmulator->Quit();
@@ -1815,8 +1816,13 @@ TFLApp::ResizeFromNewton(int w, int h)
 void
 TFLApp::StartRemoteControl(const char* inPath)
 {
-	mRemote = new TRemoteControl(mEmulator, mScreenManager,
-		[](const char* inLine) { K_LOG_INFO(Einstein::Log::App, "%s", inLine); });
+	mRemote = std::make_unique<TRemoteControl>(mEmulator, mScreenManager,
+		[](K::LogLevel inLevel, const char* inLine) {
+			if (inLevel == K::LogLevel::Error)
+				K_LOG_ERROR(Einstein::Log::App, "%s", inLine);
+			else
+				K_LOG_INFO(Einstein::Log::App, "%s", inLine);
+		});
 	mRemote->SetDispatcher([](TRemoteControl::Action inAction) {
 		auto* action = new TRemoteControl::Action(std::move(inAction));
 		int result = Fl::awake([](void* inData) {
@@ -1861,12 +1867,14 @@ HandleArgument(int argc, char** argv, int& i)
 		i += 2;
 		return 2;
 	}
+#if HAVE_MKFIFO
 	if (strcmp(argv[i], "--control") == 0 && i + 1 < argc)
 	{
 		sControlPath = argv[i + 1];
 		i += 2;
 		return 2;
 	}
+#endif
 	if (int consumed = Einstein::Log::HandleArg(argc, argv, i); consumed > 0)
 	{
 		i += consumed;
@@ -1875,6 +1883,12 @@ HandleArgument(int argc, char** argv, int& i)
 	return 0;
 }
 
+#if HAVE_MKFIFO
+#define CONTROL_HELP " --control <named pipe for script commands>\n"
+#else
+#define CONTROL_HELP ""
+#endif
+
 void
 TFLApp::InitFLTK(int argc, char** argv)
 {
@@ -1882,7 +1896,7 @@ TFLApp::InitFLTK(int argc, char** argv)
 	Fl::scheme("gtk+");
 	int i = 1;
 	if (Fl::args(argc, argv, i, HandleArgument) < argc)
-		Fl::error("Options are:\n --machine <uuid or name>\n --control <named pipe for script commands>\n --log-level=<spec> or --log-level <spec>\n --log=<path>, --log <path>, or -l <path> (default: stderr)\n%s", Fl::help);
+		Fl::error("Options are:\n --machine <uuid or name>\n" CONTROL_HELP " --log-level=<spec> or --log-level <spec>\n --log=<path>, --log <path>, or -l <path> (default: stderr)\n%s", Fl::help);
 	Fl::get_system_colors();
 	Fl::use_high_res_GL(1);
 	Fl::visual(FL_RGB);

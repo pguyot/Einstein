@@ -109,6 +109,8 @@ TCLIApp::TCLIApp(void) :
 // -------------------------------------------------------------------------- //
 TCLIApp::~TCLIApp(void)
 {
+	// it uses the emulator and the screen manager
+	mRemote.reset();
 	if (mCmdPipe[0] >= 0)
 	{
 		::close(mCmdPipe[0]);
@@ -396,7 +398,8 @@ TCLIApp::Run(int argc, char* argv[])
 		std::move(mSoundManager), mScreenManager, std::make_unique<TNullNetworkManager>(), ramSize << 16);
 
 	mPlatformManager = mEmulator->GetPlatformManager();
-	mRemote = new TRemoteControl(mEmulator, mScreenManager, [this](const char* inLine) { PrintLine(inLine); });
+	mRemote = std::make_unique<TRemoteControl>(mEmulator, mScreenManager,
+		[this](K::LogLevel, const char* inLine) { PrintLine(inLine); });
 	mNextStopCount = mEmulator->GetStopCount();
 
 	if (!useMonitor)

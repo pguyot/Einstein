@@ -375,6 +375,12 @@ else ()
 	check_include_file( "sys/socket.h" HAVE_SOCKETS )
 endif ()
 
+if ( WIN32 )
+	set( HAVE_MKFIFO 0 )
+else ()
+	check_cxx_symbol_exists( mkfifo "sys/types.h;sys/stat.h" HAVE_MKFIFO )
+endif ()
+
 if ( APPLE )
 	check_include_file( "AudioUnit/AudioUnit.h" HAVE_COREAUDIO )
 else ()
