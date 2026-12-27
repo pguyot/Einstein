@@ -135,6 +135,12 @@ private:
 	void ThreadEntry(void);
 
 	///
+	/// Wait, but only until a signal or the emulator ends the console.
+	/// \return false if one of them did.
+	///
+	bool WaitForQuit(int inMilliseconds);
+
+	///
 	/// Boucle du menu.
 	///
 	void MenuLoop(void);

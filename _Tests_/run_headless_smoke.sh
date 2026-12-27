@@ -120,6 +120,27 @@ run_rom_smoke() {
 		exit 1
 	fi
 
+	echo "==> [$label] SIGTERM during sleep"
+	local sleep_log="$work_dir/sleep.log"
+	# keep stdin open: only the signal may end the sleep
+	env -u EINSTEIN_HOME "$EINSTEIN_BIN" --audio=null --screen=null "$work_dir" \
+		< <(printf "tap 9999 0\nsleep 600000\n"; exec sleep "$SMOKE_TIMEOUT_SEC") > "$sleep_log" 2>&1 &
+	local sleep_pid=$!
+	sleep 2
+	kill -TERM "$sleep_pid"
+	local sleep_tick=0
+	while kill -0 "$sleep_pid" 2>/dev/null; do
+		if [ "$sleep_tick" -ge 100 ]; then
+			echo "ERROR: [$label] SIGTERM did not end a sleep" >&2
+			kill -KILL "$sleep_pid" 2>/dev/null || true
+			cat "$sleep_log" >&2 || true
+			exit 1
+		fi
+		sleep 0.1
+		sleep_tick=$((sleep_tick + 1))
+	done
+	wait "$sleep_pid"
+
 	echo "==> [$label] Faceless + SIGTERM"
 	local faceless_log="$work_dir/faceless.log"
 	env -u EINSTEIN_HOME "$EINSTEIN_BIN" --audio=null --screen=null --faceless "$work_dir" > "$faceless_log" 2>&1 &
