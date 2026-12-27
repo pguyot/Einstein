@@ -199,6 +199,13 @@ The same formulas give the old 2008 values exactly (473,299,200;
 218,799,360; 3,281,990,400), which is a good check when choosing another
 base.
 
+The headless app can run the clock at another date, for software that expires
+(`--clock=YYYY-MM-DD`). The 2024 base can't represent dates before 2006-12-27,
+so for dates before 2008 Einstein goes back to the 1993 base when it starts
+(`TJITGenericPatchManager::UseOriginalTimeBase()`). It also ignores writes to
+the RTC then, so `AdjustRealTimeClock` can't set a date before July 1996 to
+1996.
+
 Also fixed in October 2026: on Windows, the emulated RTC used an epoch 150
 days and one hour off (`kEpochInNewtonBase`, "The MSWindows time is 150 days
 off"). The RTC and `RealClockSeconds()` now share

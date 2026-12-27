@@ -249,12 +249,21 @@ TInterruptManager::GetRealTimeClock(void) const
 	return (KUInt32) (GetHostUTCTime() - mCalendarDelta);
 }
 
+// Seconds the Newton's clock runs off the host's, see SetHostClockShift().
+static long sHostClockShift = 0;
+
 // -------------------------------------------------------------------------- //
 //  * SetRealTimeClock( KUInt32 )
 // -------------------------------------------------------------------------- //
 void
 TInterruptManager::SetRealTimeClock(KUInt32 inValue)
 {
+	// The user chose the date. AdjustRealTimeClock in the ROM would set the
+	// RTC to July 1996 at boot if it is earlier, and alarms, which use the RTC,
+	// would no longer match RealClockSeconds().
+	if (sHostClockShift != 0)
+		return;
+
 	mMutex->Lock();
 
 	// Here the timer is waiting (since we have the mutex).
@@ -1084,8 +1093,6 @@ HostUTCOffset(time_t inTime, bool* outIsDST)
 // -------------------------------------------------------------------------- //
 //  * GetHostLocalTime( void )
 // -------------------------------------------------------------------------- //
-static long sHostClockShift = 0;
-
 KUInt32
 TInterruptManager::GetHostLocalTime(void)
 {
@@ -1094,15 +1101,17 @@ TInterruptManager::GetHostLocalTime(void)
 }
 
 // -------------------------------------------------------------------------- //
-//  * GetHostUTCTime( void )
+//  * SetHostClockShift( long )
 // -------------------------------------------------------------------------- //
-
 void
 TInterruptManager::SetHostClockShift(long inSeconds)
 {
 	sHostClockShift = inSeconds;
 }
 
+// -------------------------------------------------------------------------- //
+//  * GetHostUTCTime( void )
+// -------------------------------------------------------------------------- //
 KUInt32
 TInterruptManager::GetHostUTCTime(void)
 {

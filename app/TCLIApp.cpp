@@ -55,6 +55,7 @@
 #include "Emulator/Sound/TPulseAudioSoundManager.h"
 #endif
 #include "Emulator/TEmulator.h"
+#include "Emulator/JIT/Generic/TJITGenericROMPatch.h"
 #include "Emulator/TInterruptManager.h"
 #include "Emulator/TMemory.h"
 #include "Monitor/TMonitor.h"
@@ -159,6 +160,7 @@ TCLIApp::Run(int argc, char* argv[])
 	const char* defaultMachineString = "717006";
 	const char* theMachineString = nullptr;
 	const char* theRestoreFile = nullptr;
+	bool useOriginalTimeBase = false;
 	const char* theSoundManagerClass = nullptr;
 	const char* theScreenManagerClass = nullptr;
 	const char* theDataPath = ::getenv("EINSTEIN_HOME");
@@ -250,16 +252,32 @@ TCLIApp::Run(int argc, char* argv[])
 			theRestoreFile = argv[indexArgs];
 		} else if (::strncmp(argv[indexArgs], "--clock=", 8) == 0)
 		{
-			// --clock=YYYY-MM-DD: the Newton's clock starts at that date
-			struct tm when = {};
-			if (::sscanf(&argv[indexArgs][8], "%d-%d-%d", &when.tm_year, &when.tm_mon, &when.tm_mday) != 3)
+			// --clock=YYYY-MM-DD: the Newton's clock starts at noon on that date
+			const char* date = &argv[indexArgs][8];
+			int year, month, day, length = 0;
+			// NewtonScript seconds can't represent earlier dates, and the
+			// RTC overflows in February 2040.
+			if (::sscanf(date, "%d-%d-%d%n", &year, &month, &day, &length) != 3
+				|| date[length] != 0 || year < 1977 || year > 2039)
 			{
 				SyntaxError(argv[indexArgs]);
 			}
-			when.tm_year -= 1900;
-			when.tm_mon -= 1;
+			struct tm when = {};
+			when.tm_year = year - 1900;
+			when.tm_mon = month - 1;
+			when.tm_mday = day;
 			when.tm_hour = 12;
-			TInterruptManager::SetHostClockShift((long) (::timegm(&when) - ::time(nullptr)));
+			when.tm_isdst = -1;
+			time_t noon = ::mktime(&when);
+			// mktime() turns February 30 into March 1 or 2
+			if (when.tm_year != year - 1900 || when.tm_mon != month - 1 || when.tm_mday != day)
+			{
+				SyntaxError(argv[indexArgs]);
+			}
+			TInterruptManager::SetHostClockShift((long) (noon - ::time(nullptr)));
+			// The 2024 time base starts at the end of 2006, the original one
+			// ends in January 2010.
+			useOriginalTimeBase = (year < 2008);
 		} else if (::strncmp(argv[indexArgs], "--restore=", 10) == 0)
 		{
 			if (theRestoreFile != nullptr)
@@ -410,6 +428,10 @@ TCLIApp::Run(int argc, char* argv[])
 	}
 	mEmulator = new TEmulator(mROMImage, theFlashPath,
 		std::move(mSoundManager), mScreenManager, std::make_unique<TNullNetworkManager>(), ramSize << 16);
+	if (useOriginalTimeBase)
+	{
+		TJITGenericPatchManager::UseOriginalTimeBase((KUInt32*) mROMImage->GetPointer(), mROMImage->GetROMId());
+	}
 
 	mPlatformManager = mEmulator->GetPlatformManager();
 	mRemote = std::make_unique<TRemoteControl>(mEmulator, mScreenManager,
@@ -1088,7 +1110,7 @@ TCLIApp::Help(void)
 	(void) ::printf(
 		"  --log-level=spec                (e.g. debug, App=trace)\n");
 	(void) ::printf(
-		"  --clock=YYYY-MM-DD              start the Newton's clock at that date (default: now)\n"
+		"  --clock=YYYY-MM-DD              start the Newton's clock at that date, 1977 to 2039 (default: now)\n"
 		"  -r | --restore=restore file     (default to start from scratch)\n");
 	(void) ::printf(
 		"  -m | --machine=machine string   (717006, 737041, 747129)\n");
