@@ -6,6 +6,8 @@
 ![CI Windows (FLTK)](https://github.com/pguyot/Einstein/workflows/CI%20Windows%20%28FLTK%29/badge.svg)
 ![CI Android (SDL)](https://github.com/pguyot/Einstein/workflows/CI%20Android%20%28SDL%29/badge.svg)
 
+[![Screenshot](https://raw.githubusercontent.com/pguyot/Einstein/master/Screenshots/Mac%202015-06-29.png)](https://raw.githubusercontent.com/pguyot/Einstein/master/Screenshots/Mac%202015-06-29.png)
+
 Einstein is supported in different tiers, using CMake as the main build tool,
 and Xcode as additional tool available for macOS and iOS/iPadOS builds:
 
@@ -37,4 +39,13 @@ Click here for [downloads and more information](../../wiki)
 
 To get started, read the [user guide](Documentation/UserGuide.md).
 
-[![Screenshot](https://raw.githubusercontent.com/pguyot/Einstein/master/Screenshots/Mac%202015-06-29.png)](https://raw.githubusercontent.com/pguyot/Einstein/master/Screenshots/Mac%202015-06-29.png)
+## Developer Documentation
+
+- [Building Einstein](BUILDING.md)
+- [Contributing](CONTRIBUTING.md)
+- [Architecture](Documentation/Architecture.md)
+- [Design and Implementation Guidelines](Documentation/Design.md)
+- [Modernization Roadmap](Documentation/Roadmap.md)
+- [Targets and Feature Support](TARGETS.md)
+- [Logging](Documentation/Logging.md)
+- [Agent Instructions](AGENTS.md)
