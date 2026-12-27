@@ -17,3 +17,11 @@ list ( APPEND test_sources
 	_Tests_/UProcessorTests.cpp
 	_Tests_/UProcessorTests.h
 )
+
+list ( APPEND test_sources
+	_Tests_/MonitorStateRequestTests.cpp
+	_Tests_/RemoteControlTests.cpp
+	_Tests_/ScreenSnapshotTests.cpp
+	_Tests_/TTempDir.h
+	${remote_control_sources}
+)
