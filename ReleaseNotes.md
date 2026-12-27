@@ -13,6 +13,10 @@
   offline signing scripts
 - Moved the ownership of the inserted PCMCIA cards to TPCMCIAController to
   improve multi-threaded access
+- Added remote control for scripted tests to the non-Windows FLTK and CLI
+  application
+- Update architecture and design documentation, provide a high level roadmap and
+  add contribution guidelines
 
 # Binary Release v2026.12.12
 
