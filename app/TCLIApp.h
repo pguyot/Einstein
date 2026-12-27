@@ -26,6 +26,7 @@
 
 #include <K/Defines/KDefinitions.h>
 #include <condition_variable>
+#include <memory>
 #include <mutex>
 
 #include "Version.h"
@@ -174,7 +175,7 @@ private:
 	TPlatformManager* mPlatformManager; ///< Reference to the platform manager.
 	TLog* mLog; ///< Log.
 	TMonitor* mMonitor; ///< Monitor.
-	TRemoteControl* mRemote { nullptr }; ///< Commands shared with the windowed app.
+	std::unique_ptr<TRemoteControl> mRemote; ///< Commands shared with the windowed app. Uses mEmulator and mScreenManager.
 	TSymbolList* mSymbolList; ///< List of symbols.
 	bool mQuit; ///< If we should quit.
 	int mCmdPipe[2] { -1, -1 }; ///< Make the command line wait for keyboard an a possible Quit event

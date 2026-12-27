@@ -18,13 +18,20 @@ if ( _FRONTEND_HEADLESS )
 	)
 endif ()
 
+# Commands for scripts. Only these front ends use them (and EinsteinTests).
+set ( remote_control_sources
+	app/TRemoteControl.cpp
+	app/TRemoteControl.h
+)
+if ( _FRONTEND_FLTK OR _FRONTEND_HEADLESS )
+	list ( APPEND app_sources ${remote_control_sources} )
+endif ()
+
 list ( APPEND cmake_sources
 	app/CMakeLists.txt
 )
 
 list ( APPEND common_sources
-	app/TRemoteControl.cpp
-	app/TRemoteControl.h
 	app/TPathHelper.cpp
 	app/TPathHelper.h
 )

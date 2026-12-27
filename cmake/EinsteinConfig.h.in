@@ -3,6 +3,7 @@
 
 #cmakedefine01 HAVE_PTY
 #cmakedefine01 HAVE_SOCKETS
+#cmakedefine01 HAVE_MKFIFO
 #cmakedefine01 HAVE_COREAUDIO
 #cmakedefine01 HAVE_PULSEAUDIO
 #cmakedefine01 HAVE_WAVEOUT
