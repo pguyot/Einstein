@@ -65,6 +65,12 @@ public:
 
 	/// Get patch at a given index.
 	static TJITGenericPatchObject* GetPatchAt(KUInt32 ix);
+
+	/// Count NewtonScript seconds from 1993, as the original ROM does, and not
+	/// from 2024. Needed to run the clock at a date before 2007. Call this when
+	/// the emulator was created, but before it runs: state files check the ROM
+	/// by the checksum it had then.
+	static void UseOriginalTimeBase(KUInt32* inROMPtr, KSInt32 inROMId);
 };
 
 /**
@@ -210,6 +216,9 @@ public:
 
 	/// Patch the ROM word
 	void Apply(KUInt32* ROM, KSInt32 inROMId) override;
+
+	/// Put the original word back
+	void Revert(KUInt32* ROM, KSInt32 inROMId);
 };
 
 /**

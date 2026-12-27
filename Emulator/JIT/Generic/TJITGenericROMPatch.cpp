@@ -221,11 +221,14 @@ T_ROM_PATCH(0x00255578, 0x00253630, 0x00235814, 0x00252168, "RealClockSeconds")
  * after 2^29 seconds (17 years). The time base was 2008-01-01 until 2026; in
  * 2025, alarms set in seconds wrapped to 1993, fired at once, and kept the
  * Newton from going to sleep. The base year will need to be updated in 2040.
+ *
+ * Seconds before 2006-12-27 wrap as well. To run the clock at an earlier date,
+ * UseOriginalTimeBase() goes back to the time base of 1993.
  */
 
 /* Delta from 2024-01-01T00:00:00 to 1993-01-01T00:00:00 (11322 days) */
 
-static const KUInt32 safeIntervalDeltaSeconds = 978220800;
+static KUInt32 safeIntervalDeltaSeconds = 978220800;
 
 /*
  * Adjust seconds values returned to NS layer into safe interval
@@ -259,6 +262,15 @@ TJITGenericPatch timeBase3(0x004DCA14, 0x004F7E68, 0x0047FE3C, 0x004F3C08,
 	newTimeBaseMinutes, "Time base (3/4)");
 TJITGenericPatch timeBase4(0x0030F088, 0x002E9D74, 0x002A2838, 0x0030E608,
 	newTimeBaseSeconds, "Time base (4/4)");
+
+void
+TJITGenericPatchManager::UseOriginalTimeBase(KUInt32* inROMPtr, KSInt32 inROMId)
+{
+	safeIntervalDeltaSeconds = 0;
+	for (TJITGenericPatch* patch : { &timeBase1, &timeBase2, &timeBase3, &timeBase4 })
+		patch->Revert(inROMPtr, inROMId);
+}
+
 TJITGenericPatch ignoreSettingTime(0x0008A20C, 0x0008B458, 0x00086A44, 0x0008A73C,
 	0xe1a0f00e, "Ignore setting time"); // mov pc, lr
 
@@ -446,6 +458,17 @@ TJITGenericPatch::Apply(KUInt32* ROM, KSInt32 inROMId)
 		SetOrigialInstruction(ROM[offset]);
 		ROM[offset] = GetNewInstruction();
 	}
+}
+
+/**
+ \brief Put the original word back, if the patch was applied.
+ */
+void
+TJITGenericPatch::Revert(KUInt32* ROM, KSInt32 inROMId)
+{
+	KUInt32 offset = GetOffsetInROM(inROMId);
+	if (offset != kROMPatchVoid && ROM[offset] == GetNewInstruction())
+		ROM[offset] = GetOriginalInstruction();
 }
 
 // ========================================================================== //
