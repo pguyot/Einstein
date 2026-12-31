@@ -26,6 +26,12 @@
 
 #include "Emulator/JIT/TJITStatistics.h"
 
+@interface iEinsteinAppDelegate ()
+- (void)viewControllerDidConnect:(iEinsteinViewController*)inViewController;
+- (void)emulatorWillResignActive;
+- (void)emulatorDidBecomeActive;
+@end
+
 @implementation iEinsteinAppDelegate
 
 #ifdef USE_STORYBOARDS
@@ -58,13 +64,24 @@
 	//[self setAutoRotate:[defaults boolForKey:@"auto_rotate"]];
 
 #ifdef USE_STORYBOARDS
-	// When using Storyboards, we get back a full heirarchy, so no need to add it
-	// to the veiwe and make it visible.
-	viewController = (iEinsteinViewController*) self.window.rootViewController;
+	// With storyboards, the scene delegate gets the window and the view
+	// controller once the scene connects, and then calls
+	// -viewControllerDidConnect:. Nothing to do here yet.
 #else
 	[window addSubview:[viewController view]];
 	[window makeKeyAndVisible];
+	[self viewControllerDidConnect:viewController];
+	[viewController initEmulator];
 #endif
+
+	return YES;
+}
+
+// Called once the view controller exists: from -application:didFinishLaunchingWithOptions:
+// with NIBs, from the scene delegate with storyboards.
+- (void)viewControllerDidConnect:(iEinsteinViewController*)inViewController
+{
+	viewController = inViewController;
 
 	NSUserDefaults* prefs = [NSUserDefaults standardUserDefaults];
 	bool clearFlash = [(NSNumber*) [prefs objectForKey:@"clear_flash_ram"] boolValue];
@@ -78,22 +95,28 @@
 		// Pop up a dialog making sure that the user really wants to that!
 		[viewController verifyDeleteFlashRAM:4];
 	}
-
-#ifndef USE_STORYBOARDS
-	// When using storyboards, we can't init the emulator until the view heirarchy
-	// is fully built.  Do it in the iEinsteinViewController.
-	[viewController initEmulator];
-#endif
-
-	return YES;
+	// With storyboards, we can't init the emulator until the view hierarchy
+	// is fully built. iEinsteinViewController does it.
 }
 
 - (void)applicationWillResignActive:(UIApplication*)application
 {
-	[viewController stopEmulator];
+	// Only called in the NIB build; the scene delegate calls -emulatorWillResignActive.
+	[self emulatorWillResignActive];
 }
 
 - (void)applicationDidBecomeActive:(UIApplication*)application
+{
+	// Only called in the NIB build; the scene delegate calls -emulatorDidBecomeActive.
+	[self emulatorDidBecomeActive];
+}
+
+- (void)emulatorWillResignActive
+{
+	[viewController stopEmulator];
+}
+
+- (void)emulatorDidBecomeActive
 {
 	if (![viewController allResourcesFound])
 		return;
@@ -164,3 +187,33 @@
 }
 
 @end
+
+#ifdef USE_STORYBOARDS
+@implementation iEinsteinSceneDelegate
+
+- (iEinsteinAppDelegate*)appDelegate
+{
+	return (iEinsteinAppDelegate*) UIApplication.sharedApplication.delegate;
+}
+
+- (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session options:(UISceneConnectionOptions*)connectionOptions
+{
+	// UIKit has already loaded the storyboard into self.window.
+	iEinsteinViewController* viewController = (iEinsteinViewController*) self.window.rootViewController;
+	iEinsteinAppDelegate* appDelegate = [self appDelegate];
+	appDelegate.window = self.window;
+	[appDelegate viewControllerDidConnect:viewController];
+}
+
+- (void)sceneWillResignActive:(UIScene*)scene
+{
+	[[self appDelegate] emulatorWillResignActive];
+}
+
+- (void)sceneDidBecomeActive:(UIScene*)scene
+{
+	[[self appDelegate] emulatorDidBecomeActive];
+}
+
+@end
+#endif
