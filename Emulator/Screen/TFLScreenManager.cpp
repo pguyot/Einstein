@@ -828,8 +828,8 @@ TFLScreenManager::UpdateScreenRect(SRect* inUpdateRect)
 		if (top < 0)
 			top = 0;
 		bottom = inUpdateRect->fBottom;
-		if (bottom >= mWidget->getRGBHeight())
-			bottom = mWidget->getRGBHeight() - 1;
+		if (bottom > mWidget->getRGBHeight())
+			bottom = mWidget->getRGBHeight();
 		if (top > bottom)
 			return;
 		height = bottom - top;
@@ -838,8 +838,8 @@ TFLScreenManager::UpdateScreenRect(SRect* inUpdateRect)
 		if (left < 0)
 			left = 0;
 		right = inUpdateRect->fRight;
-		if (right >= mWidget->getRGBWidth())
-			right = mWidget->getRGBWidth() - 1;
+		if (right > mWidget->getRGBWidth())
+			right = mWidget->getRGBWidth();
 		if (left > right)
 			return;
 		width = right - left;
