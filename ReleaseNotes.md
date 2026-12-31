@@ -6,6 +6,7 @@
   signed going forward (signing is offline and manual, if a signature is
   missing, please create an issue)
 - Allow setting the file paths of the ROM and flash images for the SDL app
+- FLTK: the last row of the screen is redrawn when only part of the screen changes
 
 ## Developer Release Notes
 
