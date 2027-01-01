@@ -26,6 +26,7 @@
 #include <arpa/inet.h>
 #include <chrono>
 #include <cstring>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <string>
 #include <sys/socket.h>
@@ -66,6 +67,7 @@ protected:
 		sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK); // any free port
 		ASSERT_EQ(::bind(mListener, (struct sockaddr*) &sa, sizeof(sa)), 0);
 		ASSERT_EQ(::listen(mListener, 1), 0);
+		ASSERT_EQ(::fcntl(mListener, F_SETFL, O_NONBLOCK), 0);
 		socklen_t len = sizeof(sa);
 		ASSERT_EQ(::getsockname(mListener, (struct sockaddr*) &sa, &len), 0);
 		mServerPort = ntohs(sa.sin_port);
@@ -92,14 +94,21 @@ protected:
 		mAck = Get32(frame, kTCPHeader + 4) + 1;
 		NewtonSends(kACK);
 
-		// The host has connected, so this does not wait.
-		mServer = ::accept(mListener, nullptr, nullptr);
-		ASSERT_GE(mServer, 0);
+		ASSERT_TRUE(TickUntil([&] {
+			mServer = ::accept(mListener, nullptr, nullptr);
+			return mServer >= 0;
+		}));
 
 		NewtonSends(kACK, inFirstData);
 		mSeq += (KUInt32) inFirstData.size();
-		std::string got(inFirstData.size(), 0);
-		ASSERT_EQ(::recv(mServer, &got[0], got.size(), MSG_WAITALL), (ssize_t) got.size());
+		std::string got;
+		EXPECT_TRUE(TickUntil([&] {
+			char buf[256];
+			auto n = ::recv(mServer, buf, sizeof(buf), MSG_DONTWAIT);
+			if (n > 0)
+				got.append(buf, n);
+			return got.size() >= inFirstData.size();
+		}));
 		ASSERT_EQ(got, inFirstData);
 	}
 
@@ -181,21 +190,30 @@ private:
 		EXPECT_EQ(mNet.SendPacket(frame.data(), (KUInt32) frame.size()), 0);
 	}
 
-	/// Ticks as the Newton's driver does until a frame is there. The limit is
+	/// Ticks as the Newton's driver does until inDone is true. The limit is
 	/// only for a connection that hangs.
-	/// \return false if none came
+	/// \return false if it never was
+	template <typename Done>
 	bool
-	NewtonReceives(std::vector<KUInt8>& outFrame)
+	TickUntil(Done inDone)
 	{
 		auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(30);
-		while (mNet.DataAvailable() == 0)
+		while (!inDone())
 		{
 			if (std::chrono::steady_clock::now() > limit)
 				return false;
 			mNet.TimerExpired();
-			if (mNet.DataAvailable() == 0)
-				std::this_thread::sleep_for(std::chrono::milliseconds(1));
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
 		}
+		return true;
+	}
+
+	/// \return false if no frame came
+	bool
+	NewtonReceives(std::vector<KUInt8>& outFrame)
+	{
+		if (!TickUntil([&] { return mNet.DataAvailable() != 0; }))
+			return false;
 		outFrame.resize(mNet.DataAvailable());
 		return mNet.ReceiveData(outFrame.data(), (KUInt32) outFrame.size()) == 0;
 	}
