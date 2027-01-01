@@ -17,6 +17,7 @@ list ( APPEND test_sources
 	_Tests_/ExecuteInstructionTests.t
 	_Tests_/UProcessorTests.cpp
 	_Tests_/UProcessorTests.h
+	_Tests_/UsermodeNetworkTests.cpp
 )
 
 list ( APPEND test_sources
